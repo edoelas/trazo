@@ -20,8 +20,9 @@ Lo esencial (el detalle está en `docs/DISENO.md`):
   `npm run e2e:mobile` (con `npx vite preview --port 4173 --strictPort`
   sirviendo la versión compilada).
 - **Un commit por cambio lógico**, cada uno compila y pasa los tests, mensaje
-  en español con el formato de §12.4. **Commit y push solo cuando se pida**:
-  cada push a `main` publica la web.
+  en español con el formato de §12.4. **Commit sobre la marcha**: en cuanto
+  un cambio está terminado y comprobado. **Push solo cuando se pida**: cada
+  push a `main` publica la web.
 - Actualiza `README.md` y `docs/DISENO.md` en el mismo cambio cuando cambie lo
   que hace la herramienta o una decisión.
 - No cierres procesos que no hayas abierto (por ejemplo, el `npm run dev` del

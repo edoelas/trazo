@@ -477,8 +477,11 @@ npm run e2e:mobile                               # móvil: 0 fallos
     clic en el dibujo», «Corregir la cota de dos lados paralelos»).
   - El cuerpo explica el porqué y lo que afecta al usuario. No repite el
     diff.
-- **Commit y push solo cuando se pide.** Cada push a `main` publica la web
-  (GitHub Pages), así que solo se sube lo que ha pasado §12.3.
+- **Commit sobre la marcha**: cada cambio lógico se guarda en su commit en
+  cuanto está terminado y ha pasado §12.3, sin acumular varios para el final
+  (repartirlos después es laborioso y propenso a errores).
+- **Push solo cuando se pide.** Cada push a `main` publica la web (GitHub
+  Pages), así que solo se sube lo que ha pasado §12.3.
 - No se reescribe historia ya subida (nada de `push --force` a `main`).
 - No se suben secretos, datos personales ni archivos generados (`dist/`,
   `node_modules/`).
