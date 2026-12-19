@@ -5,11 +5,13 @@
 //     el código muestra lo que se ve (tras arrastrar o aplicar una restricción).
 //   - constraintList: las restricciones keep…() para el árbol y Detalles.
 //   - sketchDims: cotas de las distancias y los ángulos, para el visor.
+//   - constraintMarks: marcas de las demás restricciones y lo que relaciona
+//     cada una, para el visor.
 
 import { apply } from './scene.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 
-export const KEEP_LABEL = {
+const KEEP_LABEL = {
   coincident: 'Coincidentes',
   horizontal: 'Horizontal',
   vertical: 'Vertical',

@@ -58,7 +58,7 @@ function textPaths_(item) {
 }
 
 /** Trazado en coordenadas locales del objeto, o null si no tiene geometría. */
-export function shapePath(item) {
+function shapePath(item) {
   const p = new Path2D();
   switch (item.kind) {
     case 'text':

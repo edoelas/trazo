@@ -98,6 +98,7 @@ const viewer = new Viewer($('#viewer'), {
     return r;
   },
   dimSelect: (dm) => dm.cons && selectConstraint(dm.cons),
+  consSelect: (key) => selectConstraint(key),
   // cotas de las restricciones: el valor se escribe en su literal del código
   dimEdit: (k, v) => guideOp((run) => {
     const dm = constraintDims(run)[k];
@@ -587,6 +588,7 @@ function onResult(run) {
   if (run.error) markPane('code');
   viewer.setScene(run.scene, { stale: !!run.error && !run.trace.length });
   viewer.setDims(run.scene && !run.error ? constraintDims(run) : []);
+  viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
   viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
   if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
   if (fitNext && run.scene && !run.error) {
@@ -754,6 +756,7 @@ function selectConstraint(key) {
   if (!c) return;
   select(null, { keepGroup: true, cons: key });
   selectedCons = key;
+  decorateSelection();
   sceneTree.setConstraint(key);
   viewer.setHighlight(new Set(c.ids));
   viewer.setSelectedDim(key);
@@ -871,9 +874,14 @@ function select(id, { keepGroup = false, cons = null, add = false } = {}) {
   }
 }
 
+/**
+ * Resalta en el código lo elegido: el objeto (la llamada que lo crea y las que
+ * llevaron a ella) o la restricción (su keep…() y los puntos que relaciona).
+ */
 function decorateSelection() {
   const item = selectedItem();
-  if (!item || !lastRun) {
+  const cons = selectedCons && lastRun ? constraintList(lastRun).find((c) => c.key === selectedCons) : null;
+  if ((!item && !cons) || !lastRun) {
     selectionDecos.clear();
     return;
   }
@@ -883,6 +891,12 @@ function decorateSelection() {
     const n = node(loc);
     if (n && !n.__lib) decos.push(lineRangeDecoration(n.loc.start.line, n.loc.end.line, cls, hover));
   };
+  if (cons) {
+    add(cons.raw.id, 'deco-create', 'la restricción seleccionada');
+    for (const k of cons.keys) add(lastRun.sketch.vars.find((v) => v.key === k)?.id, 'deco-frame', 'punto al que se aplica la restricción');
+    selectionDecos.set(decos);
+    return;
+  }
   for (const loc of item.stack) add(loc, 'deco-frame', 'llamada que llevó a crear el objeto seleccionado');
   if (item.parts) item.parts.forEach((i) => add(lastRun.trace[i].loc, 'deco-create'));
   add(item.loc, 'deco-create', 'crea el objeto seleccionado');
@@ -1354,7 +1368,7 @@ const TOOLBAR = [
     { id: 'opt-snap', icon: 'snap', label: 'Ajustar a la rejilla (Alt lo invierte)', key: 'S', pressed: () => settings.snap, run: toggleSetting('snap') },
     { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; sobre un punto con nombre se usa su variable (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
     { id: 'opt-rulers', icon: 'ruler', label: 'Mostrar reglas (arrastra desde ellas para crear líneas guía)', key: 'Mayús+R', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR', pressed: () => settings.rulers, run: toggleSetting('rulers') },
-    { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar cotas de las restricciones (clic en el valor para cambiarlo)', short: 'Cotas', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
+    { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar las restricciones en el dibujo: marcas y cotas (clic en una para ver a qué se aplica; en el valor de una cota, para cambiarlo)', short: 'Restricciones en el dibujo', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
     { id: 'opt-hidden', icon: 'eye', label: 'Mostrar geometría oculta (puntos sueltos y construcción)', key: 'H', pressed: () => settings.showHidden, run: toggleSetting('showHidden') },
     { id: 'opt-construction', icon: 'construction', label: 'Ver la geometría de construcción (líneas discontinuas que no se pintan)', short: 'Ver construcción', pressed: () => settings.showConstruction, run: toggleSetting('showConstruction') },
   ] },

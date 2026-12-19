@@ -626,7 +626,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 | Ctrl+J | Consola | I | Detalles |
 | E | Escena (árbol) | Mayús+F | Maximizar / restaurar el dibujo |
 | N | Insertar un componente | ? | Ayuda rápida |
-| F2 | Referencia de la API | D | Cotas de las restricciones |
+| F2 | Referencia de la API | D | Restricciones en el dibujo |
 | Ctrl+, | Ajustes | Esc | Cancelar / deseleccionar |
 
 ## Arquitectura
@@ -645,7 +645,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/program.js`, `src/std/` | Biblioteca estándar: se instrumenta una vez (nodos marcados `__lib`) y se une al código del usuario; sitúa sus errores en la línea del usuario. |
 | `src/core/constraints.js` | Restricciones desde el visor: qué relaciones caben y cómo se escriben (o quitan) las líneas `keep…()`. |
 | `src/core/solver.js` | Motor de restricciones: resuelve el boceto, detecta conflictos y cuenta grados de libertad. |
-| `src/core/sketch.js` | Lista de restricciones, cotas y escritura de las posiciones resueltas en los `point(x, y)`. |
+| `src/core/sketch.js` | Lista de restricciones, cotas, marcas para el visor y escritura de las posiciones resueltas en los `point(x, y)`. |
 | `src/core/guidelines.js` | Líneas guía (`guideX` / `guideY`): dónde se inserta una nueva, qué literal cambia al moverla y qué sentencia se borra al quitarla. |
 | `src/core/handles.js` | Tiradores declarados (`@handle` en el JSDoc de la biblioteca): dónde se dibujan y qué argumento reescribe cada arrastre. |
 | `src/core/runtime.js` | La API mínima (`fill`, `begin`, `point`, …). No dibuja: **añade acciones a la traza** con `loc` (nodo del código), `stack` (llamadas del usuario), `iter` (vueltas de bucle) y `sc` (ámbito: función, bucle o vuelta, anidados en orden real; solo se guardan los que dibujan algo). `Math.random()` tiene semilla, así cada ejecución es idéntica. |

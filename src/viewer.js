@@ -2,9 +2,10 @@
 // crear objetos con herramientas. No edita el código: avisa a quien lo usa
 // mediante callbacks y es main.js quien traduce cada gesto en una edición.
 
-import { renderScene, shapePath, hitPath, isFillable, setMatrix } from './render/canvas.js';
+import { renderScene, hitPath, isFillable, setMatrix } from './render/canvas.js';
 import { apply, invert, multiply } from './core/scene.js';
 import { nearestTarget, SNAP_KINDS } from './core/snap.js';
+import { iconDataUrl } from './icons.js';
 
 const HANDLE_R = 5;
 const HIT_R = 9;
@@ -54,8 +55,15 @@ const MULTI = {
 export class Viewer {
   /**
    * @param {HTMLElement} container
-   * @param {object} cb callbacks: select(id|null), canEdit(item, anchorIndex) -> {ok, reason},
-   *   dragStart(handle), drag(handle, localPoint), dragEnd(handle), tool(kind, points), status(text)
+   * @param {object} cb callbacks (main.js los implementa; los marcados con ? son opcionales):
+   *   selección: select(id|null, { add }), selectBox(rect), status(text)
+   *   tiradores: canEdit(item, anchorKey) → { ok, reason }, specHandles?(item), dragStart(handle),
+   *     drag(handle, localPoint), dragEnd(handle)
+   *   mover la forma entera: moveStart?(id) → { ok, reason }, move(id, delta)
+   *   herramientas: tool(kind, points), toolPoints?(kind, count), toolPreview?(kind, points)
+   *   restricciones: pick?(point), pickPreview(point), dimSelect?(dim), consSelect?(key), dimEdit?(key, value) → { ok, reason }
+   *   líneas guía: canEditGuide?(index), guideAdd / guideMove / guideRemove / guideClear → { ok, reason }
+   *     (las tres primeras se llaman desde _guideEdit)
    */
   constructor(container, cb) {
     this.container = container;
@@ -86,6 +94,12 @@ export class Viewer {
     this.dims = []; // cotas de las restricciones (constraintDims)
     this.selectedDim = null; // clave de la restricción elegida (se dibuja resaltada)
     this._dimHits = [];
+    this._dimLines = [];
+    this.consMarks = []; // marcas de las restricciones sin cota (constraintMarks)
+    this.consRefs = new Map(); // lo que relaciona cada restricción
+    this._consHits = [];
+    this._hoverCons = null;
+    this._iconImgs = new Map();
     /** Líneas guía de las reglas: { axis: 'x' (vertical, en x = v) | 'y' (horizontal), v } */
     this.guideLines = [];
     this.guideDrag = null; // { index | -1 (nueva), axis, v, out (soltar = quitar) }
@@ -920,18 +934,155 @@ export class Viewer {
     this.draw();
   }
 
+  /** Marcas de las restricciones y lo que relaciona cada una: { marks, refs } (ver constraintMarks). */
+  setConstraints({ marks = [], refs = new Map() } = {}) {
+    this.consMarks = marks;
+    this.consRefs = refs;
+    this.draw();
+  }
+
   setSelectedDim(key) {
     if (this.selectedDim === key) return;
     this.selectedDim = key;
     this.draw();
   }
 
-  /** Índice de la cota cuyo valor está en (x, y) (px CSS del visor), o -1. */
-  _dimAt(q) {
-    if (!this.opts.dims) return -1;
+  /** Marca de restricción en (x, y) (px CSS del visor): { cons, mark } o null. */
+  _consAt(q) {
+    if (!this.opts.dims) return null;
+    const pad = this.touch ? 6 : 2;
+    // la última pintada queda encima
+    for (let i = this._consHits.length - 1; i >= 0; i--) {
+      const r = this._consHits[i];
+      if (q.x >= r.x - pad && q.x <= r.x + r.w + pad && q.y >= r.y - pad && q.y <= r.y + r.h + pad) return r;
+    }
+    return null;
+  }
+
+  /** Imagen de un icono en unos colores (se carga una vez; al cargar, se repinta). */
+  _iconImage(name, color, accent, bg) {
+    const key = `${name}|${color}|${accent}|${bg}`;
+    let img = this._iconImgs.get(key);
+    if (!img) {
+      img = new Image();
+      img.onload = () => this.draw();
+      img.src = iconDataUrl(name, { color, accent, bg });
+      this._iconImgs.set(key, img);
+    }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+
+  /**
+   * Restricciones sin cota: una marca con su icono junto a lo que relacionan.
+   * La elegida (o la señalada con el ratón) resalta además sus lados, puntos y
+   * circunferencias, para ver contra qué se aplica.
+   */
+  _drawConstraints() {
+    const { ctx } = this;
+    const T = this.theme;
+    const ui = T.ui || 1;
+    const { s, ox, oy } = this.view;
+    const S = (p) => ({ x: ox + p.x * s, y: oy + p.y * s });
+    this._consHits = [];
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.setLineDash([]);
+    const refs = (key, alpha) => {
+      const g = key && this.consRefs.get(key);
+      if (!g) return;
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = T.accent;
+      ctx.fillStyle = T.accent;
+      ctx.lineWidth = 3 * T.line;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const sg of g.segs) {
+        const a = S(sg.a);
+        const b = S(sg.b);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      for (const c of g.circles) {
+        const q = S(c.c);
+        ctx.moveTo(q.x + Math.abs(c.r) * s, q.y);
+        ctx.arc(q.x, q.y, Math.abs(c.r) * s, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      for (const p of g.pts) {
+        const q = S(p);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 5 * ui, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+    refs(this.selectedDim, 1);
+    if (this._hoverCons !== this.selectedDim) refs(this._hoverCons, 0.55);
+
+    const size = 18 * ui;
+    const gap = 10 * ui;
+    // no pisan otras marcas ni el número de las cotas (se pintan antes)
+    const placed = this._dimHits.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }));
+    const clash = (r) => placed.some((q) => r.x < q.x + q.w + 2 && q.x < r.x + r.w + 2 && r.y < q.y + q.h + 2 && q.y < r.y + r.h + 2);
+    for (const m of this.consMarks) {
+      const p = S(m.at);
+      let r;
+      // separada del dibujo; si pisa otra marca, un poco más allá
+      for (let k = 0; k < 8; k++) {
+        const dist = gap + size / 2 + k * (size + 3);
+        r = { x: p.x + m.n.x * dist - size / 2, y: p.y + m.n.y * dist - size / 2, w: size, h: size };
+        if (!clash(r)) break;
+      }
+      placed.push(r);
+      const on = m.cons === this.selectedDim || m.cons === this._hoverCons;
+      const col = m.bad ? T.overflow : on ? T.accent : T.dim || T.accent;
+      ctx.fillStyle = on ? col : T.labelHalo;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = T.line;
+      ctx.beginPath();
+      ctx.roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 4 * ui);
+      ctx.fill();
+      ctx.stroke();
+      const fg = on ? T.handleFill : col;
+      const img = this._iconImage(m.icon, fg, fg, on ? col : T.labelHalo);
+      if (img) ctx.drawImage(img, r.x + 2 * ui, r.y + 2 * ui, r.w - 4 * ui, r.h - 4 * ui);
+      this._consHits.push({ ...r, cons: m.cons, mark: m });
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Cota en (x, y) (px CSS del visor): { k, label } (label: sobre su número) o
+   * null. También vale pinchar su línea, sus flechas o su arco.
+   */
+  _dimHit(q) {
+    if (!this.opts.dims) return null;
     const pad = this.touch ? 8 : 3;
     const h = this._dimHits.find((r) => q.x >= r.x - pad && q.x <= r.x + r.w + pad && q.y >= r.y - pad && q.y <= r.y + r.h + pad);
-    return h ? h.k : -1;
+    if (h) return { k: h.k, label: true };
+    const tol = this.touch ? 10 : 5;
+    for (const g of this._dimLines) {
+      for (const [a, b] of g.segs) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(q.x - (a.x + t * dx), q.y - (a.y + t * dy)) <= tol) return { k: g.k, label: false };
+      }
+      if (g.arc) {
+        const { c, r, a0, a1 } = g.arc;
+        if (Math.abs(Math.hypot(q.x - c.x, q.y - c.y) - r) > tol) continue;
+        // ¿el ángulo del punto cae dentro del arco?
+        const ang = Math.atan2(q.y - c.y, q.x - c.x);
+        const span = a1 - a0 || 1e-9;
+        let rel = (ang - a0) / span;
+        for (const k of [-2, -1, 1, 2]) {
+          const alt = (ang + k * 2 * Math.PI - a0) / span;
+          if (Math.abs(alt - 0.5) < Math.abs(rel - 0.5)) rel = alt;
+        }
+        if (rel >= -0.05 && rel <= 1.05) return { k: g.k, label: false };
+      }
+    }
+    return null;
   }
 
   _drawDims() {
@@ -1439,12 +1590,18 @@ export class Viewer {
       if (item.kind !== 'guide') continue;
       const isSel = item === selItem;
       if (!this.opts.showHidden && !this.opts.showConstruction && !isSel && !this.highlight.has(item.id)) continue;
-      const color = isSel ? T.accent : this.highlight.has(item.id) ? T.highlight : T.guide || T.accent;
+      const color = isSel ? T.accent : this.highlight.has(item.id) ? T.highlight : T.accent;
       this._drawGuide(item, base, color, isSel ? 2 * T.line : T.line, isSel ? [] : [6, 4], isSel || this.highlight.has(item.id) ? 1 : 0.6);
     }
 
-    if (this.opts.dims) this._drawDims();
-    else this._dimHits = [];
+    if (this.opts.dims) {
+      this._drawDims();
+      this._drawConstraints();
+    } else {
+      this._dimHits = [];
+      this._dimLines = [];
+      this._consHits = [];
+    }
 
     // resaltados
     for (const id of this.highlight) this._outline(this.scene.byId.get(id), T.highlight, 2 * T.line, []);

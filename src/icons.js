@@ -120,3 +120,15 @@ export function icon(name) {
   if (!svg) throw new Error(`icono desconocido: ${name}`);
   return svg.replace('<svg ', '<svg class="ico" aria-hidden="true" focusable="false" ');
 }
+
+/**
+ * El icono como imagen (data: URL) para pintarlo en un lienzo: sin el CSS de
+ * la página, los colores (texto, acento y fondo de los puntos) van dentro.
+ */
+export function iconDataUrl(name, { color, accent = color, bg = 'none' }) {
+  const svg = ICONS[name];
+  if (!svg) throw new Error(`icono desconocido: ${name}`);
+  const style = `<style>.a{stroke:${accent}}.af{fill:${accent};stroke:none}.k{stroke:${accent};stroke-width:14;fill:${bg}}</style>`;
+  const body = svg.replace(/currentColor/g, color).replace(/(<svg[^>]*>)/, `$1${style}`);
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(body)}`;
+}
