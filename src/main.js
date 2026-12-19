@@ -501,28 +501,27 @@ const inspector = new Inspector($('#inspector'), {
       if (JSON.stringify(cur.style[prop] ?? null) === JSON.stringify(value ?? null)) return [];
       return mode === 'origin' ? setStyleAtOrigin(cur, prop, value, run) : setStyleLocal(cur, prop, value, run);
     });
-    if (phase === 'end') {
-      inspector._gesture = false;
-      afterPending(() => editor.pushUndoStop());
-    }
   },
   // valor de una restricción (distancia, ángulo): el motor recoloca al momento
   constraintValue(key, v, phase = 'end') {
-    if (!inspector._gesture) {
-      editor.pushUndoStop();
-      inspector._gesture = true;
-    }
-    schedule((run) => {
+    panelEdit(phase, (run) => {
       const c = constraintList(run).find((x) => x.key === key);
       if (!c || !c.valueEdit) throw new EditNotPossible(c?.reason || 'Este valor ya no se puede cambiar');
       return c.valueEdit(v);
     });
-    if (phase === 'end') {
-      inspector._gesture = false;
-      afterPending(() => editor.pushUndoStop());
-    }
   },
   constraintDelete: (key) => deleteConstraint(key),
+  // cota que manda <-> cota de referencia (measureDistance / measureAngle)
+  constraintDriven(key) {
+    let driven = false;
+    const r = guideOp((run) => {
+      const c = constraintList(run).find((x) => x.key === key);
+      if (!c || !c.drivenEdit) throw new EditNotPossible('Esta cota se repite en un bucle o una función: cámbiala en el código');
+      driven = c.driven;
+      return c.drivenEdit();
+    });
+    hint(r.ok ? (driven ? 'La cota vuelve a mandar (keep…) · Ctrl+Z para deshacer' : 'Ahora es una cota de referencia: solo mide (measure…) · Ctrl+Z para deshacer') : r.reason);
+  },
   convert(id) {
     const r = guideOp((run) => convertEdits(run, id));
     if (!r.ok) inspector.setMessage(r.reason);

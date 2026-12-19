@@ -198,6 +198,18 @@ declare function keepOnLine(p: Point, side: Side): void;
 declare function keepOnCircle(p: Point, circle: Circle): void;
 /** Los dos lados miden lo mismo. */
 declare function keepEqual(side1: Side, side2: Side): void;
+/** Tangentes: un lado y una circunferencia (la recta la toca) o dos circunferencias (se tocan, por fuera o por dentro según estén ahora). */
+declare function keepTangent(a: Side | Circle, b: Circle): void;
+/** Las dos circunferencias comparten centro. */
+declare function keepConcentric(circle1: Circle, circle2: Circle): void;
+/** El punto queda en el centro del lado. */
+declare function keepMidpoint(p: Point, side: Side): void;
+/** p y q, simétricos respecto a la recta del lado (el eje). */
+declare function keepSymmetric(p: Point, q: Point, axis: Side): void;
+/** Cota de referencia: muestra la distancia (como keepDistance) sin imponerla. */
+declare function measureDistance(a: Point | Circle | Side, b: Point | Circle | Side): void;
+/** Cota de referencia: muestra el ángulo entre dos lados (como keepAngle) sin imponerlo. */
+declare function measureAngle(side1: Side, side2: Side): void;
 
 /** Tipografía para los textos siguientes (se guarda con push() y se recupera con pop()). */
 declare function font(options: FontOptions): void;

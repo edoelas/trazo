@@ -260,48 +260,51 @@ export class Inspector {
 
   /** Una restricción del boceto: su valor, lo que relaciona, si se cumple. */
   _buildConstraint(c, run) {
-    const p = this.pane;
+    const aside = c && c.line ? this._lineLink(`${run.calls.get(c.raw.id)?.callee?.name || 'keep'}()`, c.line) : '';
+    const p = this._paneIn(this._section('constraint', c ? c.label : 'Restricción', { aside }));
     if (!c) {
       this._text(p, '', 'Esta restricción ya no está en el código.', 'insp-help');
       return;
     }
     if (run.sketch.unstable) this._note('warn', 'Las restricciones cambian según dónde quedan los puntos (dependen de un if o de una medida): el motor no ha podido dejarlas quietas.');
     else if (!c.ok) this._note('warn', `No se cumple (se desvía ${fmtN(c.residual)}): choca con otras restricciones. Quita alguna o cambia su valor.`);
-    if (c.line) this.origin = [{ text: `keep${c.raw.kind.charAt(0).toUpperCase() + c.raw.kind.slice(1)}() · línea ${c.line}`, line: c.line }];
-    const f = this._folder(p, c.label, { key: 'cons' });
-    f.element.dataset.group = 'constraint';
     if (c.value != null) {
       const label = c.kind === 'angle' ? 'ángulo (°)' : 'distancia';
-      const b = f.addBinding({ v: c.value }, 'v', { label, disabled: !c.valueEdit, format: fmtN, min: c.kind === 'distance' ? 0 : undefined });
+      const b = p.addBinding({ v: c.value }, 'v', { label, disabled: !c.valueEdit, format: fmtN, min: c.kind === 'distance' ? 0 : undefined });
       b.element.dataset.cons = 'value';
       b.on('change', (ev) => {
         if (!ev.last) this._begin();
         this.cb.constraintValue(c.key, ev.value, ev.last ? 'end' : 'input');
         if (ev.last) this._finish();
       });
-      if (!c.valueEdit) this._explain(f, b, 'cons.value', [c.reason], label);
+      if (!c.valueEdit) this._explain(p, b, 'cons.value', [c.reason], label);
     }
-    this._text(f, 'relaciona', c.names);
-    this._text(f, 'estado', c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
-    const del = f.addButton({ title: 'Quitar restricción', label: '' });
+    if (c.drivenEdit) {
+      // cota de referencia: solo mide; si no, manda (el motor la cumple)
+      const d = p.addBinding({ v: c.driven }, 'v', { label: 'de referencia' });
+      d.element.dataset.cons = 'driven';
+      d.on('change', () => this.cb.constraintDriven(c.key));
+    }
+    this._text(p, 'relaciona', c.names);
+    this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
+    const del = p.addButton({ title: 'Quitar restricción', label: '' });
     del.element.classList.add('insp-full', 'insp-danger');
     del.element.dataset.cons = 'delete';
     del.on('click', () => this.cb.constraintDelete(c.key));
     const sk = run.sketch;
     const free = sk.total;
-    this._text(p, '', `Dibujo: ${sk.constraints.length} restricción${sk.constraints.length === 1 ? '' : 'es'}${free == null ? '' : ` · ${free === 0 ? 'todo definido' : `${free === 1 ? "queda 1 grado" : `quedan ${free} grados`} de libertad`}`}. Los puntos libres que mueve el motor son los point(x, y) con números escritos; sus números son la posición de partida.`, 'insp-help');
+    this._text(p, '', `Dibujo: ${sk.constraints.length} restricción${sk.constraints.length === 1 ? '' : 'es'}${free == null ? '' : ` · ${free === 0 ? 'todo definido' : `${free === 1 ? 'queda 1 grado' : `quedan ${free} grados`} de libertad`}`}. Los puntos libres que mueve el motor son los point(x, y) con números escritos; sus números son la posición de partida.`, 'insp-help');
   }
 
   _buildEmpty(run) {
     const n = run && run.scene ? run.scene.items.filter((i) => !i.guide).length : 0;
-    const p = this.pane;
+    const p = this._paneIn(this._section('scene', 'Escena'));
     p.addBinding({ n }, 'n', { readonly: true, label: 'objetos', format: (v) => String(v), interval: 0 }).element.classList.add('insp-text');
-    this._text(
-      p,
-      '',
-      'Haz clic en un objeto del visor para ver de qué línea viene, su geometría y su estilo. Los puntos creados con point(x, y) se pueden arrastrar.',
-      'insp-help',
-    );
+    this._text(p, '', 'Haz clic en un objeto del visor para ver de qué línea viene, su geometría y su estilo. Los puntos creados con point(x, y) se pueden arrastrar.', 'insp-help');
+  }
+
+  _lineLink(text, line) {
+    return line ? `<button type="button" class="insp-sec-link" data-line="${line}" title="Ir a la línea ${line}">${esc(text)} · línea ${line}</button>` : '';
   }
 
   _build(item, run) {

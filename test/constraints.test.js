@@ -7,6 +7,7 @@ import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js'
 import { applyEdits } from '../src/core/edits.js';
 import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
+import { constraintList } from '../src/core/sketch.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -48,8 +49,8 @@ describe('restricciones: elegir', () => {
     const pa = pick(r, 0, 0);
     expect(availableConstraints([e1], r)).toEqual(['horizontal', 'vertical']);
     expect(availableConstraints([e1, e2], r)).toEqual(['parallel', 'perpendicular', 'distanceLines', 'angle', 'equal']);
-    expect(availableConstraints([pa, e2], r)).toEqual(['online', 'distanceLine']);
-    expect(availableConstraints([e2, pa], r)).toEqual(['online', 'distanceLine']);
+    expect(availableConstraints([pa, e2], r)).toEqual(['online', 'distanceLine', 'midpoint']);
+    expect(availableConstraints([e2, pa], r)).toEqual(['online', 'distanceLine', 'midpoint']);
     expect(availableConstraints([pa, pick(r, 100, 0)], r)).toEqual(['coincident', 'alignH', 'alignV', 'distance']);
     expect(availableConstraints([pa], r)).toEqual(['fixed']); // libre: nada que liberar, pero se puede fijar
   });
@@ -244,5 +245,85 @@ describe('cotas de las restricciones', () => {
   it('dentro de bucles no hay cotas', () => {
     const r = exec('const a = point(0, 0);\nfor (let i = 0; i < 3; i++) pointOn(circleAround(a, 10 + i), 0);');
     expect(constraintDims(r)).toEqual([]);
+  });
+});
+
+describe('restricciones nuevas y cotas de referencia', () => {
+  const at = (r, name) => {
+    const v = r.sketch.vars.find((x) => r.calls.get(x.id).__name === name);
+    return { x: v.x, y: v.y };
+  };
+
+  it('tangente: lado y circunferencia, y dos circunferencias', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(200, 0);\nline(a, b);\nconst c = point(100, 50);\nconst k = circle(c, 30);');
+    const { code, r2 } = applyFirst(r, 'tangent', [pick(r, 50, 0), pick(r, 130, 50)]);
+    expect(code).toContain('keepTangent([a, b], k);');
+    const A = at(r2, 'a');
+    const B = at(r2, 'b');
+    const C = at(r2, 'c');
+    const d = Math.abs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) / Math.hypot(B.x - A.x, B.y - A.y);
+    expect(d).toBeCloseTo(30, 2);
+    const r3 = exec('const c1 = point(0, 0);\nconst k1 = circle(c1, 40);\nconst c2 = point(100, 0);\nconst k2 = circle(c2, 20);');
+    const { code: t2, r2: r4 } = applyFirst(r3, 'tangentCircles', [pick(r3, 40, 0), pick(r3, 120, 0)]);
+    expect(t2).toContain('keepTangent(k1, k2);');
+    const p = at(r4, 'c1');
+    const q = at(r4, 'c2');
+    expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeCloseTo(60, 2);
+  });
+
+  it('concéntricas, punto medio y simétricos', () => {
+    const r = exec('const c1 = point(0, 0);\nconst k1 = circle(c1, 40);\nconst c2 = point(10, 5);\nconst k2 = circle(c2, 20);');
+    const { code, r2 } = applyFirst(r, 'concentric', [pick(r, 40, 0), pick(r, 30, 5)]);
+    expect(code).toContain('keepConcentric(k1, k2);');
+    expect(at(r2, 'c1').x).toBeCloseTo(at(r2, 'c2').x, 3);
+    const m = exec('const a = point(0, 0);\nconst b = point(100, 0);\nline(a, b);\nconst p = point(40, 30);');
+    const { code: mc, r2: m2 } = applyFirst(m, 'midpoint', [pick(m, 40, 30), pick(m, 80, 0)]);
+    expect(mc).toContain('keepMidpoint(p, [a, b]);');
+    const [A, B, P] = ['a', 'b', 'p'].map((n) => at(m2, n));
+    expect(P.x).toBeCloseTo((A.x + B.x) / 2, 3);
+    expect(P.y).toBeCloseTo((A.y + B.y) / 2, 3);
+    const s = exec('const a = point(100, 0);\nconst b = point(100, 200);\nline(a, b);\nconst p = point(40, 50);\nconst q = point(150, 60);');
+    expect(constraintToolStep('symmetric', [pick(s, 40, 50), pick(s, 100, 100)])).toEqual({ want: ['point'] });
+    const { code: sc, r2: s2 } = applyFirst(s, 'symmetric', [pick(s, 40, 50), pick(s, 100, 100), pick(s, 150, 60)]);
+    expect(sc).toContain('keepSymmetric(p, q, [a, b]);');
+    const [p2, q2] = [at(s2, 'p'), at(s2, 'q')];
+    // el punto medio, sobre el eje; pq, perpendicular al eje
+    const [ea, eb] = [at(s2, 'a'), at(s2, 'b')];
+    const ux = eb.x - ea.x;
+    const uy = eb.y - ea.y;
+    const mx = (p2.x + q2.x) / 2;
+    const my = (p2.y + q2.y) / 2;
+    expect((ux * (my - ea.y) - uy * (mx - ea.x)) / Math.hypot(ux, uy)).toBeCloseTo(0, 2);
+    expect((ux * (q2.x - p2.x) + uy * (q2.y - p2.y)) / Math.hypot(ux, uy)).toBeCloseTo(0, 2);
+    expect(availableConstraints([pick(s, 40, 50), pick(s, 100, 100), pick(s, 150, 60)], s)).toEqual(['symmetric']);
+  });
+
+  it('una cota que sobra se escribe como cota de referencia y solo mide', () => {
+    // el lado ya tiene longitud fija (los dos extremos fijos): la distancia sobra
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0, { fixed: true });\nline(a, b);');
+    const { code, r2 } = applyFirst(r, 'distance', [pick(r, 0, 0), pick(r, 100, 0)]);
+    expect(code).toContain('measureDistance(a, b);');
+    const dims = constraintDims(r2);
+    expect(dims[0]).toMatchObject({ value: 100, driven: true, editable: false, text: '(100)' });
+    // con restricciones: horizontal + distancia + otra distancia igual sobra
+    const t = exec('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0);\nline(a, b);\nkeepHorizontal([a, b]);\nkeepDistance(a, b, 100);');
+    const { code: c2, r2: t2 } = applyFirst(t, 'distance', [pick(t, 0, 0), pick(t, 100, 0)]);
+    expect(c2).toContain('measureDistance(a, b);');
+    expect(t2.sketch.constraints.every((c) => c.ok)).toBe(true);
+    // sin restricciones de más: manda
+    const f = exec('const a = point(0, 0);\nconst b = point(100, 0);\nline(a, b);');
+    expect(applyFirst(f, 'distance', [pick(f, 0, 0), pick(f, 100, 0)]).code).toContain('keepDistance(a, b, 100);');
+  });
+
+  it('pasar una cota a referencia y al revés', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(120, 0);\nkeepDistance(a, b, 120);');
+    const [c] = constraintList(r);
+    expect(c.driven).toBe(false);
+    const code = applyEdits(r.code, c.drivenEdit());
+    expect(code).toContain('measureDistance(a, b);');
+    const r2 = exec(code);
+    const [d] = constraintList(r2);
+    expect(d).toMatchObject({ driven: true, value: 120, valueEdit: null });
+    expect(applyEdits(code, d.drivenEdit())).toContain('keepDistance(a, b, 120);');
   });
 });

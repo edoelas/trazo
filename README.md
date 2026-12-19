@@ -208,11 +208,16 @@ polygon([a, b, c]);
 | --- | --- |
 | `keepHorizontal(a, b)` / `keepVertical(a, b)` | dos puntos a la misma altura / en la misma vertical; con un lado, `keepHorizontal(lado)` |
 | `keepCoincident(a, b)` | los dos puntos en el mismo sitio |
-| `keepDistance(a, b, d)` | distancia entre dos puntos (una circunferencia cuenta por su centro) o de un punto a un lado |
+| `keepDistance(a, b, d)` | distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia) |
 | `keepAngle(lado1, lado2, grados)` | ángulo del primer lado al segundo (sentido horario, como `rotate`) |
 | `keepParallel(l1, l2)` / `keepPerpendicular(l1, l2)` | lados paralelos / perpendiculares |
 | `keepOnLine(p, lado)` / `keepOnCircle(p, c)` | el punto sobre la recta del lado / sobre la circunferencia |
 | `keepEqual(l1, l2)` | los dos lados miden lo mismo |
+| `keepTangent(lado, c)` / `keepTangent(c1, c2)` | la recta toca la circunferencia / las dos circunferencias se tocan (por fuera o por dentro, según estén al escribirla) |
+| `keepConcentric(c1, c2)` | las dos circunferencias comparten centro |
+| `keepMidpoint(p, lado)` | el punto en el centro del lado |
+| `keepSymmetric(p, q, eje)` | p y q simétricos respecto a la recta del lado `eje` |
+| `measureDistance(a, b)` / `measureAngle(l1, l2)` | **cotas de referencia**: muestran la medida (entre paréntesis) sin imponerla; no mueven nada |
 
 Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)` o `lineThrough(p, q)`.
 
@@ -258,31 +263,51 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
 
 ### Restricciones desde el visor
 
-- **Barra.** La sección **Restricciones** tiene un botón por relación. Pulsas,
+- **Barra.** La sección **Restricciones** tiene un botón por herramienta. Pulsas,
   por ejemplo, Perpendicular, eliges los dos lados y la línea `keep…()` se
   escribe al momento, detrás de la última definición que usa.
+  - Cada herramienta decide la relación según lo que elijas: **Horizontal** con
+    un lado lo deja horizontal y con dos puntos, a la misma altura;
+    **Coincidente** pone un punto sobre otro punto, sobre una recta o sobre una
+    circunferencia, y con dos circunferencias las hace concéntricas;
+    **Distancia** vale para dos puntos, un punto y un lado, o dos lados (que
+    quedan paralelos a esa distancia); **Tangente**, para un lado y una
+    circunferencia o dos circunferencias.
+  - **Punto medio** (un punto y un lado) y **Simétrico** (dos puntos y el lado
+    que hace de eje) completan el juego habitual de un CAD en 2D.
   - Si eliges algo que no vale (un punto para Paralela), lo dice y no lo coge.
   - Sigue activa para aplicar otra; un segundo clic en el botón la apaga.
 - **Valor medido.** Distancia y ángulo se escriben con el valor que miden en ese
   momento, así que añadir una cota no mueve nada. Luego se cambia el número.
+- **Cotas de referencia.** Si el dibujo ya fija lo que mides (por ejemplo, la
+  distancia entre dos puntos fijos, o un lado ya acotado por otras
+  restricciones), la cota no se impone: se escribe `measureDistance(…)` o
+  `measureAngle(…)`, se ve entre paréntesis y más tenue, y solo mide. Se
+  detecta contando los grados de libertad con y sin ella. En Detalles, «de
+  referencia» la pasa de una forma a otra.
 - **Qué se mueve.** Como en un CAD, lo que manda se queda quieto y se adapta lo
   demás: el segundo elemento elegido, o el punto que se pone sobre una recta o una
   circunferencia.
 - **Fijo** añade `{ fixed: true }`; otra vez, lo quita.
 - **Liberar** quita todas las restricciones de un punto.
 
-| Selección | Restricciones | Código |
+| Selección | Herramientas | Código |
 | --- | --- | --- |
 | un lado | Horizontal, Vertical | `keepHorizontal([a, b])` |
-| dos lados | Paralela, Perpendicular, Ángulo, Misma longitud | `keepParallel([a, b], [c, d])`, `keepAngle([a, b], [c, d], 30)`, `keepEqual([a, b], [c, d])` |
-| punto + lado | Sobre la recta, Distancia a la recta | `keepOnLine(p, [a, b])`, `keepDistance(p, [a, b], 40)` |
-| punto + circunferencia | Sobre la circunferencia | `keepOnCircle(p, k)` (si la circunferencia no tiene nombre, recibe uno: `const k1 = circle(…)`) |
-| dos puntos (o centros) | Coincidentes, Misma altura, Misma vertical, Distancia | `keepCoincident(a, b)`, `keepHorizontal(a, b)`, `keepDistance(a, b, 120)` |
+| dos lados | Paralela, Perpendicular, Ángulo, Misma longitud, Distancia | `keepParallel([a, b], [c, d])`, `keepAngle([a, b], [c, d], 30)`, `keepEqual([a, b], [c, d])`, `keepDistance([a, b], [c, d], 40)` |
+| punto + lado | Coincidente, Distancia, Punto medio | `keepOnLine(p, [a, b])`, `keepDistance(p, [a, b], 40)`, `keepMidpoint(p, [a, b])` |
+| punto + circunferencia | Coincidente | `keepOnCircle(p, k)` (si la circunferencia no tiene nombre, recibe uno: `const k1 = circle(…)`) |
+| lado + circunferencia | Tangente | `keepTangent([a, b], k)` |
+| dos circunferencias | Coincidente, Tangente | `keepConcentric(k1, k2)`, `keepTangent(k1, k2)` |
+| dos puntos + lado | Simétrico | `keepSymmetric(p, q, [a, b])` |
+| dos puntos (o centros) | Coincidente, Horizontal, Vertical, Distancia | `keepCoincident(a, b)`, `keepHorizontal(a, b)`, `keepDistance(a, b, 120)` |
 | un punto | Fijo, Liberar | `point(x, y, { fixed: true })` / quita sus `keep…()` |
 
 **Árbol de la escena.** Arriba del árbol, el grupo **Restricciones** lista todas
 las restricciones, con su valor, lo que relacionan, su línea y si se cumplen.
-- Al elegir una, se resaltan sus puntos y su cota en el visor.
+- Al elegir una, se resaltan en el visor los lados, puntos y circunferencias
+  que relaciona (y su cota), y en el código su línea `keep…()` y los
+  `point()` de sus puntos.
 - **Detalles** muestra su ficha: el valor (editable), lo que relaciona, si se
   cumple y un botón para quitarla.
 - Supr la quita.

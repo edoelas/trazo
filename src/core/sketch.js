@@ -22,6 +22,10 @@ const KEEP_LABEL = {
   onLine: 'Sobre la recta',
   onCircle: 'Sobre la circunferencia',
   equal: 'Misma longitud',
+  tangent: 'Tangente',
+  concentric: 'Concéntricas',
+  midpoint: 'Punto medio',
+  symmetric: 'Simétricos',
 };
 // icono de cada restricción (src/icons.js)
 const KEEP_ICON = {
@@ -35,6 +39,10 @@ const KEEP_ICON = {
   onLine: 'consOnline',
   onCircle: 'consOnCircle',
   equal: 'consEqual',
+  tangent: 'consTangent',
+  concentric: 'consConcentric',
+  midpoint: 'consMidpoint',
+  symmetric: 'consSymmetric',
 };
 // argumento numérico (el valor) de cada restricción en su llamada
 const VALUE_ARG = { distance: 2, angle: 2 };
@@ -94,9 +102,50 @@ function refLabel(run, r) {
 }
 
 /**
+ * Medida actual de una distancia o un ángulo (en las coordenadas en que se
+ * escriben los puntos, como el valor de keepDistance / keepAngle). Para las
+ * cotas de referencia (measureDistance / measureAngle). null si falta un punto.
+ */
+function measure(c, pts) {
+  const P = (k) => pts.get(k)?.v;
+  const R = c.refs;
+  const line = (r) => {
+    const a = P(r.a);
+    const b = P(r.b);
+    return a && b ? { a, b, ux: b.x - a.x, uy: b.y - a.y, n: Math.hypot(b.x - a.x, b.y - a.y) || 1e-9 } : null;
+  };
+  const dist = (p, l) => Math.abs(l.ux * (p.y - l.a.y) - l.uy * (p.x - l.a.x)) / l.n;
+  if (c.kind === 'angle') {
+    const u = line(R[0]);
+    const v = line(R[1]);
+    if (!u || !v) return null;
+    return (Math.atan2(u.ux * v.uy - u.uy * v.ux, u.ux * v.ux + u.uy * v.uy) * 180) / Math.PI;
+  }
+  if (R[0].type === 'l') {
+    const l = line(R[0]);
+    const a = P(R[1].a);
+    const b = P(R[1].b);
+    return l && a && b ? dist({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, l) : null;
+  }
+  const p = P(R[0].key);
+  if (!p) return null;
+  if (R[1].type === 'l') {
+    const l = line(R[1]);
+    return l ? dist(p, l) : null;
+  }
+  const q = P(R[1].key);
+  return q ? Math.hypot(q.x - p.x, q.y - p.y) : null;
+}
+
+const DRIVING_FN = { distance: 'keepDistance', angle: 'keepAngle' };
+const DRIVEN_FN = { distance: 'measureDistance', angle: 'measureAngle' };
+
+/**
  * Las restricciones de la ejecución: [{ key, index, kind, label, icon, text
  * (valor), names, line, ok, residual, value, valueEdit(v) | null, reason,
- * keys (puntos que usa), ops, ids (objetos de la escena: los puntos) }].
+ * driven (cota de referencia), drivenEdit() | null (pasa de cota que manda a
+ * cota de referencia y al revés), keys (puntos que usa), ops, ids (objetos de
+ * la escena: los puntos) }].
  */
 export function constraintList(run) {
   const sk = run.sketch;
@@ -110,28 +159,44 @@ export function constraintList(run) {
     const ids = [...new Set(keys.map((k) => pts.get(k)?.item?.id).filter(Boolean))];
     let valueEdit = null;
     let reason = null;
-    const argNode = VALUE_ARG[c.kind] != null && node ? node.arguments[VALUE_ARG[c.kind]] : null;
+    let drivenEdit = null;
+    let value = c.value;
+    const argNode = !c.driven && VALUE_ARG[c.kind] != null && node ? node.arguments[VALUE_ARG[c.kind]] : null;
+    if (c.driven) {
+      value = measure(c, pts);
+      reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
+    }
+    if (DRIVING_FN[c.kind] && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
+      const args = node.arguments;
+      drivenEdit = c.driven
+        ? () => (value == null ? [] : [{ start: node.callee.start, end: node.callee.end, text: DRIVING_FN[c.kind] }, { start: args[1].end, end: args[1].end, text: `, ${formatNumber(Math.round(value * 100) / 100)}` }])
+        : () => [{ start: node.callee.start, end: node.callee.end, text: DRIVEN_FN[c.kind] }, { start: args[1].end, end: args[args.length - 1].end, text: '' }];
+    }
     if (argNode) {
       const lit = numericLiteral(argNode);
       if (sites.get(c.id) > 1) reason = 'Se repite en un bucle o una función: cámbialo en el código';
       else if (lit == null) reason = `El valor se calcula en la línea ${lineOf(node)}: cámbialo en el editor`;
       else valueEdit = (v) => [{ start: argNode.start, end: argNode.end, text: formatNumber(v < 0 ? v : lit < 0 ? -v : v) }];
     }
-    const text = c.kind === 'angle' ? `${formatNumber(Math.abs(c.value))}°` : c.kind === 'distance' ? formatNumber(c.value) : '';
+    let text = value == null ? '' : c.kind === 'angle' ? `${formatNumber(Math.abs(value), c.driven ? 1 : 2)}°` : c.kind === 'distance' ? formatNumber(value, c.driven ? 1 : 2) : '';
+    if (c.driven && text) text = `(${text})`;
     return {
       key: `${c.id}:${c.n}`,
       index,
       kind: c.kind,
-      label: KEEP_LABEL[c.kind] || c.kind,
+      label: (KEEP_LABEL[c.kind] || c.kind) + (c.driven ? ' (referencia)' : ''),
       icon: KEEP_ICON[c.kind] || 'constrain',
       text,
       names: c.refs.map((r) => refLabel(run, r)).join(' · '),
       line: node ? lineOf(node) : null,
       ok: c.ok,
       residual: c.residual,
-      value: c.value == null ? null : Math.abs(c.value),
+      value: value == null ? null : Math.abs(value),
+      signed: value,
       valueEdit,
       reason,
+      driven: !!c.driven,
+      drivenEdit,
       keys,
       ids,
       raw: c,
@@ -245,7 +310,8 @@ export function sketchDims(run, list = constraintList(run)) {
     if (c.kind !== 'distance' && c.kind !== 'angle') continue;
     const R = c.raw.refs;
     const P = (k) => pts.get(k);
-    const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, min: c.kind === 'distance' ? 0 : undefined };
+    if (c.value == null) continue;
+    const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, driven: c.driven, min: c.kind === 'distance' ? 0 : undefined };
     if (c.kind === 'distance' && R[0].type === 'l') {
       // dos lados paralelos: del punto medio del segundo, en perpendicular al primero
       const [a, b, c2, d2] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
@@ -276,7 +342,7 @@ export function sketchDims(run, list = constraintList(run)) {
     } else if (c.kind === 'angle') {
       const [A, B, C, D] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
       if (!A || !B || !C || !D) continue;
-      out.push({ kind: 'angle', ...angleGeometry(A, B, C, D, c.raw.value), ...base });
+      out.push({ kind: 'angle', ...angleGeometry(A, B, C, D, c.signed), ...base });
     }
   }
   return out;
@@ -313,7 +379,37 @@ export function constraintMarks(run, list = constraintList(run)) {
     refs.set(c.key, g);
     if (c.kind === 'distance' || c.kind === 'angle') continue;
     const base = { cons: c.key, icon: c.icon, label: c.label, line: c.line, bad: !c.ok };
-    if (g.segs.length && !g.pts.length) for (const s of g.segs) marks.push({ ...base, at: mid(s.a, s.b), n: normal(s.a, s.b) });
+    if (c.kind === 'tangent' && g.circles.length) {
+      // en el punto de contacto, hacia fuera de la circunferencia
+      const k = g.circles[g.circles.length - 1];
+      const r = Math.abs(k.r) * (k.c.item ? Math.hypot(k.c.item.matrix[0], k.c.item.matrix[1]) : 1);
+      let at;
+      let n;
+      if (g.segs.length) {
+        const { a, b } = g.segs[0];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const t = ((k.c.x - a.x) * dx + (k.c.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+        at = { x: a.x + t * dx, y: a.y + t * dy };
+      } else {
+        const o = g.circles[0].c;
+        const d = Math.hypot(k.c.x - o.x, k.c.y - o.y) || 1;
+        at = { x: k.c.x + ((o.x - k.c.x) / d) * r, y: k.c.y + ((o.y - k.c.y) / d) * r };
+      }
+      const d = Math.hypot(at.x - k.c.x, at.y - k.c.y) || 1;
+      n = { x: (at.x - k.c.x) / d, y: (at.y - k.c.y) / d };
+      marks.push({ ...base, at, n });
+    } else if (c.kind === 'concentric' && g.circles.length) marks.push({ ...base, at: g.circles[0].c, n: DIAG });
+    else if (c.kind === 'midpoint' && g.pts.length && g.segs.length) marks.push({ ...base, at: g.pts[0], n: normal(g.segs[0].a, g.segs[0].b) });
+    else if (c.kind === 'symmetric' && g.pts.length === 2 && g.segs.length) {
+      // una en cada punto, por fuera del eje
+      for (const p of g.pts) {
+        const { a, b } = g.segs[0];
+        const nn = normal(a, b);
+        const sd = (p.x - a.x) * nn.x + (p.y - a.y) * nn.y >= 0 ? 1 : -1;
+        marks.push({ ...base, at: p, n: { x: nn.x * sd, y: nn.y * sd } });
+      }
+    } else if (g.segs.length && !g.pts.length) for (const s of g.segs) marks.push({ ...base, at: mid(s.a, s.b), n: normal(s.a, s.b) });
     else if (g.pts.length === 2 && (c.kind === 'horizontal' || c.kind === 'vertical')) marks.push({ ...base, at: mid(g.pts[0], g.pts[1]), n: normal(g.pts[0], g.pts[1]) });
     else if (g.pts.length) marks.push({ ...base, at: g.pts[0], n: DIAG });
   }

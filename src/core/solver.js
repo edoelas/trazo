@@ -85,6 +85,40 @@ function solverResiduals(c, P, init) {
       const v = ln(R[1]);
       return [Math.hypot(u.ux, u.uy) - Math.hypot(v.ux, v.uy)];
     }
+    case 'concentric': {
+      const p = P(R[0].c);
+      const q = P(R[1].c);
+      return [p[0] - q[0], p[1] - q[1]];
+    }
+    case 'tangent': {
+      if (R[0].type === 'c') {
+        // dos circunferencias: por fuera (r1 + r2) o por dentro (|r1 − r2|), la más cercana al empezar
+        const p = P(R[0].c);
+        const q = P(R[1].c);
+        const want = init.inside ? Math.abs(R[0].r - R[1].r) : R[0].r + R[1].r;
+        return [Math.hypot(q[0] - p[0], q[1] - p[1]) - want];
+      }
+      // lado y circunferencia: el centro, a un radio de la recta (del lado en que estaba)
+      const l = ln(R[0]);
+      const q = P(R[1].c);
+      const n = Math.hypot(l.ux, l.uy) || 1e-9;
+      const s = (l.ux * (q[1] - l.a[1]) - l.uy * (q[0] - l.a[0])) / n;
+      return [s - init.side * Math.abs(R[1].r)];
+    }
+    case 'midpoint': {
+      const p = pt(R[0]);
+      const l = ln(R[1]);
+      return [p[0] - (l.a[0] + l.b[0]) / 2, p[1] - (l.a[1] + l.b[1]) / 2];
+    }
+    case 'symmetric': {
+      // el punto medio de p y q, sobre el eje; y pq, perpendicular al eje
+      const p = pt(R[0]);
+      const q = pt(R[1]);
+      const l = ln(R[2]);
+      const n = Math.hypot(l.ux, l.uy) || 1e-9;
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      return [(l.ux * (m[1] - l.a[1]) - l.uy * (m[0] - l.a[0])) / n, (l.ux * (q[0] - p[0]) + l.uy * (q[1] - p[1])) / n];
+    }
   }
   return [];
 }
@@ -214,6 +248,17 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
       const b = P0(R[1].b);
       const s = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
       init.side = s < 0 ? -1 : 1;
+    } else if (c.kind === 'tangent' && R[0].type === 'l') {
+      const q = P0(R[1].c);
+      const a = P0(R[0].a);
+      const b = P0(R[0].b);
+      const s = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+      init.side = s < 0 ? -1 : 1;
+    } else if (c.kind === 'tangent') {
+      const p = P0(R[0].c);
+      const q = P0(R[1].c);
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      init.inside = Math.abs(d - Math.abs(R[0].r - R[1].r)) < Math.abs(d - (R[0].r + R[1].r));
     }
     if (c.kind === 'angle' || c.kind === 'parallel' || c.kind === 'perpendicular') {
       const len = (r) => {

@@ -465,11 +465,24 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     if (v && typeof v === 'object' && 'a' in v && 'b' in v) return { type: 'l', a: cPoint(v.a, fn, `${name}.a`).key, b: cPoint(v.b, fn, `${name}.b`).key };
     fail(`${fn}(): ${name} debe ser un lado: [p, q], line(p, q) o lineThrough(p, q) (recibido: ${describe(v)})`);
   }
-  function keep(kind, refs, value = null) {
+  function cCircle(v, fn, name) {
+    if (!v || typeof v !== 'object' || v.kind !== 'circle') fail(`${fn}(): ${name} debe ser una circunferencia: circle(c, r) (recibido: ${describe(v)})`);
+    return { type: 'c', c: cPoint(v.c, fn, `el centro de ${name}`).key, r: num(v.r, `${fn}(): el radio de ${name}`) };
+  }
+  const isCircleArg = (v) => v && typeof v === 'object' && v.kind === 'circle';
+  /** Lo que mide una distancia: dos puntos, un punto y un lado, o dos lados. */
+  function distanceRefs(a, b, fn) {
+    if (isLineArg(a) && isLineArg(b)) return [cLine(a, fn, 'el primer lado'), cLine(b, fn, 'el segundo lado')];
+    if (isLineArg(a)) [a, b] = [b, a];
+    if (isLineArg(b)) return [cPoint(a, fn, 'el punto'), cLine(b, fn, 'el lado')];
+    return [cPoint(a, fn, 'a'), cPoint(b, fn, 'b')];
+  }
+  // driven: cota de referencia (solo mide; el motor no la usa)
+  function keep(kind, refs, value = null, driven = false) {
     const id = currentLoc();
     const n = consCount.get(id) || 0;
     consCount.set(id, n + 1);
-    constraints.push({ kind, refs, value, id, n });
+    constraints.push(driven ? { kind, refs, value, id, n, driven: true } : { kind, refs, value, id, n });
   }
 
   const api = {
@@ -488,14 +501,15 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     keepDistance(a, b, d) {
       num(d, 'keepDistance(): la distancia');
       if (d < 0) fail('keepDistance(): la distancia no puede ser negativa');
-      if (isLineArg(a) && isLineArg(b)) {
-        // dos lados: el segundo queda paralelo al primero, a esa distancia
-        keep('distance', [cLine(a, 'keepDistance', 'el primer lado'), cLine(b, 'keepDistance', 'el segundo lado')], d);
-        return;
-      }
-      if (isLineArg(a)) [a, b] = [b, a];
-      if (isLineArg(b)) keep('distance', [cPoint(a, 'keepDistance', 'el punto'), cLine(b, 'keepDistance', 'el lado')], d);
-      else keep('distance', [cPoint(a, 'keepDistance', 'a'), cPoint(b, 'keepDistance', 'b')], d);
+      // dos lados: el segundo queda paralelo al primero, a esa distancia
+      keep('distance', distanceRefs(a, b, 'keepDistance'), d);
+    },
+    // Cotas de referencia: muestran la medida sin imponerla
+    measureDistance(a, b) {
+      keep('distance', distanceRefs(a, b, 'measureDistance'), null, true);
+    },
+    measureAngle(l1, l2) {
+      keep('angle', [cLine(l1, 'measureAngle', 'el primer lado'), cLine(l2, 'measureAngle', 'el segundo lado')], null, true);
     },
     keepAngle(l1, l2, grados) {
       num(grados, 'keepAngle(): el ángulo');
@@ -516,6 +530,25 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     },
     keepEqual(l1, l2) {
       keep('equal', [cLine(l1, 'keepEqual', 'el primer lado'), cLine(l2, 'keepEqual', 'el segundo lado')]);
+    },
+    keepTangent(a, b) {
+      // un lado y una circunferencia, o dos circunferencias
+      if (isCircleArg(a) && isCircleArg(b)) {
+        keep('tangent', [cCircle(a, 'keepTangent', 'la primera circunferencia'), cCircle(b, 'keepTangent', 'la segunda circunferencia')]);
+        return;
+      }
+      if (isCircleArg(a)) [a, b] = [b, a];
+      if (!isCircleArg(b)) fail(`keepTangent(): hace falta una circunferencia: keepTangent(lado, circunferencia) o keepTangent(c1, c2) (recibido: ${describe(a)}, ${describe(b)})`);
+      keep('tangent', [cLine(a, 'keepTangent', 'el lado'), cCircle(b, 'keepTangent', 'la circunferencia')]);
+    },
+    keepConcentric(c1, c2) {
+      keep('concentric', [cCircle(c1, 'keepConcentric', 'la primera circunferencia'), cCircle(c2, 'keepConcentric', 'la segunda circunferencia')]);
+    },
+    keepMidpoint(p, l) {
+      keep('midpoint', [cPoint(p, 'keepMidpoint', 'el punto'), cLine(l, 'keepMidpoint', 'el lado')]);
+    },
+    keepSymmetric(p, q, l) {
+      keep('symmetric', [cPoint(p, 'keepSymmetric', 'p'), cPoint(q, 'keepSymmetric', 'q'), cLine(l, 'keepSymmetric', 'el eje')]);
     },
     // Documento
     size(w, h) {
@@ -804,7 +837,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
 
 /** Estructura de las restricciones de una pasada (para ver si cambia entre pasadas). */
 function sketchSignature(res) {
-  return JSON.stringify(res.constraints.map((c) => [c.kind, c.refs, c.value, c.id, c.n]));
+  return JSON.stringify(res.constraints.map((c) => [c.kind, c.refs, c.value, c.id, c.n, !!c.driven]));
 }
 
 /**
@@ -822,8 +855,11 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   let passes = 1;
   let sol = null;
   let unstable = false;
+  // las cotas de referencia no entran en el motor: solo miden
+  const active = (r) => r.constraints.filter((c) => !c.driven);
   for (;;) {
-    sol = solveSketch(res.vars, res.constraints, { pin: runOpts.pin || [] });
+    sol = solveSketch(res.vars, active(res), { pin: runOpts.pin || [] });
+    if (!active(res).length) break; // solo cotas de referencia: nada que mover
     const next = createRuntime({ ...rtOpts, overrides: sol.positions }).run(code, runOpts);
     passes++;
     if (next.error) return { ...next, sketch: null };
@@ -840,7 +876,14 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     ...res,
     sketch: {
       vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
-      constraints: res.constraints.map((c, k) => ({ ...c, residual: sol.residuals[k] ?? 0, ok: unstable ? false : sol.ok[k] ?? true })),
+      constraints: (() => {
+        let k = 0;
+        return res.constraints.map((c) => {
+          if (c.driven) return { ...c, residual: 0, ok: true };
+          const i = k++;
+          return { ...c, residual: sol.residuals[i] ?? 0, ok: unstable ? false : sol.ok[i] ?? true };
+        });
+      })(),
       total: sol.total,
       passes,
       unstable,

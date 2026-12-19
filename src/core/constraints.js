@@ -17,6 +17,7 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
+import { solveSketch } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
@@ -39,6 +40,11 @@ export const CONSTRAINTS = {
   distanceLines: { label: 'Distancia entre lados', needs: 'edge+edge' },
   angle: { label: 'Ángulo', needs: 'edge+edge' },
   equal: { label: 'Misma longitud', needs: 'edge+edge' },
+  concentric: { label: 'Concéntricas', needs: 'circle+circle' },
+  tangent: { label: 'Tangente', needs: 'edge+circle' },
+  tangentCircles: { label: 'Tangentes', needs: 'circle+circle' },
+  midpoint: { label: 'Punto medio', needs: 'point+edge' },
+  symmetric: { label: 'Simétricos', needs: 'point+point+edge' },
   fixed: { label: 'Fijo', needs: 'point' },
   free: { label: 'Liberar', needs: 'point' },
 };
@@ -52,12 +58,15 @@ export const CONSTRAINTS = {
 export const CONSTRAINT_TOOLS = {
   horizontal: { label: 'Horizontal', forms: [['edge', 'horizontal'], ['point+point', 'alignH']] },
   vertical: { label: 'Vertical', forms: [['edge', 'vertical'], ['point+point', 'alignV']] },
-  coincident: { label: 'Coincidente', forms: [['point+point', 'coincident'], ['point+edge', 'online'], ['point+circle', 'onCircle']] },
+  coincident: { label: 'Coincidente', forms: [['point+point', 'coincident'], ['point+edge', 'online'], ['point+circle', 'onCircle'], ['circle+circle', 'concentric']] },
+  midpoint: { label: 'Punto medio', forms: [['point+edge', 'midpoint']] },
   parallel: { label: 'Paralela', forms: [['edge+edge', 'parallel']] },
   perpendicular: { label: 'Perpendicular', forms: [['edge+edge', 'perpendicular']] },
   distance: { label: 'Distancia', forms: [['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']] },
   angle: { label: 'Ángulo', forms: [['edge+edge', 'angle']] },
   equal: { label: 'Misma longitud', forms: [['edge+edge', 'equal']] },
+  tangent: { label: 'Tangente', forms: [['edge+circle', 'tangent'], ['circle+circle', 'tangentCircles']] },
+  symmetric: { label: 'Simétrico', forms: [['point+point+edge', 'symmetric']] },
   fixed: { label: 'Fijo', forms: [['point', 'fixed']] },
   free: { label: 'Liberar', forms: [['point', 'free']] },
 };
@@ -280,9 +289,9 @@ export function pickAt(run, doc, radius, opts = {}) {
 
 /** Restricciones que admite la selección (en este orden). */
 export function availableConstraints(picks, run) {
-  const sig = picks.map((p) => p.type).join('+');
+  const sig = picks.map((p) => p.type).sort().join('+');
   const out = Object.entries(CONSTRAINTS)
-    .filter(([, c]) => c.needs === sig || c.needs === sig.split('+').reverse().join('+'))
+    .filter(([, c]) => c.needs.split('+').sort().join('+') === sig)
     .map(([kind]) => kind);
   return out.filter((k) => (k !== 'free' || keepsOf(picks[0].p, run).length > 0) && (k !== 'fixed' || canFix(picks[0].p, run)));
 }
@@ -477,10 +486,93 @@ export function planConstraint(kind, picks, run) {
       desc = 'el punto queda sobre la circunferencia';
       break;
     }
+    case 'concentric':
+      text = `keepConcentric(${w.circle(A.c)}, ${w.circle(B.c)})`;
+      desc = 'las circunferencias comparten centro';
+      break;
+    case 'tangent': {
+      const [ed, ci] = A.type === 'edge' ? [A, B] : [B, A];
+      text = `keepTangent(${w.side(ed.e)}, ${w.circle(ci.c)})`;
+      desc = 'la recta toca la circunferencia';
+      break;
+    }
+    case 'tangentCircles':
+      text = `keepTangent(${w.circle(A.c)}, ${w.circle(B.c)})`;
+      desc = 'las circunferencias se tocan';
+      break;
+    case 'midpoint': {
+      const [pt, ed] = A.type === 'point' ? [A, B] : [B, A];
+      text = `keepMidpoint(${w.ref(pt.p)}, ${w.side(ed.e)})`;
+      desc = 'el punto queda en el centro del lado';
+      break;
+    }
+    case 'symmetric': {
+      const [p, q] = picks.filter((x) => x.type === 'point');
+      const ax = picks.find((x) => x.type === 'edge');
+      if (same(p.p, q.p)) throw new EditNotPossible('Elige dos puntos distintos');
+      text = `keepSymmetric(${w.ref(p.p)}, ${w.ref(q.p)}, ${w.side(ax.e)})`;
+      desc = 'los puntos quedan simétricos respecto al eje';
+      break;
+    }
     default:
       throw new EditNotPossible(`«${CONSTRAINTS[kind]?.label ?? kind}» no se puede aplicar a esto`);
   }
+  // una cota que sobra (el dibujo ya la define) se escribe como cota de referencia:
+  // solo mide, no manda
+  if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
+    text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
+    desc = `${desc}, como cota de referencia: el dibujo ya estaba definido`;
+  }
   return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
+}
+
+const DIMENSIONS = new Set(['distance', 'distanceLine', 'distanceLines', 'angle']);
+
+/**
+ * ¿La cota no añade nada? Lo está si no quita ningún grado de libertad al dibujo
+ * (lo que mide ya lo fijan otras restricciones o puntos fijos): se compara el
+ * número de grados de libertad con y sin ella, en la posición actual (donde se
+ * cumple, porque se mide ahí).
+ */
+function overdefines(kind, picks, run) {
+  const pts = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'edge' ? [p.e.a, p.e.b] : []));
+  const sk = run.sketch;
+  if (!sk) {
+    // sin restricciones: solo sobra si todos sus puntos son fijos
+    return pts.every((p) => p.src.type === 'name' && isFixedCall(p.src.decl.init));
+  }
+  const keyOf = (p) => (p.ref == null ? null : sk.vars.find((v) => v.op === p.ref)?.key ?? null);
+  if (pts.some((p) => keyOf(p) == null)) return false; // un punto aún sin nombre: es libre del todo
+  const P = (p) => ({ type: 'p', key: keyOf(p) });
+  const L = (e) => ({ type: 'l', a: keyOf(e.a), b: keyOf(e.b) });
+  const [A, B] = picks;
+  let refs;
+  if (kind === 'distance') refs = [P(A.p), P(B.p)];
+  else if (kind === 'distanceLine') refs = A.type === 'point' ? [P(A.p), L(B.e)] : [P(B.p), L(A.e)];
+  else refs = [L(A.e), L(B.e)];
+  const vars = sk.vars.map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed }));
+  const pos = new Map(vars.map((v) => [v.key, v]));
+  const at = (k) => pos.get(k);
+  // el valor que tiene ahora (se cumple: el motor no mueve nada)
+  let value;
+  if (kind === 'angle') {
+    const u = [at(refs[0].b).x - at(refs[0].a).x, at(refs[0].b).y - at(refs[0].a).y];
+    const v = [at(refs[1].b).x - at(refs[1].a).x, at(refs[1].b).y - at(refs[1].a).y];
+    value = (Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]) * 180) / Math.PI;
+  } else if (kind === 'distance') value = Math.hypot(at(refs[1].key).x - at(refs[0].key).x, at(refs[1].key).y - at(refs[0].key).y);
+  else {
+    const l = refs[1].type === 'l' && refs[0].type === 'p' ? refs[1] : refs[0];
+    const a = at(l.a);
+    const b = at(l.b);
+    const q = refs[0].type === 'p' ? at(refs[0].key) : { x: (at(refs[1].a).x + at(refs[1].b).x) / 2, y: (at(refs[1].a).y + at(refs[1].b).y) / 2 };
+    value = Math.abs((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+  }
+  const existing = sk.constraints.filter((c) => !c.driven).map((c) => ({ kind: c.kind, refs: c.refs, value: c.value }));
+  const solverKind = kind === 'angle' ? 'angle' : 'distance';
+  const before = solveSketch(vars, existing).total;
+  const after = solveSketch(vars, [...existing, { kind: solverKind, refs, value }]).total;
+  if (before == null || after == null) return false;
+  return after >= before;
 }
 
 // Trazo <-> geometría de construcción (la misma figura, sin pintar)
