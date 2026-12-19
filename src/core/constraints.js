@@ -17,7 +17,6 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
@@ -37,11 +36,49 @@ export const CONSTRAINTS = {
   alignV: { label: 'Misma vertical', needs: 'point+point' },
   distance: { label: 'Distancia', needs: 'point+point' },
   distanceLine: { label: 'Distancia a la recta', needs: 'point+edge' },
+  distanceLines: { label: 'Distancia entre lados', needs: 'edge+edge' },
   angle: { label: 'Ángulo', needs: 'edge+edge' },
   equal: { label: 'Misma longitud', needs: 'edge+edge' },
   fixed: { label: 'Fijo', needs: 'point' },
   free: { label: 'Liberar', needs: 'point' },
 };
+
+/**
+ * Herramientas de la barra: cada una agrupa las relaciones de CONSTRAINTS que
+ * son la misma idea con elementos distintos, y decide cuál según lo que se
+ * elija (Horizontal: un lado, o dos puntos a la misma altura).
+ * forms: [needs, kind], con needs como en CONSTRAINTS (el orden no importa).
+ */
+export const CONSTRAINT_TOOLS = {
+  horizontal: { label: 'Horizontal', forms: [['edge', 'horizontal'], ['point+point', 'alignH']] },
+  vertical: { label: 'Vertical', forms: [['edge', 'vertical'], ['point+point', 'alignV']] },
+  coincident: { label: 'Coincidente', forms: [['point+point', 'coincident'], ['point+edge', 'online'], ['point+circle', 'onCircle']] },
+  parallel: { label: 'Paralela', forms: [['edge+edge', 'parallel']] },
+  perpendicular: { label: 'Perpendicular', forms: [['edge+edge', 'perpendicular']] },
+  distance: { label: 'Distancia', forms: [['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']] },
+  angle: { label: 'Ángulo', forms: [['edge+edge', 'angle']] },
+  equal: { label: 'Misma longitud', forms: [['edge+edge', 'equal']] },
+  fixed: { label: 'Fijo', forms: [['point', 'fixed']] },
+  free: { label: 'Liberar', forms: [['point', 'free']] },
+};
+
+/**
+ * Paso de una herramienta con lo elegido hasta ahora (picks, con su `type`):
+ * { kind } si ya está completa (la relación que toca), o { want } con los
+ * tipos que pueden venir después; want vacío: esa combinación no vale.
+ */
+export function constraintToolStep(tool, picks) {
+  const types = picks.map((p) => p.type);
+  const want = new Set();
+  let kind = null;
+  for (const [needs, k] of CONSTRAINT_TOOLS[tool].forms) {
+    const rest = needs.split('+');
+    if (!types.every((t) => rest.includes(t) && rest.splice(rest.indexOf(t), 1))) continue;
+    if (rest.length) rest.forEach((t) => want.add(t));
+    else kind = k;
+  }
+  return kind && !want.size ? { kind } : { want: [...want] };
+}
 
 // ---- estructura del código (se calcula una vez por ejecución) ----------------------
 
@@ -355,10 +392,8 @@ export function planConstraint(kind, picks, run) {
   // salvo lo que la relación obliga; el motor decide cómo)
   const w = new KeepWriter(run);
   const [A, B] = picks;
-  const pts = (x) => (x.type === 'point' ? [x.p] : [x.e.a, x.e.b]);
-  // se mide en las coordenadas en que se escriben los puntos, las del motor
-  // (con scale o rotate no coinciden con las del lienzo)
-  const P = (x) => x.p;
+  // se mide en las coordenadas en que se escriben los puntos (p.x, p.y), las
+  // del motor: con scale o rotate no coinciden con las del lienzo
   const ang = (e) => Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x);
   let text;
   let desc;
@@ -406,6 +441,17 @@ export function planConstraint(kind, picks, run) {
       desc = `distancia ${d} a la recta`;
       break;
     }
+    case 'distanceLines': {
+      // se mide desde el punto medio del segundo lado; el motor los deja paralelos
+      const { a, b } = A.e;
+      const m = { x: (B.e.a.x + B.e.b.x) / 2, y: (B.e.a.y + B.e.b.y) / 2 };
+      const n = Math.hypot(b.x - a.x, b.y - a.y);
+      if (!n) throw new EditNotPossible('el lado no tiene longitud');
+      const d = Math.round(Math.abs((b.x - a.x) * (m.y - a.y) - (b.y - a.y) * (m.x - a.x)) / n);
+      text = `keepDistance(${w.side(A.e)}, ${w.side(B.e)}, ${d})`;
+      desc = `los lados quedan paralelos, a distancia ${d}`;
+      break;
+    }
     case 'angle': {
       // si los lados se tocan, los dos salen del vértice común: se mide el ángulo
       // que se ve entre ellos (el interior), no el de sus direcciones
@@ -434,11 +480,9 @@ export function planConstraint(kind, picks, run) {
     default:
       throw new EditNotPossible(`«${CONSTRAINTS[kind]?.label ?? kind}» no se puede aplicar a esto`);
   }
-  void pts;
-  return [{ kind, edits: w.finish(text + ';'), ghost: null, desc: `${desc} · ${text}` }];
+  return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
 }
 
-/** Restricciones keep…() de la última ejecución que usan el punto. */
 // Trazo <-> geometría de construcción (la misma figura, sin pintar)
 export const CONVERT = {
   line: { to: 'segment', label: 'Pasar a construcción' },

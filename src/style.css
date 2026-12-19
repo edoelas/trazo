@@ -1059,11 +1059,6 @@ dialog::backdrop {
   flex-wrap: wrap;
   gap: 6px;
 }
-#cons-bar button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
 #draw-count {
   color: var(--muted);
   padding: 0 4px;

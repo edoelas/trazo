@@ -488,7 +488,12 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     keepDistance(a, b, d) {
       num(d, 'keepDistance(): la distancia');
       if (d < 0) fail('keepDistance(): la distancia no puede ser negativa');
-      if (isLineArg(a) && !isLineArg(b)) [a, b] = [b, a];
+      if (isLineArg(a) && isLineArg(b)) {
+        // dos lados: el segundo queda paralelo al primero, a esa distancia
+        keep('distance', [cLine(a, 'keepDistance', 'el primer lado'), cLine(b, 'keepDistance', 'el segundo lado')], d);
+        return;
+      }
+      if (isLineArg(a)) [a, b] = [b, a];
       if (isLineArg(b)) keep('distance', [cPoint(a, 'keepDistance', 'el punto'), cLine(b, 'keepDistance', 'el lado')], d);
       else keep('distance', [cPoint(a, 'keepDistance', 'a'), cPoint(b, 'keepDistance', 'b')], d);
     },

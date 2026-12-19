@@ -3,9 +3,9 @@ import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
-import { attachHandles, anchorEdits, handleEdits, itemHandles } from '../src/core/handles.js';
-import { applyEdits, EditNotPossible } from '../src/core/edits.js';
-import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits } from '../src/core/constraints.js';
+import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js';
+import { applyEdits } from '../src/core/edits.js';
+import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
 
 function exec(code) {
@@ -47,7 +47,7 @@ describe('restricciones: elegir', () => {
     const e2 = pick(r, 50, 55);
     const pa = pick(r, 0, 0);
     expect(availableConstraints([e1], r)).toEqual(['horizontal', 'vertical']);
-    expect(availableConstraints([e1, e2], r)).toEqual(['parallel', 'perpendicular', 'angle', 'equal']);
+    expect(availableConstraints([e1, e2], r)).toEqual(['parallel', 'perpendicular', 'distanceLines', 'angle', 'equal']);
     expect(availableConstraints([pa, e2], r)).toEqual(['online', 'distanceLine']);
     expect(availableConstraints([e2, pa], r)).toEqual(['online', 'distanceLine']);
     expect(availableConstraints([pa, pick(r, 100, 0)], r)).toEqual(['coincident', 'alignH', 'alignV', 'distance']);
@@ -86,6 +86,40 @@ describe('restricciones: se escriben como keep…()', () => {
     const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((n) => at(r3, n));
     const deg = ((Math.atan2(D.y - C.y, D.x - C.x) - Math.atan2(B.y - A.y, B.x - A.x)) * 180) / Math.PI;
     expect(close(deg, 90, 1e-2)).toBe(true);
+  });
+
+  it('cada herramienta decide la relación según lo elegido', () => {
+    const P = { type: 'point' };
+    const E = { type: 'edge' };
+    const C = { type: 'circle' };
+    expect(constraintToolStep('horizontal', []).want.sort()).toEqual(['edge', 'point']);
+    expect(constraintToolStep('horizontal', [E])).toEqual({ kind: 'horizontal' });
+    expect(constraintToolStep('horizontal', [P])).toEqual({ want: ['point'] });
+    expect(constraintToolStep('horizontal', [P, P])).toEqual({ kind: 'alignH' });
+    expect(constraintToolStep('vertical', [P, P])).toEqual({ kind: 'alignV' });
+    expect(constraintToolStep('horizontal', [C]).want).toEqual([]); // no vale
+    expect(constraintToolStep('horizontal', [P, E]).want).toEqual([]);
+    expect(constraintToolStep('coincident', [P]).want.sort()).toEqual(['circle', 'edge', 'point']);
+    expect(constraintToolStep('coincident', [E, P])).toEqual({ kind: 'online' });
+    expect(constraintToolStep('coincident', [P, C])).toEqual({ kind: 'onCircle' });
+    expect(constraintToolStep('distance', [E]).want.sort()).toEqual(['edge', 'point']);
+    expect(constraintToolStep('distance', [P, P])).toEqual({ kind: 'distance' });
+    expect(constraintToolStep('distance', [E, P])).toEqual({ kind: 'distanceLine' });
+    expect(constraintToolStep('distance', [E, E])).toEqual({ kind: 'distanceLines' });
+  });
+
+  it('distancia entre dos lados: quedan paralelos a esa distancia', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(200, 0);\nline(a, b);\nconst c = point(0, 80);\nconst d = point(200, 100);\nline(c, d);');
+    const { code, r2 } = applyFirst(r, 'distanceLines', [pick(r, 100, 0), pick(r, 100, 90)]);
+    expect(code).toContain('keepDistance([a, b], [c, d], 90);');
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((n) => r2.sketch.vars.find((v) => r2.calls.get(v.id).__name === n));
+    // distancia (con signo) de cada extremo del segundo lado a la recta del primero
+    const dist = (p) => ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y);
+    expect(dist(c)).toBeCloseTo(90, 1);
+    expect(dist(d)).toBeCloseTo(90, 1);
+    const dims = constraintDims(r2);
+    expect(dims).toHaveLength(1);
+    expect(dims[0]).toMatchObject({ kind: 'linear', value: 90 });
   });
 
   it('distancia entre centros de circunferencias y de un punto a un lado', () => {

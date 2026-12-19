@@ -184,8 +184,8 @@ declare function keepCoincident(a: Point, b: Point): void;
 declare function keepHorizontal(a: Point | Side, b?: Point): void;
 /** Misma vertical: dos puntos, o los extremos de un lado. */
 declare function keepVertical(a: Point | Side, b?: Point): void;
-/** Distancia entre dos puntos (una circunferencia cuenta por su centro), o de un punto a un lado. */
-declare function keepDistance(a: Point | Circle, b: Point | Circle | Side, distance: number): void;
+/** Distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia). */
+declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distance: number): void;
 /** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). */
 declare function keepAngle(side1: Side, side2: Side, degrees: number): void;
 /** Los dos lados son paralelos. */

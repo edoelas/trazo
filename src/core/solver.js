@@ -35,6 +35,13 @@ function solverResiduals(c, P, init) {
       return [p[0] - q[0]];
     }
     case 'distance': {
+      if (R[0].type === 'l') {
+        // dos lados: los dos extremos del segundo, a esa distancia del primero (paralelos)
+        const l = ln(R[0]);
+        const n = Math.hypot(l.ux, l.uy) || 1e-9;
+        const s = (p) => (l.ux * (p[1] - l.a[1]) - l.uy * (p[0] - l.a[0])) / n;
+        return [s(P(R[1].a)) - init.side * c.value, s(P(R[1].b)) - init.side * c.value];
+      }
       if (R[1].type === 'l') {
         const p = pt(R[0]);
         const l = ln(R[1]);
@@ -194,7 +201,14 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
   const inits = constraints.map((c) => {
     const init = { side: 1, scale: 1 };
     const R = c.refs;
-    if (c.kind === 'distance' && R[1] && R[1].type === 'l') {
+    if (c.kind === 'distance' && R[0].type === 'l') {
+      // de qué lado del primero está el segundo (por su punto medio)
+      const a = P0(R[0].a);
+      const b = P0(R[0].b);
+      const m = [(P0(R[1].a)[0] + P0(R[1].b)[0]) / 2, (P0(R[1].a)[1] + P0(R[1].b)[1]) / 2];
+      const s = (b[0] - a[0]) * (m[1] - a[1]) - (b[1] - a[1]) * (m[0] - a[0]);
+      init.side = s < 0 ? -1 : 1;
+    } else if (c.kind === 'distance' && R[1] && R[1].type === 'l') {
       const p = P0(R[0].key);
       const a = P0(R[1].a);
       const b = P0(R[1].b);

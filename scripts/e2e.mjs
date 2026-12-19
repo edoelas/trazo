@@ -599,8 +599,8 @@ ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herrami
   await page.waitForTimeout(150);
   await settle();
   ok(!(await code()).includes('keepPerpendicular'), 'Liberar quita las restricciones de d');
-  // un botón por restricción: se eligen solo los elementos que pide
-  ok((await page.$$('#toolbar [data-group="constraints"] button')).length === 15 && !(await page.$('#toolbar #tool-constrain')), 'la barra tiene un botón por restricción');
+  // un botón por herramienta: se eligen solo los elementos que admite
+  ok((await page.$$('#toolbar [data-group="constraints"] button')).length === 13 && !(await page.$('#toolbar #tool-constrain')) && !(await page.$('#cons-alignH, #cons-online, #cons-distanceLine')), 'la barra tiene un botón por herramienta (sin Misma altura, Sobre la recta… aparte)');
   await page.click('#cons-parallel');
   ok(/Paralela/.test(await page.textContent('#cons-bar')) && /elige dos lados/.test(await page.textContent('#cons-bar')), 'Paralela pide dos lados');
   const aP = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[0].p);
@@ -610,7 +610,7 @@ ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herrami
   {
     const h = await page.textContent('#hint');
     const n = await page.evaluate(() => window.__trazo.cons.picks.length);
-    ok(/elige un lado/.test(h) && n === 0, `un punto no vale para Paralela: lo dice y no lo coge (${h} · ${n})`);
+    ok(/elige dos lados/.test(h) && n === 0, `un punto no vale para Paralela: lo dice y no lo coge (${h} · ${n})`);
   }
   await page.click('#cons-vertical');
   ok(await page.getAttribute('#cons-vertical', 'aria-pressed') === 'true', 'el botón de la restricción queda marcado');

@@ -24,7 +24,7 @@ const KEEP_LABEL = {
   equal: 'Misma longitud',
 };
 // icono de cada restricción (src/icons.js)
-export const KEEP_ICON = {
+const KEEP_ICON = {
   coincident: 'consCoincident',
   horizontal: 'consHorizontal',
   vertical: 'consVertical',
@@ -246,7 +246,18 @@ export function sketchDims(run, list = constraintList(run)) {
     const R = c.raw.refs;
     const P = (k) => pts.get(k);
     const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, min: c.kind === 'distance' ? 0 : undefined };
-    if (c.kind === 'distance' && R[1].type === 'p') {
+    if (c.kind === 'distance' && R[0].type === 'l') {
+      // dos lados paralelos: del punto medio del segundo, en perpendicular al primero
+      const [a, b, c2, d2] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
+      if (!a || !b || !c2 || !d2) continue;
+      const m = { x: (c2.x + d2.x) / 2, y: (c2.y + d2.y) / 2 };
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = ((m.x - a.x) * dx + (m.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+      const foot = { x: a.x + t * dx, y: a.y + t * dy };
+      const ext = t < 0 ? [{ a, b: foot }] : t > 1 ? [{ a: b, b: foot }] : [];
+      out.push({ kind: 'linear', a: foot, b: m, side: 0, ext, ...base });
+    } else if (c.kind === 'distance' && R[1].type === 'p') {
       const a = P(R[0].key);
       const b = P(R[1].key);
       if (a && b) out.push({ kind: 'linear', a, b, side: sideOf(a, b, [R[0].key, R[1].key]), ...base });
@@ -271,3 +282,40 @@ export function sketchDims(run, list = constraintList(run)) {
   return out;
 }
 
+
+/**
+ * Las restricciones sobre el dibujo, para el visor (coordenadas del documento):
+ *   marks: una marca con el icono de cada restricción sin cota (horizontal,
+ *     paralela, coincidente…; las de distancia y ángulo ya tienen su cota):
+ *     [{ cons, icon, label, line, bad, at, n }], con `n` la dirección (unitaria)
+ *     hacia la que se separa del dibujo. Las de dos lados llevan una en cada uno.
+ *   refs: Map(cons -> { segs: [{ a, b }], pts: [p], circles: [{ c, r }] }), lo
+ *     que relaciona cada restricción (se resalta al elegirla).
+ */
+export function constraintMarks(run, list = constraintList(run)) {
+  const pts = sketchPoints(run);
+  const marks = [];
+  const refs = new Map();
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const normal = (a, b) => {
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: (b.y - a.y) / len, y: -(b.x - a.x) / len };
+  };
+  const DIAG = { x: Math.SQRT1_2, y: -Math.SQRT1_2 }; // junto a un punto: arriba a la derecha
+  for (const c of list) {
+    const g = { segs: [], pts: [], circles: [] };
+    for (const r of c.raw.refs) {
+      const P = (k) => pts.get(k);
+      if (r.type === 'p' && P(r.key)) g.pts.push(P(r.key));
+      else if (r.type === 'l' && P(r.a) && P(r.b)) g.segs.push({ a: P(r.a), b: P(r.b) });
+      else if (r.type === 'c' && P(r.c)) g.circles.push({ c: P(r.c), r: r.r });
+    }
+    refs.set(c.key, g);
+    if (c.kind === 'distance' || c.kind === 'angle') continue;
+    const base = { cons: c.key, icon: c.icon, label: c.label, line: c.line, bad: !c.ok };
+    if (g.segs.length && !g.pts.length) for (const s of g.segs) marks.push({ ...base, at: mid(s.a, s.b), n: normal(s.a, s.b) });
+    else if (g.pts.length === 2 && (c.kind === 'horizontal' || c.kind === 'vertical')) marks.push({ ...base, at: mid(g.pts[0], g.pts[1]), n: normal(g.pts[0], g.pts[1]) });
+    else if (g.pts.length) marks.push({ ...base, at: g.pts[0], n: DIAG });
+  }
+  return { marks, refs };
+}
