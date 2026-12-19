@@ -1001,8 +1001,24 @@ await page.waitForTimeout(100);
   const angK = await page.evaluate(() => window.__trazo.viewer.dims.findIndex((d) => d.kind === 'angle'));
   const hA = hits.find((h) => h.k === angK);
   await page.mouse.click(cr.x + hA.x, cr.y + hA.y);
+  await page.waitForTimeout(150);
+  ok(/Restricción · Ángulo/.test(await page.textContent('#details-what')) && !(await page.$('.dim-input')), 'clic en la cota: la restricción se elige y se ve en Detalles (sin abrir el campo)');
+  // un clic en su arco (no en el número) también la elige
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  const arcAt = await page.evaluate((k) => {
+    const v = window.__trazo.viewer;
+    const g = v._dimLines.find((x) => x.k === k && x.arc);
+    const { c, r, a0, a1 } = g.arc;
+    const m = a0 + (a1 - a0) * 0.25;
+    return { x: c.x + r * Math.cos(m), y: c.y + r * Math.sin(m) };
+  }, angK);
+  await page.mouse.click(cr.x + arcAt.x, cr.y + arcAt.y);
+  await page.waitForTimeout(150);
+  ok(/Restricción · Ángulo/.test(await page.textContent('#details-what')), 'clic en el arco de la cota también la elige');
+  // en el número de la ya elegida: se edita
+  await page.mouse.click(cr.x + hA.x, cr.y + hA.y);
   await page.waitForSelector('.dim-input');
-  ok(/Restricción · Ángulo/.test(await page.textContent('#details-what')), 'clic en la cota: la restricción se elige y se ve en Detalles');
   await page.keyboard.type('60');
   await page.keyboard.press('Enter');
   await settle();

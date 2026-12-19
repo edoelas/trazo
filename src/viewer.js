@@ -519,12 +519,26 @@ export class Viewer {
       }
       if (e.button !== 0) return;
       if (fromRuler(e)) return;
-      if (this.tool === 'select' && this._dimAt(local(e)) >= 0) {
-        // tras el pointerdown el lienzo recupera el foco: el campo se abre después
+      const ch = this.tool === 'select' ? this._consAt(local(e)) : null;
+      if (ch) {
         e.preventDefault();
-        const k = this._dimAt(local(e));
         down = { mode: 'none' };
-        setTimeout(() => this.editDim(k), 0);
+        this.cb.consSelect?.(ch.cons);
+        return;
+      }
+      const dh = this.tool === 'select' ? this._dimHit(local(e)) : null;
+      if (dh) {
+        // clic: elige la cota; en el número de la ya elegida (o doble clic), se edita.
+        // Tras el pointerdown el lienzo recupera el foco: el campo se abre después
+        e.preventDefault();
+        const dm = this.dims[dh.k];
+        down = { mode: 'none' };
+        const again = dh.label && dm.cons && dm.cons === this.selectedDim;
+        if (again || (dh.label && e.detail >= 2)) setTimeout(() => this.editDim(dh.k), 0);
+        else {
+          this.cb.dimSelect?.(dm);
+          this.cb.status(dm.editable ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla` : dm.reason || `Cota ${dm.text}`);
+        }
         return;
       }
       if (this.tool !== 'select') {
@@ -669,16 +683,31 @@ export class Viewer {
       }
       if (down && down.mode === 'none') return; // conserva el aviso del clic
       if (this.tool === 'select') {
-        const di = this._dimAt(local(e));
-        if (di >= 0) {
-          const dm = this.dims[di];
-          c.style.cursor = dm.editable ? 'text' : 'not-allowed';
+        const ch = this._consAt(local(e));
+        if (ch) {
+          c.style.cursor = 'pointer';
+          if (this._hoverCons !== ch.cons) {
+            this._hoverCons = ch.cons;
+            this.draw();
+          }
+          this.cb.status(`${ch.mark.label}${ch.mark.line ? ` (línea ${ch.mark.line})` : ''}: clic para elegirla y ver a qué se aplica`);
+          return;
+        }
+        if (this._hoverCons) {
+          this._hoverCons = null;
+          this.draw();
+        }
+        const dh = this._dimHit(local(e));
+        if (dh) {
+          const dm = this.dims[dh.k];
+          const sel = dm.cons && dm.cons === this.selectedDim;
+          c.style.cursor = dh.label && sel && dm.editable ? 'text' : 'pointer';
           if (this.hoverId !== undefined) {
             this.hoverId = undefined; // al salir de la cota se vuelve a calcular el aviso
             this.hoverHandle = null;
             this.draw();
           }
-          this.cb.status(dm.editable ? `Cota ${dm.text} (línea ${dm.line}): haz clic para cambiarla` : dm.reason);
+          this.cb.status(!dm.editable ? dm.reason : sel ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla` : `Cota ${dm.text} (línea ${dm.line}): clic para elegirla, doble clic en el número para cambiarla`);
           return;
         }
         const h = this._handleAt(doc);
@@ -1094,6 +1123,7 @@ export class Viewer {
     const ui = T.ui || 1;
     const color = T.dim || '#2fb8ff';
     this._dimHits = [];
+    this._dimLines = [];
     ctx.save();
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.lineWidth = 1 * T.line;
@@ -1155,6 +1185,8 @@ export class Viewer {
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
       ctx.lineWidth = (dm.cons && dm.cons === this.selectedDim ? 2 : 1) * T.line;
+      // las de referencia (solo miden), más tenues
+      ctx.globalAlpha = dm.driven && dm.cons !== this.selectedDim ? 0.6 : 1;
       if (dm.kind === 'linear') {
         const A = S(dm.a);
         const B = S(dm.b);
@@ -1193,6 +1225,7 @@ export class Viewer {
           ctx.globalAlpha = 1;
         }
         ctx.beginPath();
+        this._dimLines.push({ k, segs: [[A2, B2], [A, A2], [B, B2]] });
         if (short) {
           // flechas por fuera, apuntando hacia dentro
           ctx.moveTo(A2.x - ux * (L + 8 * ui), A2.y - uy * (L + 8 * ui));
@@ -1223,6 +1256,7 @@ export class Viewer {
           r += 16 * ui;
         }
         dashed(dm.ext);
+        this._dimLines.push({ k, segs: [], arc: { c: C, r, a0: dm.a0, a1: dm.a1 } });
         ctx.beginPath();
         ctx.arc(C.x, C.y, r, dm.a0, dm.a1, ccw);
         ctx.stroke();
@@ -1236,6 +1270,7 @@ export class Viewer {
         label(k, dm, at);
         placed.push(boxAt(dm, at));
       }
+      ctx.globalAlpha = 1;
     });
     ctx.restore();
   }

@@ -315,17 +315,26 @@ las restricciones, con su valor, lo que relacionan, su línea y si se cumplen.
 **Cotas.** Distancias y ángulos se dibujan en el visor como en un plano: una
 línea con flechas y el valor, o un arco con los grados en el cruce de los dos
 lados.
-- Con Seleccionar, un clic en el valor elige la restricción y abre un campo.
-  Intro escribe el número en el código, Esc cancela y Ctrl+Z deshace.
+- Con Seleccionar, un clic en la cota (su número, su línea, sus flechas o su
+  arco) la elige, como en el árbol. Un clic en el número de la ya elegida, o un
+  doble clic, abre un campo: Intro escribe el número en el código, Esc cancela
+  y Ctrl+Z deshace.
 - Se colocan como en un plano: las distancias, por fuera de la figura (si dos
   cotas se pisan, una se aleja); las cortas, con las flechas por fuera. La
   distancia de un punto a una recta va sobre la perpendicular, con la recta
   prolongada a trazos si hace falta. El ángulo, en el vértice y entre los dos
   lados. El botón Ángulo, si los lados se tocan, los orienta desde el vértice
   común para medir el ángulo interior (`keepAngle([b, a], [b, c], 120)`).
-- La cota se ve en rojo si la restricción no se cumple y en gris si su valor se
-  calcula (`k * 10`).
-- Vista → Cotas (D) las oculta.
+- La cota se ve en rojo si la restricción no se cumple, en gris si su valor se
+  calcula (`k * 10`) y entre paréntesis si es de referencia.
+- Vista → Restricciones en el dibujo (D) las oculta, junto con las marcas.
+
+**Marcas.** Las restricciones sin número (horizontal, paralela, coincidente…)
+se ven en el visor como una pequeña etiqueta con su icono junto a lo que
+relacionan (las de dos lados, una en cada lado). Se apartan para no tapar el
+número de ninguna cota. Al pasar el ratón se resalta a qué se aplica; un clic
+la elige, como en el árbol. En rojo si no se cumple. Se ven siempre; Vista →
+Restricciones en el dibujo (D) las oculta.
 
 **Construcciones.** Siguen disponibles `pointOn(…)` y las construcciones de la
 biblioteca (`parallel`, `perpendicular`, `circleAround`, `offset`,
