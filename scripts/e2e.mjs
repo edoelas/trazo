@@ -385,6 +385,15 @@ b = await page.evaluate(() => window.__trazo.run.scene.bounds);
 ok(b.w === 200 && b.h === 100, 'el margen se cambia en Ajustes');
 
 // 12) temas, alto contraste y tamaño grande
+// por defecto, el tema sigue al del sistema (y cambia con él)
+ok(await page.isChecked('input[name="theme"][value="system"]'), 'por defecto está marcado «Según el sistema»');
+await page.emulateMedia({ colorScheme: 'dark' });
+await page.waitForTimeout(100);
+const themeDark = await page.evaluate(() => document.documentElement.dataset.theme);
+await page.emulateMedia({ colorScheme: 'light' });
+await page.waitForTimeout(100);
+const themeLight = await page.evaluate(() => document.documentElement.dataset.theme);
+ok(themeDark === 'dark' && themeLight === 'light', `sigue al sistema: oscuro → ${themeDark}, claro → ${themeLight}`);
 await page.click('label:has(input[value="light"])');
 await page.check('#set-contrast');
 await page.check('#set-large');

@@ -2,8 +2,17 @@
 <html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // tema antes de pintar nada (sin destello); main.js lo ajusta luego según los ajustes guardados
+      try {
+        const t = JSON.parse(localStorage.getItem('trazo.settings') || '{}');
+        const dark = t.themeChosen && t.theme !== 'system' ? t.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#1e1f23" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Trazo</title>
     <meta
       name="claude:search"

@@ -984,7 +984,8 @@ function safeJSON(t) {
   }
 }
 const settings = {
-  theme: 'dark', // dark | light | system
+  theme: 'system', // dark | light | system
+  themeChosen: false, // el tema se eligió a mano en Ajustes (si no, sigue al sistema)
   contrast: false,
   large: false,
   margin: DEFAULT_MARGIN,
@@ -2059,6 +2060,7 @@ $('#reset-toolbar').addEventListener('click', () => {
 dlgSettings.querySelectorAll('input[name="theme"]').forEach((r) =>
   r.addEventListener('change', () => {
     settings.theme = r.value;
+    settings.themeChosen = true;
     saveSettings();
     applyAppearance();
   }),
