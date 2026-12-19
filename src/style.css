@@ -370,17 +370,13 @@ main.no-side > #split-details {
 }
   #sidebar.no-details #details,
   #sidebar.no-tree #tree-pane,
-  #sidebar.no-console #console-pane,
-  #sidebar.no-tree #split-tree,
-  #sidebar.no-details.no-console #split-tree,
-  #sidebar.no-console #split-console,
-  #sidebar.no-tree.no-details #split-console {
+  #sidebar.no-console #console-pane {
     display: none;
   }
-  /* el panel que crece: Detalles; si no está, la Escena; si tampoco, la Consola */
-  #sidebar.no-details #tree-pane,
-  #sidebar.no-details.no-tree #console-pane {
-    flex: 1;
+  /* los paneles abiertos se reparten el alto según su peso (--w), que cambian
+     los separadores que main.js pone entre ellos */
+  #sidebar > .side-pane {
+    flex: var(--w, 1) 1 0;
   }
 }
 
@@ -573,8 +569,7 @@ main.no-side > #split-details {
   padding: 4px 0;
   outline: none;
 }
-#split-tree,
-#split-console {
+#sidebar > .splitter.h {
   flex: 0 0 6px;
 }
 
@@ -697,41 +692,16 @@ main.no-side > #split-details {
   color: var(--muted);
 }
 
-/* ---- paneles flotantes: ayuda rápida y referencia de la API ---------------------------
-   Misma cabecera que los paneles del lateral; flotan sobre el dibujo, a la derecha,
-   sin tapar el código ni bloquear la edición. */
+/* ---- paneles de ayuda y ajustes (lateral) ---------------------------------------------- */
 
-main {
-  position: relative;
-}
-.float-panel {
-  position: absolute;
-  z-index: 20;
-  top: calc(var(--head-h) + 8px);
-  right: calc(var(--act-w) + 8px);
-  width: min(30em, calc(100% - var(--act-w) - 16px));
-  max-height: calc(100% - var(--head-h) - 16px);
-  display: flex;
-  flex-direction: column;
-  background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.float-panel.wide {
-  width: min(38em, calc(100% - var(--act-w) - 16px));
-  /* alto fijo: no salta al filtrar */
-  height: calc(100% - var(--head-h) - 16px);
-}
-.float-panel[hidden] {
+.side-pane[hidden] {
   display: none;
 }
-.fp-tools {
+.pane-tools {
   padding: 8px 12px;
   border-bottom: var(--border-w) solid var(--line);
 }
-.fp-tools input[type='search'] {
+.pane-tools input[type='search'] {
   width: 100%;
   box-sizing: border-box;
   background: var(--field);
@@ -741,31 +711,31 @@ main {
   padding: 6px 10px;
   font: inherit;
 }
-.fp-tools input[type='search']:focus-visible {
+.pane-tools input[type='search']:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
-.fp-body {
+.pane-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 16px 16px;
+  padding: 4px 12px 14px;
   line-height: 1.5;
 }
-.fp-note {
+.pane-note {
   color: var(--muted);
   margin: 10px 0 0;
 }
-.float-panel code,
-.float-panel pre,
-.float-panel kbd {
+.pane-body code,
+.pane-body pre,
+.pane-body kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.95em;
 }
-.float-panel code {
+.pane-body code {
   color: var(--code);
 }
-.float-panel kbd {
+.pane-body kbd {
   display: inline-block;
   min-width: 1.4em;
   padding: 0 5px;
@@ -1072,6 +1042,9 @@ dialog::backdrop {
   color: var(--muted);
 }
 
+.settings {
+  padding-top: 8px;
+}
 .settings fieldset {
   border: var(--border-w) solid var(--line);
   border-radius: 8px;
@@ -1371,11 +1344,13 @@ dialog::backdrop {
     white-space: nowrap;
   }
 
-  .float-panel,
-  .float-panel.wide {
-    left: 8px;
-    right: 8px;
-    width: auto;
+  /* un panel de ayuda o los ajustes, abiertos, ocupan la pestaña Detalles */
+  #sidebar.has-extra #tree-pane,
+  #sidebar.has-extra #details {
+    display: none !important;
+  }
+  #sidebar.has-extra > .side-pane:not([hidden]):not(#console-pane) {
+    flex: 1;
   }
   #new-menu {
     left: 8px !important;

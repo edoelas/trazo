@@ -298,11 +298,12 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Espacio de trabajo**: una cabecera común con las pestañas de los dibujos
   (estilo editor de código) y un selector **Código | Ambos | Dibujo**. Nunca se
   ocultan a la vez código y dibujo.
-- **Lateral derecho** con paneles apilados (Escena, Detalles, Consola) y una
-  barra de actividad para abrirlos y cerrarlos.
-- **Ayudas en paneles flotantes** (ayuda rápida `?`, referencia F2): la misma
-  cabecera que los del lateral, a la derecha, sin bloquear el editor (no son
-  diálogos). Se abre una cada vez y Esc la cierra.
+- **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,
+  Referencia de la API, Ajustes, Consola) y una barra de actividad para
+  abrirlos y cerrarlos. Cada uno se abre y se cierra a voluntad: los abiertos
+  se reparten el alto y los separadores entre ellos lo cambian. La ayuda y los
+  ajustes son paneles, no diálogos: no bloquean el editor (se descartaron los
+  paneles flotantes, que tapaban el dibujo).
 - **Barra de herramientas** agrupada: ejecución, edición, dibujo, estilo,
   restricciones, vista, exportar, y al fondo, ayuda y ajustes. Es configurable.
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los

@@ -1071,9 +1071,8 @@ const settings = {
   details: true,
   leftPct: 44,
   detailsW: 320,
-  consoleH: 140,
   tree: true, // panel Escena abierto
-  treeH: 240,
+  paneW: {}, // peso de cada panel del lateral en el alto (lo cambian los separadores)
   work: 'both', // qué se ve en el centro: 'code' | 'both' (código y dibujo) | 'view'
   tbHidden: ['insert'], // grupos y botones ocultos de la barra (el menú Insertar sobra con las herramientas)
   variants: {}, // forma elegida en cada botón con desplegable (círculo: centro, tres puntos…)
@@ -1133,13 +1132,39 @@ systemDark.addEventListener('change', () => settings.theme === 'system' && apply
 // Disposición de escritorio: el espacio de trabajo (una cabecera con los dibujos
 // y, debajo, solo el código, código | dibujo o solo el dibujo), el lateral con
 // los paneles abiertos y la barra de actividad. En el móvil manda el CSS (pestañas).
+// Paneles del lateral, de arriba abajo. Escena, Detalles y Consola se recuerdan
+// (settings); la ayuda y los ajustes empiezan cerrados. w: peso por defecto en
+// el alto: los abiertos se reparten el lateral en proporción.
+const SIDE_PANES = [
+  { key: 'tree', el: $('#tree-pane'), w: 1, label: 'la escena' },
+  { key: 'details', el: $('#details'), w: 1.7, label: 'los detalles' },
+  { key: 'quick', el: $('#quick-help'), w: 2, label: 'la ayuda rápida' },
+  { key: 'ref', el: $('#help-ref'), w: 2, label: 'la referencia' },
+  { key: 'prefs', el: $('#prefs-pane'), w: 2, label: 'los ajustes' },
+  { key: 'console', el: $('#console-pane'), w: 0.6, label: 'la consola' },
+];
+const extraOpen = { quick: false, ref: false, prefs: false };
+const isExtra = (k) => k in extraOpen;
+const paneOpen = (k) => (isExtra(k) ? extraOpen[k] : settings[k]);
+const paneW = (p) => settings.paneW?.[p.key] ?? p.w;
+// un separador encima de cada panel (salvo el primero); se ve si hay otro abierto encima
+for (const p of SIDE_PANES.slice(1)) {
+  const sp = document.createElement('div');
+  sp.id = `split-pane-${p.key}`;
+  sp.className = 'splitter h';
+  sp.setAttribute('role', 'separator');
+  sp.setAttribute('aria-orientation', 'horizontal');
+  sp.setAttribute('aria-label', `Redimensionar ${p.label}`);
+  p.el.before(sp);
+  p.split = sp;
+}
+
 function applyLayout() {
   const main = $('main');
   const work = settings.work;
-  const side = settings.tree || settings.details || settings.console;
+  const side = SIDE_PANES.some((p) => paneOpen(p.key));
   main.style.setProperty('--left', settings.leftPct + '%');
   main.style.setProperty('--details-w', settings.detailsW + 'px');
-  main.style.setProperty('--console-h', settings.consoleH + 'px');
   const FILL = 'minmax(0, 1fr)';
   const code = work === 'view' ? '0' : work === 'code' ? FILL : 'var(--left)';
   const view = work === 'code' ? '0' : FILL;
@@ -1148,7 +1173,15 @@ function applyLayout() {
   main.dataset.work = work;
   main.classList.toggle('no-side', !side);
   const sb = $('#sidebar');
-  sb.style.setProperty('--tree-h', settings.treeH + 'px');
+  let above = false;
+  for (const p of SIDE_PANES) {
+    const open = paneOpen(p.key);
+    p.el.style.setProperty('--w', paneW(p));
+    if (isExtra(p.key)) p.el.hidden = !open;
+    if (p.split) p.split.hidden = !(open && above);
+    above ||= open;
+  }
+  sb.classList.toggle('has-extra', Object.values(extraOpen).some(Boolean));
   sb.classList.toggle('no-tree', !settings.tree);
   sb.classList.toggle('no-details', !settings.details);
   sb.classList.toggle('no-console', !settings.console);
@@ -1162,6 +1195,23 @@ function setPanel(key, open) {
   settings[key] = open;
   saveSettings();
   applyLayout();
+}
+
+/**
+ * Mostrar u ocultar un panel de ayuda o los ajustes ('quick', 'ref', 'prefs').
+ * En el móvil se ven en la pestaña Detalles.
+ */
+function togglePanel(key, show = !extraOpen[key]) {
+  const el = SIDE_PANES.find((p) => p.key === key).el;
+  const had = el.contains(document.activeElement);
+  extraOpen[key] = show;
+  if (show && key === 'prefs') syncSettingsPane();
+  applyLayout();
+  if (show) {
+    if (isMobile()) setPane('details');
+    // con teclado físico, la referencia se abre lista para buscar
+    if (key === 'ref' && matchMedia('(pointer: fine)').matches) $('#ref-search').select();
+  } else if (had) document.activeElement?.blur();
 }
 
 /** Tras cambiar el tamaño de las zonas, el dibujo se vuelve a encuadrar. */
@@ -1404,8 +1454,8 @@ const TOOLBAR = [
   { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
   'spacer',
   { id: 'help', title: 'Ayuda y ajustes', items: [
-    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => !helpPanels.quick.hidden, run: () => togglePanel('quick') },
-    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => !helpPanels.ref.hidden, run: () => togglePanel('ref') },
+    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
     {
       id: 'settings',
       icon: 'gear',
@@ -1413,7 +1463,8 @@ const TOOLBAR = [
       key: `${MOD}+,`,
       match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',',
       fixed: true, // siempre visible: desde aquí se vuelve a configurar la barra
-      run: () => openSettings(),
+      pressed: () => extraOpen.prefs,
+      run: () => togglePanel('prefs'),
     },
   ] },
 ];
@@ -1437,6 +1488,9 @@ const ACTIVITY = [
     pressed: () => settings.console,
     run: () => setPanel('console', !settings.console),
   },
+  { id: 'toggle-quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: () => false, pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+  { id: 'toggle-ref', icon: 'book', label: 'Referencia de la API', key: 'F2', match: () => false, pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+  { id: 'toggle-prefs', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: () => false, pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
 ];
 $('#activity').innerHTML = ACTIVITY.map(
   (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
@@ -1573,11 +1627,11 @@ document.addEventListener(
     const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable], #doc-tabs, #new-menu, #tab-menu');
     const mod = e.ctrlKey || e.metaKey;
     // Esc dentro de un panel flotante (también desde su buscador) lo cierra
-    const panel = t.closest?.('.float-panel');
+    const panel = SIDE_PANES.find((p) => isExtra(p.key) && p.el.contains(t));
     if (panel && e.key === 'Escape' && !mod) {
       e.preventDefault();
       e.stopPropagation();
-      togglePanel(panel.dataset.panel, false);
+      togglePanel(panel.key, false);
       return;
     }
     if (typing && !mod) return;
@@ -2039,26 +2093,15 @@ window.addEventListener('resize', () => {
 });
 syncDocName();
 
-// Ayudas: paneles flotantes que no tapan el código ni bloquean la edición.
-// Se abre uno cada vez, en el mismo sitio.
-const helpPanels = { quick: $('#quick-help'), ref: $('#help-ref') };
-for (const [k, el] of Object.entries(helpPanels)) el.dataset.panel = k;
-function togglePanel(name, show = helpPanels[name].hidden) {
-  const el = helpPanels[name];
-  const had = el.contains(document.activeElement);
-  for (const [k, p] of Object.entries(helpPanels)) p.hidden = k === name ? !show : true;
-  // con teclado físico, la referencia se abre lista para buscar
-  if (show && name === 'ref' && matchMedia('(pointer: fine)').matches) $('#ref-search').select();
-  if (!show && had) document.activeElement?.blur();
-  syncToolbar();
-}
 $('#quick-close').addEventListener('click', () => togglePanel('quick', false));
 $('#ref-close').addEventListener('click', () => togglePanel('ref', false));
+$('#prefs-close').addEventListener('click', () => togglePanel('prefs', false));
 
 // Ajustes
-const dlgSettings = $('#settings-dialog');
-function openSettings() {
-  dlgSettings.querySelectorAll('input[name="theme"]').forEach((r) => (r.checked = r.value === settings.theme));
+const prefsPane = $('#prefs-pane');
+/** Pone en el panel de Ajustes los valores actuales. */
+function syncSettingsPane() {
+  prefsPane.querySelectorAll('input[name="theme"]').forEach((r) => (r.checked = r.value === settings.theme));
   $('#set-contrast').checked = settings.contrast;
   $('#set-large').checked = settings.large;
   $('#set-margin').value = settings.margin;
@@ -2068,7 +2111,6 @@ function openSettings() {
   $('#set-lock-guides').checked = settings.lockGuides;
   syncGuideCount();
   renderToolbarSettings();
-  dlgSettings.showModal();
 }
 
 // Ajustes de la barra: una casilla por sección y, dentro, una por botón
@@ -2106,7 +2148,7 @@ $('#reset-toolbar').addEventListener('click', () => {
   renderToolbar();
   renderToolbarSettings();
 });
-dlgSettings.querySelectorAll('input[name="theme"]').forEach((r) =>
+prefsPane.querySelectorAll('input[name="theme"]').forEach((r) =>
   r.addEventListener('change', () => {
     settings.theme = r.value;
     settings.themeChosen = true;
@@ -2285,21 +2327,22 @@ splitter($('#split-details'), (ev) => {
   // desde el puntero hasta la barra de actividad
   settings.detailsW = Math.round(Math.min(r.width * 0.5, Math.max(220, $('#activity').getBoundingClientRect().left - ev.clientX)));
 });
-splitter($('#split-tree'), (ev) => {
-  // sin Detalles, el separador queda entre la escena y la consola: mueve la consola
-  if (!settings.details) {
-    const r = $('#sidebar').getBoundingClientRect();
-    settings.consoleH = Math.round(Math.min(r.height - 120, Math.max(48, r.bottom - ev.clientY)));
-    return;
-  }
-  const top = $('#scene-tree').getBoundingClientRect().top;
-  const max = $('#sidebar').getBoundingClientRect().bottom - top - 120;
-  settings.treeH = Math.round(Math.max(60, Math.min(max, ev.clientY - top)));
-});
-splitter($('#split-console'), (ev) => {
-  const r = $('#sidebar').getBoundingClientRect();
-  settings.consoleH = Math.round(Math.min(r.height - 120, Math.max(48, r.bottom - ev.clientY)));
-});
+// Separadores del lateral: reparten entre los dos paneles que separan el alto
+// que ocupan juntos (los demás no cambian)
+for (const [i, p] of SIDE_PANES.entries()) {
+  if (!p.split) continue;
+  splitter(p.split, (ev) => {
+    const a = SIDE_PANES.slice(0, i).reverse().find((q) => paneOpen(q.key));
+    if (!a) return;
+    const ra = a.el.getBoundingClientRect();
+    const total = ra.height + p.el.getBoundingClientRect().height;
+    const MIN = 60;
+    const ha = Math.min(total - MIN, Math.max(MIN, ev.clientY - ra.top - 3));
+    const sum = paneW(a) + paneW(p);
+    const round = (x) => Math.round(x * 1000) / 1000;
+    settings.paneW = { ...settings.paneW, [a.key]: round((sum * ha) / total), [p.key]: round((sum * (total - ha)) / total) };
+  });
+}
 
 // Eliminar la geometría seleccionada (borra su sentencia del código)
 function deleteSelection() {

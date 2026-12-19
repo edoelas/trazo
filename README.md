@@ -637,8 +637,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Ayuda rápida** con los gestos y atajos, por temas (botón o tecla `?`), y
   **referencia de la API** con buscador (F2): todas las funciones del núcleo
   (también las restricciones) y de la biblioteca, generadas de sus
-  declaraciones y su JSDoc. Las dos son paneles flotantes iguales, a la
-  derecha, que no bloquean el editor; se abre una cada vez y Esc la cierra.
+  declaraciones y su JSDoc. Las dos son paneles del lateral, como los
+  **Ajustes** (Ctrl+,); Esc con el foco dentro los cierra.
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.
@@ -673,9 +673,11 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Ventanas (escritorio)**: en el centro, el espacio de trabajo: una cabecera
   común con las pestañas de los dibujos, el tamaño del lienzo y un selector de
   tres posiciones, y debajo **Código** y **Dibujo**. A la derecha, el **lateral**
-  con los paneles abiertos apilados (**Escena**, **Detalles** y **Consola**) y,
-  en el borde, la **barra de actividad**: un botón por panel (Escena E,
-  Detalles I, Consola Ctrl+J).
+  con los paneles abiertos apilados (**Escena**, **Detalles**, **Ayuda rápida**,
+  **Referencia**, **Ajustes** y **Consola**) y, en el borde, la **barra de
+  actividad**: un botón por panel (Escena E, Detalles I, Consola Ctrl+J,
+  Ayuda rápida ?, Referencia F2, Ajustes Ctrl+,). Los abiertos se reparten el
+  alto; los separadores entre ellos lo cambian.
   - El selector elige qué se ve: **solo el código**, **código y dibujo**
     (uno junto al otro; el separador se arrastra y con doble clic los deja a
     la mitad) o **solo el dibujo** (Mayús+F; otra vez, vuelve a los dos). Así
@@ -685,7 +687,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
     avisos y mensajes) y botón de cerrar; en el móvil aparece en Detalles
     cuando tiene algo que mostrar.
   - Todos los paneles se cierran con su ✕ y se vuelven a abrir desde la barra.
-    Todo es redimensionable y se recuerda.
+    Todo es redimensionable y se recuerda (la ayuda y los ajustes empiezan
+    cerrados). En el móvil, la ayuda y los ajustes se ven en Detalles.
 
 | Atajo | Acción | Atajo | Acción |
 |---|---|---|---|

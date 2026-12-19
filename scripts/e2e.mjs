@@ -247,13 +247,14 @@ await page.mouse.down();
 await page.mouse.move(sd.x - 97, sd.y + 200, { steps: 4 });
 await page.mouse.up();
 const dw = (await page.locator('#details').boundingBox()).width;
-const sc = await page.locator('#split-console').boundingBox();
+const ch0 = (await page.locator('#console-pane').boundingBox()).height;
+const sc = await page.locator('#split-pane-console').boundingBox();
 await page.mouse.move(sc.x + 100, sc.y + 3);
 await page.mouse.down();
 await page.mouse.move(sc.x + 100, sc.y - 97, { steps: 4 });
 await page.mouse.up();
 const ch = (await page.locator('#console-pane').boundingBox()).height;
-ok(Math.abs(dw - 420) <= 5 && Math.abs(ch - 240) <= 5, `columna y consola redimensionables (${Math.round(dw)} px, ${Math.round(ch)} px)`);
+ok(Math.abs(dw - 420) <= 5 && Math.abs(ch - ch0 - 100) <= 5, `columna y consola redimensionables (${Math.round(dw)} px, consola +${Math.round(ch - ch0)} px)`);
 await page.click('#quick');
 ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
 ok((await page.$$('#quick-help .help-sec h3')).length >= 4, 'la ayuda rápida va por temas');
@@ -263,7 +264,10 @@ ok(!(await page.isVisible('#quick-help')), 'y se cierra');
 // 8d2) la referencia F2: panel flotante con el núcleo (restricciones incluidas) y la biblioteca, y un buscador
 await page.click('#quick');
 await page.click('#help');
-ok((await page.isVisible('#help-ref')) && !(await page.isVisible('#quick-help')), 'la referencia se abre en el sitio de la ayuda rápida (una cada vez)');
+ok((await page.isVisible('#help-ref')) && (await page.isVisible('#quick-help')) && !!(await page.$('#sidebar #help-ref')), 'la referencia es un panel del lateral, y puede estar abierta con la ayuda rápida');
+ok((await page.isVisible('#split-pane-ref')) && (await page.getAttribute('#toggle-ref', 'aria-pressed')) === 'true', 'con su separador y su botón en la barra de actividad');
+await page.click('#toggle-quick');
+ok(!(await page.isVisible('#quick-help')), 'la barra de actividad también cierra la ayuda rápida');
 const ref = await page.textContent('#help-body');
 ok(/Núcleo/.test(ref) && /Biblioteca estándar/.test(ref) && /circle\(c, r, \[estilo\]\)/.test(ref) && /star\(/.test(ref), 'la referencia muestra el núcleo y la biblioteca (generada del JSDoc)');
 ok(/keepDistance\(a, b, distancia\)/.test(ref) && /measureAngle\(/.test(ref), 'la referencia incluye las restricciones');
@@ -404,7 +408,7 @@ await page.waitForTimeout(500);
 await settle();
 await page.click('#settings');
 await page.selectOption('#set-scale', '2');
-await page.keyboard.press('Escape');
+await page.click('#prefs-close');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
 const file = await dl.path();
 const { readFileSync } = await import('node:fs');
@@ -460,7 +464,7 @@ if (shots) await page.screenshot({ path: `${shots}/3-claro-contraste.png` });
 await page.click('label:has(input[value="dark"])');
 await page.uncheck('#set-contrast');
 await page.uncheck('#set-large');
-await page.keyboard.press('Escape');
+await page.click('#prefs-close');
 
 // 13) consola plegable, tooltip y atajos
 await page.click('#toggle-console');
@@ -722,7 +726,7 @@ await page.waitForTimeout(100);
   await settle();
   await page.click('#settings');
   await page.check('#set-lock-guides');
-  await page.keyboard.press('Escape');
+  await page.click('#prefs-close');
   q = await toScreen(250, 220);
   await raw(q, await toScreen(300, 220));
   ok((await code()).includes('guideX(250);'), 'bloqueadas no se mueven');
@@ -730,7 +734,7 @@ await page.waitForTimeout(100);
   await page.uncheck('#set-lock-guides');
   ok((await page.textContent('#clear-guides')).includes('(2)'), 'Ajustes cuenta las líneas guía');
   await page.click('#clear-guides');
-  await page.keyboard.press('Escape');
+  await page.click('#prefs-close');
   await settle();
   ok(!/guide[XY]/.test(await code()) && (await guides()) === '[]', '«Quitar las líneas guía» borra todas del código');
   if (shots) await page.screenshot({ path: `${shots}/6-guias.png` });
@@ -987,6 +991,7 @@ await page.waitForTimeout(100);
 // 22) ajustes: secciones y botones de la barra
 {
   await page.click('#settings');
+  ok((await page.isVisible('#sidebar #prefs-pane')) && !(await page.$('dialog[open]')), 'Ajustes es un panel del lateral, no un diálogo');
   ok((await page.$$('#set-toolbar [data-tb-group]')).length >= 7, 'Ajustes lista las secciones de la barra');
   await page.click('#set-toolbar input[data-tb="view"]');
   ok(!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #tool-select')), 'ocultar la sección Vista la quita de la barra');
@@ -1003,6 +1008,7 @@ await page.waitForTimeout(100);
   await page.click('#reset-toolbar');
   ok(!!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #slot-rect')) && !!(await page.$('#toolbar #quick')), 'Restablecer vuelve a la barra por defecto');
   await page.keyboard.press('Escape');
+  ok(!(await page.isVisible('#prefs-pane')), 'Esc dentro de Ajustes los cierra');
 }
 
 // 23) distancia, ángulo y fijo desde la barra

@@ -64,7 +64,6 @@
           </div>
           <div id="scene-tree"></div>
         </section>
-        <div id="split-tree" class="splitter h" role="separator" aria-orientation="horizontal" aria-label="Redimensionar el árbol de la escena"></div>
         <section id="details" class="side-pane" aria-label="Detalles">
           <div class="pane-head">
             <span class="pane-title">Detalles</span>
@@ -75,7 +74,193 @@
           </div>
           <div id="inspector"></div>
         </section>
-        <div id="split-console" class="splitter h" role="separator" aria-orientation="horizontal" aria-label="Redimensionar la consola"></div>
+        <section id="quick-help" class="side-pane" aria-labelledby="quick-title" hidden>
+          <div class="pane-head">
+            <span class="pane-title" id="quick-title">Ayuda rápida</span>
+            <span class="pane-info">gestos y atajos</span>
+            <span class="pane-actions">
+              <button type="button" id="quick-close" class="icon-btn small" aria-label="Cerrar la ayuda rápida" data-tip="Cerrar la ayuda rápida" data-key="?" data-icon="close"></button>
+            </span>
+          </div>
+          <div class="pane-body">
+            <section class="help-sec">
+              <h3>Seleccionar y editar</h3>
+              <dl class="help-list">
+                <dt>Clic en una forma</dt>
+                <dd>La selecciona: se ven sus puntos y sus detalles.</dd>
+                <dt><kbd>Mayús</kbd> o <kbd>Ctrl</kbd> + clic · <kbd>Mayús</kbd> + arrastrar</dt>
+                <dd>Añade o quita de la selección · selecciona con un recuadro. <kbd>Ctrl</kbd>+<kbd>A</kbd> selecciona todo. Mover, borrar, Relleno y Trazo actúan sobre todos.</dd>
+                <dt>Arrastrar un punto</dt>
+                <dd>Cambia los números del código. Azul: se puede; gris: es un valor calculado.</dd>
+                <dt>Arrastrar una forma</dt>
+                <dd>La mueve entera: cambian todos sus puntos en el código. En el móvil, primero selecciónala.</dd>
+                <dt>Rombo</dt>
+                <dd>Tirador de un número (radio, ancho × alto…): al arrastrarlo cambia ese argumento.</dd>
+                <dt>Relleno · Trazo</dt>
+                <dd>Color, grosor, discontinua (en veces el grosor: <code>3, 2</code> es 3 dibujado y 2 vacío), extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera. Con selección se escribe en el objeto; sin ella, en el código donde está el cursor.</dd>
+                <dt><kbd>Supr</kbd></dt>
+                <dd>Borra lo seleccionado. Si lo dibujó una función tuya, borra la llamada; la función se conserva.</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>Z</kbd></dt>
+                <dd>Deshacer y rehacer, también lo hecho desde el visor.</dd>
+                <dt>Cursor en el código</dt>
+                <dd>Resalta en naranja lo que genera esa línea.</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>Intro</kbd></dt>
+                <dd>Ejecutar.</dd>
+              </dl>
+            </section>
+            <section class="help-sec">
+              <h3>Dibujar</h3>
+              <dl class="help-list">
+                <dt><kbd>V</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>M</kbd> <kbd>G</kbd> <kbd>B</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>C</kbd></dt>
+                <dd>Seleccionar · Punto · Línea · Varias líneas · Polígono · Rectángulo · Círculo · Texto · Construcción.</dd>
+                <dt>Flecha junto a un botón</dt>
+                <dd>Otras formas de dibujar lo mismo: rectángulo desde el centro o redondeado, círculo por tres puntos o por el diámetro, elipse, estrella, caja de texto… El botón recuerda la última. En los iconos, los puntos azules son los clics que hay que dar. <kbd>N</kbd> abre el menú Insertar.</dd>
+                <dt>Línea</dt>
+                <dd>Dos clics: los extremos.</dd>
+                <dt>Varias líneas · Polígono</dt>
+                <dd>Un clic por punto. <kbd>Intro</kbd>, doble clic o el botón Terminar acaban la figura; <kbd>Retroceso</kbd> quita el último punto.</dd>
+                <dt>Imán</dt>
+                <dd>Al dibujar o arrastrar, el cursor se pega a vértices, centros, puntos medios y cruces de lo ya dibujado (con una marca naranja y su nombre). Si el punto tiene nombre, se escribe el nombre. <kbd>Alt</kbd> lo suspende; <kbd>Mayús</kbd>+<kbd>S</kbd> lo apaga.</dd>
+                <dt><kbd>Alt</kbd></dt>
+                <dd>Invierte «Ajustar a rejilla» mientras lo pulsas.</dd>
+                <dt>Reglas</dt>
+                <dd>Arrastra desde una regla para crear una línea guía (<code>guideX(x)</code> / <code>guideY(y)</code>). Arrástrala a la regla para quitarla; doble clic para escribir su posición. <kbd>Mayús</kbd>+<kbd>R</kbd> oculta las reglas.</dd>
+                <dt><kbd>H</kbd></dt>
+                <dd>Muestra la geometría oculta: puntos y guías de construcción (paralelas, cortes…).</dd>
+                <dt><kbd>Esc</kbd></dt>
+                <dd>Cancela la herramienta o deselecciona.</dd>
+              </dl>
+            </section>
+            <section class="help-sec">
+              <h3>Restricciones</h3>
+              <dl class="help-list">
+                <dt>Qué son</dt>
+                <dd>El dibujo es un boceto: <code>keepDistance</code>, <code>keepAngle</code>, <code>keepHorizontal</code>… en cualquier línea, y un motor coloca los puntos libres (<code>point(x, y)</code> con números) para cumplirlas.</dd>
+                <dt>Crearlas</dt>
+                <dd>En la barra hay un botón por relación: elige los elementos y se escribe al momento, con el valor que miden.</dd>
+                <dt>Verlas y cambiarlas</dt>
+                <dd>Salen en el árbol (Restricciones), como iconos junto a lo que relacionan y como cotas. Clic para elegir una; clic en el número de la elegida (o doble clic) para cambiarlo; <kbd>Supr</kbd> para quitarla.</dd>
+                <dt>Cota entre paréntesis</dt>
+                <dd>Cota de referencia: sobraba, así que solo mide.</dd>
+                <dt>Colores</dt>
+                <dd>Verde: punto definido del todo. Rojo: no se cumple.</dd>
+              </dl>
+            </section>
+            <section class="help-sec">
+              <h3>Vista y paneles</h3>
+              <dl class="help-list">
+                <dt>Rueda · pellizco</dt>
+                <dd>Zoom. En el móvil, dos dedos también mueven la vista.</dd>
+                <dt>Arrastrar el fondo</dt>
+                <dd>Mueve la vista (también <kbd>Espacio</kbd> + arrastrar).</dd>
+                <dt>Paneles</dt>
+                <dd>La barra del borde derecho abre y cierra Escena (<kbd>E</kbd>), Detalles (<kbd>I</kbd>) y Consola (<kbd>Ctrl</kbd>+<kbd>J</kbd>). Arriba a la derecha eliges qué se ve: solo el código, código y dibujo (arrastra el separador; doble clic lo centra) o solo el dibujo (<kbd>Mayús</kbd>+<kbd>F</kbd>).</dd>
+                <dt>Árbol de la escena</dt>
+                <dd>Los objetos agrupados por función, bucle y vuelta. Clic: seleccionar (un grupo resalta sus objetos) · doble clic o <kbd>Intro</kbd>: ir al código · flechas para moverse.</dd>
+                <dt>Botones</dt>
+                <dd>Pasa el ratón por encima para ver su nombre y su atajo.</dd>
+                <dt><kbd>F2</kbd></dt>
+                <dd>Referencia de la API: todas las funciones, con buscador.</dd>
+              </dl>
+            </section>
+            <section class="help-sec">
+              <h3>Dibujos</h3>
+              <dl class="help-list">
+                <dt>Pestañas</dt>
+                <dd>Una por dibujo, en la cabecera; se guardan solos en el navegador. El + (<kbd>Mayús</kbd>+<kbd>O</kbd>) crea uno vacío o desde un ejemplo; doble clic renombra; clic derecho duplica o descarga el .js; la × lo cierra (con «Recuperar»).</dd>
+                <dt>Soltar un .js</dt>
+                <dd>En la ventana, lo abre en una pestaña nueva.</dd>
+              </dl>
+            </section>
+          </div>
+        </section>
+        <section id="help-ref" class="side-pane" aria-labelledby="ref-title" hidden>
+          <div class="pane-head">
+            <span class="pane-title" id="ref-title">Referencia de la API</span>
+            <span class="pane-info" id="ref-count"></span>
+            <span class="pane-actions">
+              <button type="button" id="ref-close" class="icon-btn small" aria-label="Cerrar la referencia" data-tip="Cerrar la referencia" data-key="F2" data-icon="close"></button>
+            </span>
+          </div>
+          <div class="pane-tools">
+            <input type="search" id="ref-search" placeholder="Buscar: circle, distancia, color…" aria-label="Buscar en la referencia" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="pane-body">
+            <p class="pane-note">
+              Los puntos pueden escribirse como <code>point(x, y)</code>, <code>[x, y]</code> o <code>{x, y}</code>. Solo se pueden arrastrar los que
+              tienen números escritos tal cual. Entre corchetes, los parámetros opcionales.
+            </p>
+            <div id="help-body"></div>
+            <p id="ref-empty" class="pane-note" hidden>Nada coincide con la búsqueda.</p>
+          </div>
+        </section>
+        <section id="prefs-pane" class="side-pane" aria-labelledby="prefs-title" hidden>
+          <div class="pane-head">
+            <span class="pane-title" id="prefs-title">Ajustes</span>
+            <span class="pane-actions">
+              <button type="button" id="prefs-close" class="icon-btn small" aria-label="Cerrar los ajustes" data-tip="Cerrar los ajustes" data-key="Ctrl+," data-icon="close"></button>
+            </span>
+          </div>
+          <div class="pane-body">
+            <div class="settings">
+              <fieldset>
+                <legend>Apariencia</legend>
+                <div class="seg" role="radiogroup" aria-label="Tema">
+                  <label><input type="radio" name="theme" value="dark" /> Oscuro</label>
+                  <label><input type="radio" name="theme" value="light" /> Claro</label>
+                  <label><input type="radio" name="theme" value="system" /> Según el sistema</label>
+                </div>
+                <label class="row"><input type="checkbox" id="set-contrast" /> Alto contraste</label>
+                <label class="row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
+              </fieldset>
+              <fieldset>
+                <legend>Barra de herramientas</legend>
+                <p class="note">Elige qué secciones y botones aparecen. Los atajos de teclado funcionan aunque el botón esté oculto.</p>
+                <div id="set-toolbar" class="tb-config"></div>
+                <button type="button" id="reset-toolbar" class="text-btn">Restablecer la barra</button>
+              </fieldset>
+              <fieldset>
+                <legend>Documento</legend>
+                <label class="row"
+                  >Margen alrededor del contenido
+                  <input type="number" id="set-margin" min="0" max="1000" step="1" /> px</label
+                >
+                <p class="note">Si el código no llama a <code>size(ancho, alto)</code>, el documento se ajusta a lo dibujado más este margen.</p>
+              </fieldset>
+              <fieldset>
+                <legend>Rejilla</legend>
+                <label class="row"
+                  >Tamaño de celda
+                  <select id="set-grid-size">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                  </select></label
+                >
+              </fieldset>
+              <fieldset>
+                <legend>Reglas y líneas guía</legend>
+                <label class="row"><input type="checkbox" id="set-guides" /> Mostrar las líneas guía</label>
+                <label class="row"><input type="checkbox" id="set-lock-guides" /> Bloquear las líneas guía</label>
+                <p class="note">Arrastra desde una regla para crear una línea guía; arrástrala de vuelta a la regla para quitarla y haz doble clic para escribir su posición. Se escriben en el código como <code>guideX(x)</code> y <code>guideY(y)</code>. Con el ajuste activado, los puntos se pegan a ellas. No se pintan ni salen en el PNG.</p>
+                <button type="button" id="clear-guides" class="text-btn">Quitar las líneas guía</button>
+              </fieldset>
+              <fieldset>
+                <legend>Exportar</legend>
+                <label class="row"
+                  >Escala del PNG
+                  <select id="set-scale">
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="4">4×</option>
+                  </select></label
+                >
+              </fieldset>
+            </div>
+          </div>
+        </section>
         <section id="console-pane" class="side-pane" aria-label="Consola">
           <div class="pane-head">
             <span class="pane-title">Consola</span>
@@ -88,126 +273,6 @@
         </section>
       </aside>
       <nav id="activity" aria-label="Paneles y disposición"></nav>
-      <section id="quick-help" class="float-panel" aria-labelledby="quick-title" hidden>
-        <div class="pane-head">
-          <span class="pane-title" id="quick-title">Ayuda rápida</span>
-          <span class="pane-info">gestos y atajos</span>
-          <span class="pane-actions">
-            <button type="button" id="quick-close" class="icon-btn small" aria-label="Cerrar la ayuda rápida" data-tip="Cerrar la ayuda rápida" data-key="?" data-icon="close"></button>
-          </span>
-        </div>
-        <div class="fp-body">
-          <section class="help-sec">
-            <h3>Seleccionar y editar</h3>
-            <dl class="help-list">
-              <dt>Clic en una forma</dt>
-              <dd>La selecciona: se ven sus puntos y sus detalles.</dd>
-              <dt><kbd>Mayús</kbd> o <kbd>Ctrl</kbd> + clic · <kbd>Mayús</kbd> + arrastrar</dt>
-              <dd>Añade o quita de la selección · selecciona con un recuadro. <kbd>Ctrl</kbd>+<kbd>A</kbd> selecciona todo. Mover, borrar, Relleno y Trazo actúan sobre todos.</dd>
-              <dt>Arrastrar un punto</dt>
-              <dd>Cambia los números del código. Azul: se puede; gris: es un valor calculado.</dd>
-              <dt>Arrastrar una forma</dt>
-              <dd>La mueve entera: cambian todos sus puntos en el código. En el móvil, primero selecciónala.</dd>
-              <dt>Rombo</dt>
-              <dd>Tirador de un número (radio, ancho × alto…): al arrastrarlo cambia ese argumento.</dd>
-              <dt>Relleno · Trazo</dt>
-              <dd>Color, grosor, discontinua (en veces el grosor: <code>3, 2</code> es 3 dibujado y 2 vacío), extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera. Con selección se escribe en el objeto; sin ella, en el código donde está el cursor.</dd>
-              <dt><kbd>Supr</kbd></dt>
-              <dd>Borra lo seleccionado. Si lo dibujó una función tuya, borra la llamada; la función se conserva.</dd>
-              <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>Z</kbd></dt>
-              <dd>Deshacer y rehacer, también lo hecho desde el visor.</dd>
-              <dt>Cursor en el código</dt>
-              <dd>Resalta en naranja lo que genera esa línea.</dd>
-              <dt><kbd>Ctrl</kbd>+<kbd>Intro</kbd></dt>
-              <dd>Ejecutar.</dd>
-            </dl>
-          </section>
-          <section class="help-sec">
-            <h3>Dibujar</h3>
-            <dl class="help-list">
-              <dt><kbd>V</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>M</kbd> <kbd>G</kbd> <kbd>B</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>C</kbd></dt>
-              <dd>Seleccionar · Punto · Línea · Varias líneas · Polígono · Rectángulo · Círculo · Texto · Construcción.</dd>
-              <dt>Flecha junto a un botón</dt>
-              <dd>Otras formas de dibujar lo mismo: rectángulo desde el centro o redondeado, círculo por tres puntos o por el diámetro, elipse, estrella, caja de texto… El botón recuerda la última. En los iconos, los puntos azules son los clics que hay que dar. <kbd>N</kbd> abre el menú Insertar.</dd>
-              <dt>Línea</dt>
-              <dd>Dos clics: los extremos.</dd>
-              <dt>Varias líneas · Polígono</dt>
-              <dd>Un clic por punto. <kbd>Intro</kbd>, doble clic o el botón Terminar acaban la figura; <kbd>Retroceso</kbd> quita el último punto.</dd>
-              <dt>Imán</dt>
-              <dd>Al dibujar o arrastrar, el cursor se pega a vértices, centros, puntos medios y cruces de lo ya dibujado (con una marca naranja y su nombre). Si el punto tiene nombre, se escribe el nombre. <kbd>Alt</kbd> lo suspende; <kbd>Mayús</kbd>+<kbd>S</kbd> lo apaga.</dd>
-              <dt><kbd>Alt</kbd></dt>
-              <dd>Invierte «Ajustar a rejilla» mientras lo pulsas.</dd>
-              <dt>Reglas</dt>
-              <dd>Arrastra desde una regla para crear una línea guía (<code>guideX(x)</code> / <code>guideY(y)</code>). Arrástrala a la regla para quitarla; doble clic para escribir su posición. <kbd>Mayús</kbd>+<kbd>R</kbd> oculta las reglas.</dd>
-              <dt><kbd>H</kbd></dt>
-              <dd>Muestra la geometría oculta: puntos y guías de construcción (paralelas, cortes…).</dd>
-              <dt><kbd>Esc</kbd></dt>
-              <dd>Cancela la herramienta o deselecciona.</dd>
-            </dl>
-          </section>
-          <section class="help-sec">
-            <h3>Restricciones</h3>
-            <dl class="help-list">
-              <dt>Qué son</dt>
-              <dd>El dibujo es un boceto: <code>keepDistance</code>, <code>keepAngle</code>, <code>keepHorizontal</code>… en cualquier línea, y un motor coloca los puntos libres (<code>point(x, y)</code> con números) para cumplirlas.</dd>
-              <dt>Crearlas</dt>
-              <dd>En la barra hay un botón por relación: elige los elementos y se escribe al momento, con el valor que miden.</dd>
-              <dt>Verlas y cambiarlas</dt>
-              <dd>Salen en el árbol (Restricciones), como iconos junto a lo que relacionan y como cotas. Clic para elegir una; clic en el número de la elegida (o doble clic) para cambiarlo; <kbd>Supr</kbd> para quitarla.</dd>
-              <dt>Cota entre paréntesis</dt>
-              <dd>Cota de referencia: sobraba, así que solo mide.</dd>
-              <dt>Colores</dt>
-              <dd>Verde: punto definido del todo. Rojo: no se cumple.</dd>
-            </dl>
-          </section>
-          <section class="help-sec">
-            <h3>Vista y paneles</h3>
-            <dl class="help-list">
-              <dt>Rueda · pellizco</dt>
-              <dd>Zoom. En el móvil, dos dedos también mueven la vista.</dd>
-              <dt>Arrastrar el fondo</dt>
-              <dd>Mueve la vista (también <kbd>Espacio</kbd> + arrastrar).</dd>
-              <dt>Paneles</dt>
-              <dd>La barra del borde derecho abre y cierra Escena (<kbd>E</kbd>), Detalles (<kbd>I</kbd>) y Consola (<kbd>Ctrl</kbd>+<kbd>J</kbd>). Arriba a la derecha eliges qué se ve: solo el código, código y dibujo (arrastra el separador; doble clic lo centra) o solo el dibujo (<kbd>Mayús</kbd>+<kbd>F</kbd>).</dd>
-              <dt>Árbol de la escena</dt>
-              <dd>Los objetos agrupados por función, bucle y vuelta. Clic: seleccionar (un grupo resalta sus objetos) · doble clic o <kbd>Intro</kbd>: ir al código · flechas para moverse.</dd>
-              <dt>Botones</dt>
-              <dd>Pasa el ratón por encima para ver su nombre y su atajo.</dd>
-              <dt><kbd>F2</kbd></dt>
-              <dd>Referencia de la API: todas las funciones, con buscador.</dd>
-            </dl>
-          </section>
-          <section class="help-sec">
-            <h3>Dibujos</h3>
-            <dl class="help-list">
-              <dt>Pestañas</dt>
-              <dd>Una por dibujo, en la cabecera; se guardan solos en el navegador. El + (<kbd>Mayús</kbd>+<kbd>O</kbd>) crea uno vacío o desde un ejemplo; doble clic renombra; clic derecho duplica o descarga el .js; la × lo cierra (con «Recuperar»).</dd>
-              <dt>Soltar un .js</dt>
-              <dd>En la ventana, lo abre en una pestaña nueva.</dd>
-            </dl>
-          </section>
-        </div>
-      </section>
-      <section id="help-ref" class="float-panel wide" aria-labelledby="ref-title" hidden>
-        <div class="pane-head">
-          <span class="pane-title" id="ref-title">Referencia de la API</span>
-          <span class="pane-info" id="ref-count"></span>
-          <span class="pane-actions">
-            <button type="button" id="ref-close" class="icon-btn small" aria-label="Cerrar la referencia" data-tip="Cerrar la referencia" data-key="F2" data-icon="close"></button>
-          </span>
-        </div>
-        <div class="fp-tools">
-          <input type="search" id="ref-search" placeholder="Buscar: circle, distancia, color…" aria-label="Buscar en la referencia" autocomplete="off" spellcheck="false" />
-        </div>
-        <div class="fp-body">
-          <p class="fp-note">
-            Los puntos pueden escribirse como <code>point(x, y)</code>, <code>[x, y]</code> o <code>{x, y}</code>. Solo se pueden arrastrar los que
-            tienen números escritos tal cual. Entre corchetes, los parámetros opcionales.
-          </p>
-          <div id="help-body"></div>
-          <p id="ref-empty" class="fp-note" hidden>Nada coincide con la búsqueda.</p>
-        </div>
-      </section>
     </main>
 
     <nav id="mobile-tabs" aria-label="Paneles">
@@ -217,70 +282,6 @@
     </nav>
 
     <footer><span id="status">Cargando…</span><span id="hint"></span></footer>
-
-    <dialog id="settings-dialog" aria-labelledby="settings-title">
-      <form method="dialog" class="help-head">
-        <h2 id="settings-title">Ajustes</h2>
-        <button class="icon-btn" aria-label="Cerrar" data-icon="close"></button>
-      </form>
-      <div class="settings">
-        <fieldset>
-          <legend>Apariencia</legend>
-          <div class="seg" role="radiogroup" aria-label="Tema">
-            <label><input type="radio" name="theme" value="dark" /> Oscuro</label>
-            <label><input type="radio" name="theme" value="light" /> Claro</label>
-            <label><input type="radio" name="theme" value="system" /> Según el sistema</label>
-          </div>
-          <label class="row"><input type="checkbox" id="set-contrast" /> Alto contraste</label>
-          <label class="row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
-        </fieldset>
-        <fieldset>
-          <legend>Barra de herramientas</legend>
-          <p class="note">Elige qué secciones y botones aparecen. Los atajos de teclado funcionan aunque el botón esté oculto.</p>
-          <div id="set-toolbar" class="tb-config"></div>
-          <button type="button" id="reset-toolbar" class="text-btn">Restablecer la barra</button>
-        </fieldset>
-        <fieldset>
-          <legend>Documento</legend>
-          <label class="row"
-            >Margen alrededor del contenido
-            <input type="number" id="set-margin" min="0" max="1000" step="1" /> px</label
-          >
-          <p class="note">Si el código no llama a <code>size(ancho, alto)</code>, el documento se ajusta a lo dibujado más este margen.</p>
-        </fieldset>
-        <fieldset>
-          <legend>Rejilla</legend>
-          <label class="row"
-            >Tamaño de celda
-            <select id="set-grid-size">
-              <option value="5">5</option>
-              <option value="10">10</option>
-              <option value="20">20</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-            </select></label
-          >
-        </fieldset>
-        <fieldset>
-          <legend>Reglas y líneas guía</legend>
-          <label class="row"><input type="checkbox" id="set-guides" /> Mostrar las líneas guía</label>
-          <label class="row"><input type="checkbox" id="set-lock-guides" /> Bloquear las líneas guía</label>
-          <p class="note">Arrastra desde una regla para crear una línea guía; arrástrala de vuelta a la regla para quitarla y haz doble clic para escribir su posición. Se escriben en el código como <code>guideX(x)</code> y <code>guideY(y)</code>. Con el ajuste activado, los puntos se pegan a ellas. No se pintan ni salen en el PNG.</p>
-          <button type="button" id="clear-guides" class="text-btn">Quitar las líneas guía</button>
-        </fieldset>
-        <fieldset>
-          <legend>Exportar</legend>
-          <label class="row"
-            >Escala del PNG
-            <select id="set-scale">
-              <option value="1">1×</option>
-              <option value="2">2×</option>
-              <option value="4">4×</option>
-            </select></label
-          >
-        </fieldset>
-      </div>
-    </dialog>
 
     <div id="new-menu" class="pop-menu" role="menu" aria-label="Nuevo dibujo" hidden></div>
     <div id="tab-menu" class="pop-menu" role="menu" aria-label="Opciones del dibujo" hidden></div>
