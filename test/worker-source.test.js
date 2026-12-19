@@ -1,0 +1,33 @@
+import { describe, it, expect } from 'vitest';
+import { compile } from '../src/core/program.js';
+import { createRuntime } from '../src/core/runtime.js';
+import FONTS from '../src/fonts/metrics.json';
+import { blobWorkerSource, classic, RUNTIME_CLASSIC } from '../src/worker-source.js';
+
+/** Monta el Worker de blob como en el navegador y le pasa un mensaje. */
+function runInBlobWorker(code) {
+  const ins = compile(code);
+  const src = blobWorkerSource(createRuntime().names, ins.code, ins.lib.code, ins.lib.nextId);
+  let out = null;
+  // un Worker clásico: onmessage y postMessage son globales suyos
+  const onmessage = new Function('postMessage', `let onmessage;\n${src}\nreturn onmessage;`)((r) => (out = r));
+  onmessage({ data: { fonts: FONTS, pointVars: ins.pointVars, pin: [] } });
+  return out;
+}
+
+describe('Worker de blob', () => {
+  it('el código del núcleo pegado no tiene import ni export', () => {
+    expect(RUNTIME_CLASSIC).not.toMatch(/^\s*(import|export)\s/m);
+    expect(classic("import { a } from './a.js';\r\nexport function f() {}\r\n")).toBe('\nfunction f() {}\r\n');
+  });
+
+  it('se monta y ejecuta un dibujo (con figuras, texto y restricciones)', () => {
+    const res = runInBlobWorker(
+      'const a = point(0, 0);\nconst b = point(100, 10);\nkeepHorizontal(a, b);\nconst r = rect([10, 20], 100, 50);\nconsole.log(r.points.length);\ntext([0, 0], "hola");\nline(a, b);',
+    );
+    expect(res.error).toBeNull();
+    expect(res.logs.map((l) => l.text)).toContain('4');
+    expect(res.sketch.constraints[0].ok).toBe(true);
+    expect(res.trace.length).toBeGreaterThan(5);
+  });
+});

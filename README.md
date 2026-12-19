@@ -724,7 +724,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
 | `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras). |
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
-| `src/worker.js`, `src/runner.js` | Ejecución aislada, límite de tiempo, solo la última petición. |
+| `src/worker.js`, `src/worker-source.js`, `src/runner.js` | Ejecución aislada (Worker de módulo, o montado desde blob con la lista de módulos de `worker-source.js`), límite de tiempo, solo la última petición. |
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
 | `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
 | `src/docs.js` | Los dibujos de las pestañas: varios documentos en `localStorage` (sin DOM, se prueba con un almacén en memoria). |

@@ -37,7 +37,7 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   tiradores (`main.js`, `rebuildScene`). — hecho
 - **A2.** Un fallo del Worker de blob pasa a modo eval sin avisar, y nada
   comprueba que el Worker se monta bien (`runner.js`). En páginas que prohíben
-  eval dejaría de funcionar. — pendiente
+  eval dejaría de funcionar. — hecho
 - **A3.** Si la lista de dibujos guardada es ilegible, se sobrescribe; si el
   almacenamiento se llena, no se avisa (`docs.js`, `main.js`). — pendiente
 - **A4.** Tras un tiempo agotado, la escena anterior se combina con el código

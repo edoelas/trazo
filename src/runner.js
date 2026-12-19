@@ -13,30 +13,13 @@ import { SketchSyntaxError } from './core/instrument.js';
 import { compile, userError } from './core/program.js';
 import { buildScene } from './core/scene.js';
 import { attachHandles } from './core/handles.js';
-import { createRuntime, wrapperSource, libLines } from './core/runtime.js';
-import solverSource from './core/solver.js?raw';
-import runtimeSource from './core/runtime.js?raw';
-import textSource from './core/text.js?raw';
-import figureSource from './core/figure.js?raw';
+import { createRuntime } from './core/runtime.js';
+import { blobWorkerSource } from './worker-source.js';
 import EvalWorker from './worker.js?worker';
 import { workerFonts, loadOutlines } from './fonts.js';
 
 const TIMEOUT_MS = 3000;
-// El Worker de blob: no puede importar módulos, así que lleva el código del
-// maquetador y del runtime pegados, sin import/export.
-const classic = (src) => src.replace(/^import [^;]*;$/gm, '').replace(/^export\s+/gm, '');
-const RUNTIME_CLASSIC = [textSource, solverSource, figureSource, runtimeSource].map(classic).join('\n');
 const NAMES = createRuntime().names;
-
-function blobWorkerSource(code, lib, userStart) {
-  const pre = `${RUNTIME_CLASSIC}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars }, \n`;
-  const lineOffset = pre.split('\n').length - 1 + libLines(lib);
-  return (
-    pre +
-    wrapperSource(NAMES, code, lib) +
-    `, { lineOffset: ${lineOffset}, userStart: ${userStart}, pin: __ev.data.pin });\npostMessage(__res);\n};\n//# sourceURL=trazo-sketch.js\n`
-  );
-}
 
 export class Runner {
   constructor(onResult, { margin = () => undefined } = {}) {
@@ -134,16 +117,24 @@ export class Runner {
           }
         }
       }
+      if (this.notice) {
+        logs.unshift({ level: 'warn', text: this.notice, loc: null });
+        this.notice = null;
+      }
       this._finish({ ...base, trace, logs, error, scene, hcalls, scopes, sketch, pointVars: ins.pointVars, pin: req.pin, ms: performance.now() - started });
     };
 
-    const onError = (ev) => {
+    // refused: el navegador no deja crear el Worker (al crearlo, o un error sin
+    // mensaje: no llegó a cargar, p. ej. por la política de seguridad). Solo
+    // entonces se pasa al modo eval, y se avisa. Un error con mensaje es un
+    // fallo del código del Worker: se muestra, no se esconde cambiando de modo.
+    const onError = (ev, refused = !ev.message) => {
       if (done) return;
       ev.preventDefault?.();
       cleanup();
-      if (this.mode === 'blob') {
-        // El navegador no deja crear Workers desde blob: -> modo eval
+      if (this.mode === 'blob' && refused) {
         this.mode = 'eval';
+        this.notice = 'El navegador no deja crear Workers desde blob: el código se ejecuta en modo eval';
         this._execute(req, ins);
       } else {
         fail(`No se pudo ejecutar el código: ${ev.message || 'error del Worker'}`);
@@ -152,14 +143,14 @@ export class Runner {
 
     try {
       if (this.mode === 'blob') {
-        url = URL.createObjectURL(new Blob([blobWorkerSource(ins.code, ins.lib.code, ins.lib.nextId)], { type: 'text/javascript' }));
+        url = URL.createObjectURL(new Blob([blobWorkerSource(NAMES, ins.code, ins.lib.code, ins.lib.nextId)], { type: 'text/javascript' }));
         worker = new Worker(url);
       } else {
         if (!this.evalWorker) this.evalWorker = new EvalWorker();
         worker = this.evalWorker;
       }
     } catch (e) {
-      onError({ message: e.message });
+      onError({ message: e.message }, true);
       return;
     }
     worker.onmessage = onMessage;
