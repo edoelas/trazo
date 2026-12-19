@@ -6,32 +6,64 @@
 //   trazo.doc.<id>    código del dibujo
 //   trazo.current     id del dibujo abierto
 //
-// No depende del DOM: recibe un almacén con get/set/remove (localStorage o, en
-// los tests, un objeto en memoria).
+// No depende del DOM: recibe un almacén con get/set/remove y, si puede, keys
+// (localStorage o, en los tests, un objeto en memoria). set devuelve false si no
+// pudo guardar (almacenamiento lleno…).
+//
+// Nunca se pierde código sin avisar: si no se puede guardar, o si la lista de
+// dibujos está dañada, se llama a onProblem(mensaje). Una lista dañada no se
+// sobrescribe: se copia aparte (trazo.docs.dañada) y se recuperan los dibujos
+// por sus claves.
 
 const LIST = 'trazo.docs';
 const CURRENT = 'trazo.current';
 const LEGACY = 'trazo.code';
+const DAMAGED = 'trazo.docs.dañada';
 const codeKey = (id) => `trazo.doc.${id}`;
 
 export class DocStore {
-  constructor(store, { now = () => Date.now() } = {}) {
+  constructor(store, { now = () => Date.now(), onProblem = () => {} } = {}) {
     this.store = store;
     this.now = now;
+    this.onProblem = onProblem;
+    this.saveFailed = false;
+    this.recovered = false;
     this.docs = this._read();
+    if (this.recovered) this._write();
   }
 
   _read() {
+    const raw = this.store.get(LIST);
+    if (raw == null) return [];
+    let v = null;
     try {
-      const v = JSON.parse(this.store.get(LIST) || '[]');
-      return Array.isArray(v) ? v.filter((d) => d && typeof d.id === 'string') : [];
-    } catch {
-      return [];
-    }
+      v = JSON.parse(raw);
+    } catch {}
+    if (Array.isArray(v)) return v.filter((d) => d && typeof d.id === 'string');
+    // lista dañada: se guarda tal cual aparte y se recuperan los dibujos por sus claves
+    this.store.set(DAMAGED, raw);
+    const ids = (this.store.keys?.() || []).filter((k) => k.startsWith('trazo.doc.')).map((k) => k.slice('trazo.doc.'.length));
+    const now = this.now();
+    const docs = ids.map((id, i) => ({ id, name: `Recuperado ${i + 1}`, updated: now }));
+    this.recovered = docs.length > 0;
+    this.onProblem(
+      docs.length
+        ? `La lista de dibujos guardada estaba dañada: se han recuperado ${docs.length} dibujos con nombres provisionales`
+        : 'La lista de dibujos guardada estaba dañada y no se ha podido recuperar ningún dibujo (queda una copia en trazo.docs.dañada)',
+    );
+    return docs;
+  }
+
+  /** Guarda en el almacén; si no puede, avisa (una vez, hasta que vuelva a poder). */
+  _set(key, value) {
+    const ok = this.store.set(key, value) !== false;
+    if (!ok && !this.saveFailed) this.onProblem('No se pudo guardar en el navegador (¿almacenamiento lleno?). Descarga el dibujo (.js) para no perderlo');
+    this.saveFailed = !ok;
+    return ok;
   }
 
   _write() {
-    this.store.set(LIST, JSON.stringify(this.docs));
+    this._set(LIST, JSON.stringify(this.docs));
   }
 
   /**
@@ -67,7 +99,7 @@ export class DocStore {
   }
 
   setCurrent(id) {
-    this.store.set(CURRENT, id);
+    this._set(CURRENT, id);
   }
 
   load(id) {
@@ -78,7 +110,7 @@ export class DocStore {
     const d = this.get(id);
     if (!d) return;
     if (this.store.get(codeKey(id)) === code) return;
-    this.store.set(codeKey(id), code);
+    this._set(codeKey(id), code);
     d.updated = this.now();
     this._write();
   }
@@ -97,7 +129,7 @@ export class DocStore {
     do id = Math.random().toString(36).slice(2, 10);
     while (this.get(id));
     this.docs.push({ id, name: this.freeName(name.trim() || 'Dibujo'), updated: this.now(), ...extra });
-    this.store.set(codeKey(id), code);
+    this._set(codeKey(id), code);
     this._write();
     return id;
   }
@@ -133,7 +165,7 @@ export class DocStore {
     if (this.get(doc.id)) return doc.id;
     const { code, index, ...meta } = doc;
     this.docs.splice(index ?? this.docs.length, 0, meta);
-    this.store.set(codeKey(doc.id), code);
+    this._set(codeKey(doc.id), code);
     this._write();
     return doc.id;
   }

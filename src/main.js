@@ -31,10 +31,21 @@ const store = {
       return null;
     }
   },
+  // false si no se pudo (almacenamiento lleno o no disponible): DocStore avisa
   set(k, v) {
     try {
       localStorage.setItem(k, v);
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  keys() {
+    try {
+      return Object.keys(localStorage);
+    } catch {
+      return [];
+    }
   },
   remove(k) {
     try {
@@ -44,7 +55,8 @@ const store = {
 };
 
 // Dibujos guardados en el navegador (varios; el abierto se recuerda)
-const docs = new DocStore(store);
+// los avisos se muestran cuando la página ya está montada (pueden llegar al arrancar)
+const docs = new DocStore(store, { onProblem: (text) => queueMicrotask(() => hint(text, { label: 'Entendido', run: () => {} })) });
 let currentDoc = docs.init(EXAMPLE);
 
 // ---- estado -------------------------------------------------------------------

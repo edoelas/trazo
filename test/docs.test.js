@@ -6,6 +6,40 @@ const mem = (init = {}) => {
   return { get: (k) => (m.has(k) ? m.get(k) : null), set: (k, v) => m.set(k, v), remove: (k) => m.delete(k), m };
 };
 
+describe('dibujos guardados: nunca se pierden sin avisar', () => {
+  it('una lista dañada no se sobrescribe: se copia aparte y se recuperan los dibujos', () => {
+    const st = mem({ 'trazo.docs': '[{"id": "a"', 'trazo.doc.a': 'circle([0, 0], 5);', 'trazo.doc.b': 'rect([0, 0], 1, 1);' });
+    st.keys = () => [...st.m.keys()];
+    const problems = [];
+    const d = new DocStore(st, { onProblem: (m) => problems.push(m) });
+    expect(st.get('trazo.docs.dañada')).toBe('[{"id": "a"');
+    expect(d.tabs().map((x) => d.load(x.id)).sort()).toEqual(['circle([0, 0], 5);', 'rect([0, 0], 1, 1);']);
+    expect(problems[0]).toMatch(/dañada.*recuperado 2 dibujos/);
+    // la lista nueva queda guardada y el código de antes sigue ahí
+    expect(JSON.parse(st.get('trazo.docs'))).toHaveLength(2);
+    expect(d.load(d.init('// nuevo'))).not.toBe('// nuevo');
+  });
+  it('si no se puede guardar, avisa una vez (hasta que vuelva a poder)', () => {
+    const st = mem();
+    let full = false;
+    const set = st.set;
+    st.set = (k, v) => (full ? false : (set(k, v), true));
+    const problems = [];
+    const d = new DocStore(st, { onProblem: (m) => problems.push(m) });
+    const id = d.init('a');
+    full = true;
+    d.save(id, 'b');
+    d.save(id, 'c');
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/No se pudo guardar/);
+    full = false;
+    d.save(id, 'd');
+    full = true;
+    d.save(id, 'e');
+    expect(problems).toHaveLength(2);
+  });
+});
+
 describe('dibujos guardados', () => {
   it('convierte el código antiguo en «Mi dibujo»', () => {
     const st = mem({ 'trazo.code': 'circle([0, 0], 5);' });

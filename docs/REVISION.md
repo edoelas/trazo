@@ -39,7 +39,7 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   comprueba que el Worker se monta bien (`runner.js`). En páginas que prohíben
   eval dejaría de funcionar. — hecho
 - **A3.** Si la lista de dibujos guardada es ilegible, se sobrescribe; si el
-  almacenamiento se llena, no se avisa (`docs.js`, `main.js`). — pendiente
+  almacenamiento se llena, no se avisa (`docs.js`, `main.js`). — hecho
 - **A4.** Tras un tiempo agotado, la escena anterior se combina con el código
   nuevo y se puede editar sobre posiciones que ya no corresponden (`main.js`,
   `onResult`). — pendiente
