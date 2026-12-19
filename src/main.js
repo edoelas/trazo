@@ -2285,7 +2285,7 @@ function isMobile() {
 }
 var pane = 'view'; // var: puede consultarse antes de llegar aquí durante el arranque
 function setPane(p) {
-  if (p !== 'code' && typeof setKeyboard === 'function') setKeyboard(false);
+  if (p !== 'code') setKeyboard(false);
   pane = p;
   $('main').dataset.pane = p;
   if (p === 'details' && typeof sceneTree !== 'undefined') requestAnimationFrame(() => sceneTree.render());
@@ -2305,7 +2305,7 @@ document.querySelector('#mobile-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pane]');
   if (b) setPane(b.dataset.pane);
 });
-setPane('view');
+// setPane('view') se llama al final del bloque del teclado: setKeyboard usa vv y fullH, que aún no existen
 
 // ---- teclado en el móvil: se abre y se cierra con un botón ----------------------------------------
 // En la pestaña Código el dibujo ocupa la mitad de arriba y el código la de abajo. Tocar el código
@@ -2313,8 +2313,10 @@ setPane('view');
 // abierto la app se ajusta a la parte visible y el código gana espacio.
 
 var kbdWanted = false;
-let fullH = 0; // alto visible sin teclado
-const vv = window.visualViewport;
+// var (no let/const): setPane → setKeyboard puede llegar aquí antes durante el arranque, y con
+// let/const eso es un ReferenceError en desarrollo (en la compilación minificada no se notaba)
+var fullH = 0; // alto visible sin teclado
+var vv = window.visualViewport;
 
 function keyboardShown() {
   if (!kbdWanted) return false;
@@ -2362,6 +2364,7 @@ if (vv) {
 // pointerdown + preventDefault: el botón no roba el foco al editor
 $('#kbd-toggle').addEventListener('pointerdown', (e) => e.preventDefault());
 $('#kbd-toggle').addEventListener('click', () => setKeyboard(!kbdWanted));
+setPane('view');
 editor.onDidBlurEditorText(() => setTimeout(() => {
   if (kbdWanted && !editor.hasTextFocus()) { kbdWanted = false; if (matchMedia('(pointer: coarse)').matches) setTyping(editor, false); syncKeyboard(); }
 }, 100));
