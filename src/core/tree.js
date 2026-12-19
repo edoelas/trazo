@@ -113,7 +113,6 @@ export function buildTree(run) {
     n.seg = `${s.k}${s.id}${s.k === 'i' ? `.${s.n}` : ''}`;
     n.tags = [];
     n.children = [];
-    n.parent = parent;
     nodes.set(sid, n);
     parent.children.push(n);
     return n;
@@ -182,7 +181,6 @@ function finish(node, prefix) {
     return c;
   });
   if (node.type !== 'item') node.ids = node.children.flatMap((c) => c.ids);
-  for (const c of node.children) delete c.parent;
 }
 
 /** Claves de los grupos que contienen un objeto (para desplegar hasta él). */

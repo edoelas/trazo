@@ -57,7 +57,7 @@ export function txMissing(fonts, text) {
 
 const TX_PLAIN = { b: false, i: false, s: false, u: false, c: null };
 // carácter que ocupa el sitio de un icono (U+FFFC, «objeto incrustado»)
-export const TX_ICON = '\ufffc';
+const TX_ICON = '\ufffc';
 const txStyleKey = (st) => `${+st.b}${+st.i}${+st.s}${+st.u}|${st.c ?? ''}`;
 
 /**
@@ -67,7 +67,7 @@ const txStyleKey = (st) => `${+st.b}${+st.i}${+st.s}${+st.u}|${st.c ?? ''}`;
  * tal cual. Sin marcado, todo el texto es literal.
  * Devuelve { chars: [{ ch, s }], styles: [{ b, i, s, u, c }], open: [marcas sin cerrar] }.
  */
-export function txParse(content, markup, icons = {}) {
+function txParse(content, markup, icons = {}) {
   const text = String(content).replace(/\r\n?/g, '\n').replace(/\t/g, ' ');
   const styles = [{ ...TX_PLAIN }];
   if (!markup) return { chars: [...text].map((ch) => ({ ch, s: 0 })), styles, open: [], unknown: [] };
@@ -386,7 +386,7 @@ function txEllipsize(faces, cs, size, ls, maxW, always) {
 }
 
 /** Cara de cada estilo: la negrita y la cursiva cambian de cara. */
-export function txStyleFaces(o, styles) {
+function txStyleFaces(o, styles) {
   return styles.map((st) => `${o.family}-${st.b ? 700 : o.weight}-${st.i ? 'italic' : o.fontStyle}`);
 }
 

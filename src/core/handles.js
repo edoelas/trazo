@@ -8,6 +8,7 @@
 //   @handle rx dx c            número: distancia horizontal al centro c
 //   @handle ry dy c            número: distancia vertical al centro c
 //   @handle ancho,alto size p  dos números: la esquina p + (ancho, alto)
+//   @handle ancho,alto halfsize c  igual, pero medidos desde el centro c
 //   @handle t along e          número: posición sobre la entidad e (distancia
 //                              desde e.a en una recta; ángulo en una
 //                              circunferencia). El punto que devuelve la
@@ -193,7 +194,7 @@ function parseKey(key) {
  * Si el punto `ref` lo creó una llamada del usuario con un tirador `along`
  * (pointOn), arrastrarlo cambia ese número: { item, key } del punto.
  */
-export function drivenPoint(ref, scene) {
+function drivenPoint(ref, scene) {
   if (ref == null || !scene || !scene.hcalls) return null;
   const k = scene.hcalls.findIndex((h) => h.from <= ref && ref < h.to);
   if (k < 0) return null;
@@ -285,7 +286,7 @@ export function describeHandles(fn) {
  * no los tiene, sus vértices y puntos de control. Los de tamaño (radio,
  * ancho…) no: son relativos y no cambian al moverlo.
  * Lanza EditNotPossible, con el motivo, si alguno no se puede escribir.
- * @returns {{ key?: string, anchor?: number, x: number, y: number }[]}
+ * @returns {{ key?: string, anchor?: number, x: number, y: number, label?: string }[]}
  */
 export function movablePoints(item, run) {
   const cs = callOf(item, run.scene);

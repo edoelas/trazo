@@ -10,11 +10,11 @@
 // Pensado para traducirse a Lottie más adelante: transformaciones guardadas
 // como valores, todas las figuras son trazos de Bézier (como las capas de forma de Lottie).
 
-export const DEFAULT_SIZE = { w: 600, h: 400 };
+const DEFAULT_SIZE = { w: 600, h: 400 };
 export const DEFAULT_MARGIN = 20;
-export const DEFAULT_BACKGROUND = '#ffffff';
+const DEFAULT_BACKGROUND = '#ffffff';
 export const DEFAULT_STYLE = { fill: '#ffffff', stroke: '#000000', strokeWidth: 1, dash: null, lineCap: 'round', lineJoin: 'round', strokeAlign: 'center' };
-export const STYLE_PROPS = Object.keys(DEFAULT_STYLE);
+const STYLE_PROPS = Object.keys(DEFAULT_STYLE);
 const fromAll = (via) => Object.fromEntries(STYLE_PROPS.map((k) => [k, { via }]));
 
 const IDENTITY = [1, 0, 0, 1, 0, 0];
@@ -48,12 +48,7 @@ export function apply(m, p) {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
 }
 
-/** Vector (sin traslación) */
-export function applyLinear(m, v) {
-  return { x: m[0] * v.x + m[2] * v.y, y: m[1] * v.x + m[3] * v.y };
-}
-
-export function objectId(entry) {
+function objectId(entry) {
   if (entry.loc == null) return `op${entry.i}`;
   const path = [...entry.stack, entry.loc].join('>');
   const iter = entry.iter.length ? '|' + entry.iter.map(([l, n]) => `${l}:${n}`).join(',') : '';

@@ -1,27 +1,24 @@
 // Restricciones desde el visor (fase 2 de la geometría).
 //
-// Una restricción no se guarda aparte: se ESCRIBE en el código. Aplicarla es
-// reescribir la definición de un punto libre para quitarle grados de libertad;
-// lo que le queda sigue siendo un literal con su tirador:
+// Una restricción no se guarda aparte: se ESCRIBE en el código como una línea
+// keep…() tras los puntos que relaciona, con el valor que se mide ahora; los
+// puntos siguen siendo point(x, y) libres y el motor (solver.js) los ajusta:
 //
-//   const d = point(400, 120);                          // libre: x e y
-//   const d = pointOn(parallel(lineThrough(a, b), c), 210);  // paralela: solo 210
+//   const a = point(100, 100);
+//   const b = point(300, 120);
+//   keepHorizontal(a, b);
 //
-// Quién se adapta (ver README): el segundo elemento elegido se adapta al
-// primero; de él se mueve un extremo libre (escrito con literales), que no sea
-// el compartido con la referencia ni cree un ciclo; entre los válidos, el más
-// cercano a donde se tocó, luego el que menos se usa, luego el final. Si el
-// segundo no puede, se prueba con el primero. Todas las opciones válidas se
-// ofrecen en orden («Mover el otro extremo»).
+// Además: «Fijar» añade { fixed: true } a point(), «Liberar» borra las keep…()
+// de un punto, y convertEdits cambia line ↔ segment y circle ↔ circleAround.
 //
-// Limitaciones de esta primera versión: los puntos que se reescriben deben
-// estar en el nivel principal del código (no dentro de funciones ni bucles), y
-// los que se usan como referencia deben tener nombre o ser [x, y] literales
-// (estos reciben un nombre nuevo: const p1 = point(x, y)).
+// Limitaciones: solo se restringen puntos libres (point(x, y) con números o
+// [x, y] literales, que reciben nombre: const p1 = point(x, y)) del nivel
+// principal del código, no de dentro de funciones ni bucles.
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { itemHandles, asPoint, HANDLE_SPECS } from './handles.js';
+import { solveSketch } from './solver.js';
+import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
@@ -144,11 +141,10 @@ export function candidates(run, { guides = false } = {}) {
     if (spec && callNode) {
       // formas de la biblioteca: sus tiradores de punto
       const hs = itemHandles(item, scene);
-      const hsP = itemHandles(item, scene);
       spec.handles.forEach((h, i) => {
         if (h.kind === 'point' && !LINE_FNS[hc.fn]) {
           // un punto de la figura: el centro de un círculo, la esquina de un rectángulo…
-          const x = hsP.find((q) => q.key === `h${i}`);
+          const x = hs.find((q) => q.key === `h${i}`);
           if (x) points.push(pointDesc(item, x, srcOf(callNode.arguments[h.idx[0]], run), x.ref));
           return;
         }
@@ -167,18 +163,16 @@ export function candidates(run, { guides = false } = {}) {
       });
       if (hc.fn === 'circle' || hc.fn === 'circleAround') {
         // circunferencia de la biblioteca: centro (h0) y radio (h1 está en el borde)
-        const hs3 = itemHandles(item, scene);
         const c = points.find((q) => q.item === item);
-        const rim = hs3.find((x) => x.key === 'h1');
+        const rim = hs.find((x) => x.key === 'h1');
         if (c && rim) {
           const rd = apply(item.matrix, rim);
           circles.push({ item, c, r: Math.hypot(rim.x - c.x, rim.y - c.y), rDoc: Math.hypot(rd.x - c.doc.x, rd.y - c.doc.y), node: callNode, entity: callName(callNode, run) });
         }
       }
       if (LINE_FNS[hc.fn]) {
-        const hs2 = itemHandles(item, scene);
-        const pa = hs2.find((x) => x.key === 'h0');
-        const pb = hs2.find((x) => x.key === 'h1');
+        const pa = hs.find((x) => x.key === 'h0');
+        const pb = hs.find((x) => x.key === 'h1');
         if (pa && pb) {
           const a = pointDesc(item, pa, srcOf(callNode.arguments[0], run), pa.ref);
           const b = pointDesc(item, pb, srcOf(callNode.arguments[1], run), pb.ref);
@@ -281,28 +275,10 @@ export function pickLabel(pick, run) {
 }
 
 /** Cómo se llama un punto para el usuario. */
-export function pointLabel(p) {
+function pointLabel(p) {
   if (p.src.type === 'name') return p.src.name;
   if (p.src.node) return `[${formatNumber(p.x)}, ${formatNumber(p.y)}] (línea ${lineOf(p.src.node)})`;
   return `(${formatNumber(p.x)}, ${formatNumber(p.y)})`;
-}
-
-/** El punto se puede reescribir: devuelve { node, stmt } o un motivo. */
-function rewritable(p, run) {
-  const s = p.src;
-  if (s.type === 'name') {
-    const d = s.decl;
-    if (isFixedCall(d.init)) return { why: `${s.name} es fijo: quítale «Fijo» para moverlo` };
-    if (!isLiteralPointCall(d.init) && !isLiteralPoint(d.init)) {
-      return { why: isConstrained(p, run) ? `${s.name} ya tiene una restricción: libérala primero` : `${s.name} se calcula: no se puede mover` };
-    }
-    return { node: d.init, stmt: d.stmt };
-  }
-  if (s.type === 'literal') {
-    if (inFunction(s.node, run) || inLoop(s.node, run)) return { why: `${pointLabel(p)} está dentro de una función o un bucle: todavía no se puede restringir` };
-    return { node: s.node, stmt: topStatement(s.node, run) };
-  }
-  return { why: `${pointLabel(p)} se calcula: no se puede mover` };
 }
 
 /** Su definición ya es una construcción escrita por el usuario (se puede liberar). */
@@ -316,124 +292,25 @@ function isConstrained(p, run) {
   return false;
 }
 
-/** Nombres de los que depende una constante (siguiendo otras constantes). */
-function dependsOn(name, target, run, seen = new Set()) {
-  if (name === target) return true;
-  if (seen.has(name)) return false;
-  seen.add(name);
-  const d = info(run).decls.get(name);
-  if (!d || !d.init) return false;
-  let found = false;
-  walk.full(d.init, (n) => {
-    if (!found && n.type === 'Identifier' && dependsOn(n.name, target, run, seen)) found = true;
-  });
-  return found;
-}
-
-function uses(p, run) {
-  if (p.src.type !== 'name') return 1;
-  let n = 0;
-  walk.full(run.ast, (x) => {
-    if (x.type === 'Identifier' && x.name === p.src.name) n++;
-  });
-  return n;
-}
-
 /**
- * Contexto de una reescritura: referencias a otros puntos (por nombre, o
- * dando nombre a un [x, y] literal) que deben estar definidas antes de `stmt`.
+ * «Fijar» un [x, y] escrito en una llamada: recibe nombre en una constante
+ * nueva, const pN = point(x, y, { fixed: true }), antes de su sentencia.
  */
-class Rewrite {
-  constructor(run, target, moving) {
-    this.run = run;
-    this.target = target; // { node, stmt }
-    this.moving = moving;
-    this.edits = [];
-    this.newDecls = [];
-    this.insertAt = target.stmt.start;
-    this.taken = '';
-  }
-  /** Texto con el que se escribe el punto p en la expresión nueva. */
-  ref(p) {
-    const s = p.src;
-    if (s.type === 'name') {
-      if (s.decl.stmt.start >= this.target.stmt.start) throw new EditNotPossible(`${s.name} se define después (línea ${lineOf(s.decl.stmt)}): muévelo antes`);
-      if (this.moving.src.type === 'name' && dependsOn(s.name, this.moving.src.name, this.run)) {
-        throw new EditNotPossible(`crearía un ciclo: ${s.name} depende de ${this.moving.src.name}`);
-      }
-      return { text: s.name, array: s.decl.init && s.decl.init.type === 'ArrayExpression' };
-    }
-    if (s.type === 'literal') {
-      if (inFunction(s.node, this.run)) throw new EditNotPossible(`${pointLabel(p)} está dentro de una función: dale nombre fuera (const p = point(…))`);
-      const prev = this.newDecls.find((d) => d.node === s.node);
-      if (prev) return { text: prev.name, array: false };
-      const name = nextName(this.run.code + this.taken, 'p');
-      this.taken += ` ${name}`;
-      this.newDecls.push({ name, node: s.node, x: p.x, y: p.y });
-      this.edits.push({ start: s.node.start, end: s.node.end, text: name });
-      this.insertAt = Math.min(this.insertAt, topStatement(s.node, this.run).start);
-      return { text: name, array: false };
-    }
-    if (s.type === 'expr' && s.node && !s.node.__lib && !inFunction(s.node, this.run) && !inLoop(s.node, this.run)) {
-      // Punto calculado sin nombre (lineTo(pointOn(…))): se saca a una constante justo antes de su sentencia
-      const stmt = topStatement(s.node, this.run);
-      const inTarget = s.node.start < this.target.node.end && s.node.end > this.target.node.start;
-      if (this.run.ast.body.includes(stmt) && stmt.start <= this.target.stmt.start && !inTarget) {
-        const prev = this.newDecls.find((d) => d.node === s.node);
-        if (prev) return { text: prev.name, array: false };
-        const name = nextName(this.run.code + this.taken, 'p');
-        this.taken += ` ${name}`;
-        this.newDecls.push({ name, node: s.node, at: stmt.start, expr: this.run.code.slice(s.node.start, s.node.end) });
-        this.edits.push({ start: s.node.start, end: s.node.end, text: name });
-        return { text: name, array: false };
-      }
-    }
-    throw new EditNotPossible(`${pointLabel(p)} no tiene nombre: para usarlo en una restricción, guárdalo en una constante (const q = …)`);
-  }
-  coord(r, axis) {
-    return r.array ? `${r.text}[${axis === 'x' ? 0 : 1}]` : `${r.text}.${axis}`;
-  }
-  /** Entidad (recta) de un lado: su constante si la tiene, o lineThrough(a, b). */
-  line(e) {
-    const d = e.entity && info(this.run).decls.get(e.entity);
-    if (d && d.stmt.start < this.target.stmt.start && !(this.moving.src.type === 'name' && dependsOn(e.entity, this.moving.src.name, this.run))) {
-      return e.entity;
-    }
-    return `lineThrough(${this.ref(e.a).text}, ${this.ref(e.b).text})`;
-  }
-  finish(text) {
-    const code = this.run.code;
-    const edits = text == null ? [...this.edits] : [...this.edits, { start: this.target.node.start, end: this.target.node.end, text }];
-    // Literales: todos juntos en insertAt; expresiones: cada una antes de su sentencia
-    const groups = new Map();
-    for (const d of this.newDecls) {
-      const at = d.expr != null ? d.at : this.insertAt;
-      const text = d.expr != null ? `const ${d.name} = ${d.expr};` : `const ${d.name} = point(${formatNumber(d.x)}, ${formatNumber(d.y)}${d.fixed ? ', { fixed: true }' : ''});`;
-      if (!groups.has(at)) groups.set(at, []);
-      groups.get(at).push(text);
-    }
-    for (const [at, decl] of groups) {
-      const ls = code.lastIndexOf('\n', at - 1) + 1;
-      const atLineStart = code.slice(ls, at).trim() === '';
-      edits.push(
-        atLineStart
-          ? { start: ls, end: ls, text: decl.map((t) => code.slice(ls, at) + t + '\n').join('') }
-          : { start: at, end: at, text: decl.join(' ') + ' ' },
-      );
-    }
-    return edits;
-  }
+function fixLiteralEdits(p, run) {
+  const code = run.code;
+  const node = p.src.node;
+  const name = nextName(code, 'p');
+  const decl = `const ${name} = point(${formatNumber(p.x)}, ${formatNumber(p.y)}, { fixed: true });`;
+  const at = topStatement(node, run).start;
+  const ls = code.lastIndexOf('\n', at - 1) + 1;
+  const indent = code.slice(ls, at);
+  const insert = indent.trim() === '' ? { start: ls, end: ls, text: indent + decl + '\n' } : { start: at, end: at, text: decl + ' ' };
+  return { name, edits: [{ start: node.start, end: node.end, text: name }, insert] };
 }
 
-const unit = (a, b) => {
-  const n = Math.hypot(b.x - a.x, b.y - a.y);
-  return n ? { x: (b.x - a.x) / n, y: (b.y - a.y) / n } : null;
-};
-const fmt = (v) => formatNumber(v, 0);
-
 /**
- * Opciones para aplicar `kind` a la selección: lista de planes
- * [{ moving, to, edits, ghost, desc }] (la primera es la recomendada).
+ * Cómo aplicar `kind` a la selección: lista de planes [{ kind, edits, desc }]
+ * (hoy siempre uno; la interfaz aplica el primero).
  * Lanza EditNotPossible con el motivo si no hay ninguna.
  */
 export function planConstraint(kind, picks, run) {
@@ -449,20 +326,18 @@ export function planConstraint(kind, picks, run) {
     const s = p.src;
     const code = run.code;
     if (s.type === 'name' && isFixedCall(s.decl.init)) {
-      const [ax, , az] = s.decl.init.arguments;
       const node = s.decl.init;
-      return [{ kind, moving: p, to: p, edits: [{ start: node.start, end: node.end, text: `point(${code.slice(ax.start, s.decl.init.arguments[1].end)})` }], ghost: ghost(p, p, null), desc: `${s.name} deja de ser fijo` }];
+      const [ax, ay] = node.arguments;
+      return [{ kind, edits: [{ start: node.start, end: node.end, text: `point(${code.slice(ax.start, ay.end)})` }], desc: `${s.name} deja de ser fijo` }];
     }
     if (s.type === 'name' && isLiteralPointCall(s.decl.init)) {
       const last = s.decl.init.arguments[1];
-      return [{ kind, moving: p, to: p, edits: [{ start: last.end, end: last.end, text: ', { fixed: true }' }], ghost: ghost(p, p, null), desc: `${s.name} queda fijo: no se arrastra ni lo mueven las restricciones` }];
+      return [{ kind, edits: [{ start: last.end, end: last.end, text: ', { fixed: true }' }], desc: `${s.name} queda fijo: no se arrastra ni lo mueven las restricciones` }];
     }
     if (s.type === 'literal' && !inFunction(s.node, run) && !inLoop(s.node, run)) {
       // [x, y] escrito en la llamada: recibe nombre y queda fijo
-      const rw = new Rewrite(run, { node: s.node, stmt: topStatement(s.node, run) }, p);
-      const r = rw.ref(p);
-      rw.newDecls[0].fixed = true;
-      return [{ kind, moving: p, to: p, edits: rw.finish(null), ghost: ghost(p, p, null), desc: `${r.text} queda fijo: no se arrastra ni lo mueven las restricciones` }];
+      const { name, edits } = fixLiteralEdits(p, run);
+      return [{ kind, edits, desc: `${name} queda fijo: no se arrastra ni lo mueven las restricciones` }];
     }
     throw new EditNotPossible(isConstrained(p, run) ? `${pointLabel(p)} ya depende de otros puntos: no se puede fijar` : `${pointLabel(p)} se calcula: no se puede fijar`);
   }
@@ -473,7 +348,7 @@ export function planConstraint(kind, picks, run) {
     if (!list.length) throw new EditNotPossible(`${pointLabel(p)} no tiene ninguna restricción que quitar`);
     const edits = [];
     for (const c of list) edits.push(...deleteConstraintEdits(run, c));
-    return [{ kind, edits, ghost: null, desc: `Se quitan ${list.length === 1 ? 'su restricción' : `sus ${list.length} restricciones`}: ${pointLabel(p)} vuelve a ser libre` }];
+    return [{ kind, edits, desc: `Se quitan ${list.length === 1 ? 'su restricción' : `sus ${list.length} restricciones`}: ${pointLabel(p)} vuelve a ser libre` }];
   }
 
   // el resto: una línea keep…() con el valor que se mide ahora (no se mueve nada
@@ -514,7 +389,7 @@ export function planConstraint(kind, picks, run) {
       break;
     }
     case 'distance': {
-      const d = Math.round(Math.hypot(P(B).x - P(A).x, P(B).y - P(A).y));
+      const d = Math.round(Math.hypot(B.p.x - A.p.x, B.p.y - A.p.y));
       text = `keepDistance(${w.ref(A.p)}, ${w.ref(B.p)}, ${d})`;
       desc = `distancia ${d}`;
       break;
@@ -586,7 +461,7 @@ export function convertEdits(run, id) {
 }
 
 /** Restricciones keep…() de la última ejecución que usan el punto. */
-export function keepsOf(p, run) {
+function keepsOf(p, run) {
   const sk = run.sketch;
   if (!sk || p.ref == null) return [];
   const v = sk.vars.find((x) => x.op === p.ref);
@@ -595,7 +470,7 @@ export function keepsOf(p, run) {
 }
 
 /** Claves de los puntos que usa una restricción. */
-export function constraintKeys(c) {
+function constraintKeys(c) {
   return c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
 }
 
@@ -713,10 +588,5 @@ class KeepWriter {
     edits.push({ start: le, end: le, text: `\n${indent}${stmtText}` });
     return edits;
   }
-}
-
-function ghost(moving, to, pivot) {
-  const m = moving.m;
-  return { from: moving.doc, to: apply(m, to), pivot: pivot ? pivot.doc : null };
 }
 

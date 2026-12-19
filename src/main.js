@@ -287,8 +287,10 @@ function shapePreview(kind, pts) {
   }
 }
 
-/** Código de la forma; con Construcción, geometría de apoyo (puntos con nombre y segmentos). */
-/** Dónde insertaría ahora insertAtCursor (para saber qué variables ya están declaradas antes). */
+/**
+ * Dónde insertaría ahora insertAtCursor (para saber qué variables ya están declaradas antes). Sin
+ * cursor puesto (al principio del todo), lo nuevo va al final: encima de lo demás.
+ */
 function insertOffset() {
   const code = model.getValue();
   const pos = editor.getPosition();
@@ -304,6 +306,7 @@ function ptName(p, at = insertOffset()) {
 }
 const ptExpr = (p, at) => ptName(p, at) || `[${rnd(p.x)}, ${rnd(p.y)}]`;
 
+/** Código de la forma; con Construcción, geometría de apoyo (puntos con nombre y segmentos). */
 function shapeCode(kind, pts) {
   const [p, q, r] = pts;
   const at = insertOffset();
@@ -692,9 +695,7 @@ function applyEdits(edits, { writing = false, pinAt = [] } = {}) {
 
 function insertAtCursor(stmt) {
   const code = model.getValue();
-  const pos = editor.getPosition();
-  // sin cursor puesto (al principio del todo), lo nuevo va al final: encima de lo demás
-  const offset = pos && !(pos.lineNumber === 1 && pos.column === 1) ? model.getOffsetAt(pos) : code.length;
+  const offset = insertOffset();
   const ast = !syntaxBroken && lastRun && lastRun.version === model.getVersionId() ? lastRun.ast : null;
   const edits = insertStatement(ast, code, offset, stmt);
   editor.pushUndoStop();
@@ -2277,7 +2278,6 @@ function deleteMany() {
   hint(`Eliminados ${items.length} objetos · Ctrl+Z para deshacer`);
 }
 
-// Para depurar y para los tests de extremo a extremo
 // ---- móvil: un panel a la vez (Código / Dibujo / Detalles) ---------------------------------------
 
 function isMobile() {
@@ -2288,7 +2288,7 @@ function setPane(p) {
   if (p !== 'code') setKeyboard(false);
   pane = p;
   $('main').dataset.pane = p;
-  if (p === 'details' && typeof sceneTree !== 'undefined') requestAnimationFrame(() => sceneTree.render());
+  if (p === 'details') requestAnimationFrame(() => sceneTree.render());
   for (const b of document.querySelectorAll('#mobile-tabs [data-pane]')) {
     b.setAttribute('aria-pressed', String(b.dataset.pane === p));
     if (b.dataset.pane === p) delete b.dataset.dot;

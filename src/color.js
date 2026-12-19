@@ -32,7 +32,7 @@ export function parseColor(str) {
   return res;
 }
 
-export function toHex({ r, g, b }) {
+function toHex({ r, g, b }) {
   return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 

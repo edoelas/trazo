@@ -14,7 +14,7 @@ import { numericLiteral } from './edits.js';
 let std = null;
 
 /** Biblioteca instrumentada (se calcula una vez). */
-export function stdLib() {
+function stdLib() {
   if (!std) {
     const ins = instrument(STD_SOURCE, { lib: true });
     // última línea: marca las funciones con tiradores declarados
@@ -32,7 +32,6 @@ export function compile(code) {
     ...ins,
     calls: new Map([...lib.calls, ...ins.calls]),
     loops: new Map([...lib.loops, ...ins.loops]),
-    fns: ins.fns,
     lib,
     pointVars: pointVarIds(ins.calls),
   };
@@ -42,7 +41,7 @@ export function compile(code) {
  * Llamadas del usuario que crean puntos libres para el motor de restricciones:
  * point(x, y) o point(x, y, { … }) con x e y escritos como números.
  */
-export function pointVarIds(calls) {
+function pointVarIds(calls) {
   const out = [];
   for (const [id, n] of calls) {
     if (n.__lib || n.callee.type !== 'Identifier' || n.callee.name !== 'point') continue;

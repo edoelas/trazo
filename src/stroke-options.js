@@ -32,7 +32,7 @@ export function parseDash(text) {
 /** [3, 2] → «3, 2»; null → «» */
 export const formatDash = (dash) => (dash ? dash.join(', ') : '');
 
-export const sameDash = (a, b) => (a || null) === (b || null) || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
+const sameDash = (a, b) => (a || null) === (b || null) || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
 
 /** ¿A qué patrón habitual corresponde? (o 'custom') */
 export function dashPreset(dash) {

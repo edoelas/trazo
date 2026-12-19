@@ -7,10 +7,10 @@
 
 import { buildTree, pathTo } from './core/tree.js';
 import { icon } from './icons.js';
+import { escapeHtml as esc } from './html.js';
 import { constraintList } from './core/sketch.js';
 
 const MAX_CHILDREN = 300; // por grupo; el resto se resume en una fila
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export class SceneTree {
   /**

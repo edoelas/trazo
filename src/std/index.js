@@ -22,6 +22,7 @@ import color from './color.js?raw';
 import azar from './azar.js?raw';
 import texto from './texto.js?raw';
 
+// Versión de la biblioteca (informativa, ver README): un cambio de comportamiento sube el número.
 export const STD_VERSION = 4;
 
 export const STD_MODULES = [

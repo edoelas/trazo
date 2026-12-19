@@ -14,7 +14,7 @@ import { angleGeometry, sketchDims } from './sketch.js';
  * @typedef {{ name: string, v: number, editable: boolean, reason?: string }} Field
  * @typedef {{ key: string, label: string, fields: Field[], note?: string, edits?: (vals: number[]) => object[] }} Row
  * @returns {{ type: string, fn: string|null, rows: Row[], measures: Row[], info: Row[] }}
- *   type: 'point' | 'line' | 'polyline' | 'polygon' | 'circle' | 'ellipse' | 'rect' | 'shape' | 'guide'
+ *   type: 'point' | 'line' | 'polyline' | 'polygon' | 'circle' | 'ellipse' | 'rect' | 'shape' | 'text' | 'guide'
  *   rows: parámetros del código; measures: medidas de la forma (algunas
  *   editables: la longitud de una línea mueve su extremo b); info: datos
  *   calculados (solo lectura)
@@ -343,7 +343,7 @@ function infoRows(item, run) {
     const parts = tr.map((i) => {
       const e = run.trace[i];
       const d = e.data;
-      const args = e.op === 'translate' ? `${fmt(d.x)}, ${fmt(d.y)}` : e.op === 'rotate' ? fmt(d.deg) : `${fmt(d.x)}, ${fmt(d.y)}`;
+      const args = e.op === 'rotate' ? fmt(d.deg) : `${fmt(d.x)}, ${fmt(d.y)}`; // translate, scale
       return { text: `${e.op}(${args})`, line: L(i) };
     });
     out.push({
@@ -378,10 +378,11 @@ function pointOnValue(e, t) {
 }
 
 /**
- * Cotas de las restricciones escritas en el código (pointOn(circleAround…),
- * pointOn(offset…), pointOn(angledLine…)) fuera de bucles y funciones:
- * [{ kind: 'linear', a, b } | { kind: 'angle', c, a0, a1, len }, value, text,
- *  line, editable, reason, edits(v)].
+ * Cotas de las restricciones escritas en el código, fuera de bucles y
+ * funciones: primero las keep…() del motor y luego las construcciones
+ * pointOn(circleAround…), pointOn(offset…) y pointOn(angledLine…).
+ * Cada una: { kind: 'linear', a, b } o { kind: 'angle', ...angleGeometry },
+ * más value, text, line, editable, reason?, edits(v) | null y min?.
  */
 export function constraintDims(run) {
   // primero las del motor (keep…()); luego las construcciones pointOn(…) escritas a mano

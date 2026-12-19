@@ -134,14 +134,4 @@ export function lineRangeDecoration(fromLine, toLine, className, hover) {
   };
 }
 
-export function nodeDecoration(editor, node, className) {
-  const model = editor.getModel();
-  const a = model.getPositionAt(node.start);
-  const b = model.getPositionAt(node.end);
-  return {
-    range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
-    options: { inlineClassName: className },
-  };
-}
-
 export { monaco };

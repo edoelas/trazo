@@ -27,18 +27,18 @@ export const SHAPE_OPTS_INDEX = {
 };
 
 // Tipografía: lo que acepta font() (y también las opciones de textBox)
-export const FONT_KEYS = ['family', 'size', 'weight', 'style', 'lineHeight', 'letterSpacing', 'paragraphSpacing'];
-export const FONT_DEFAULTS = { family: 'sans', size: 16, weight: 400, style: 'normal', lineHeight: 1.2, letterSpacing: 0, paragraphSpacing: 0 };
+const FONT_KEYS = ['family', 'size', 'weight', 'style', 'lineHeight', 'letterSpacing', 'paragraphSpacing'];
+const FONT_DEFAULTS = { family: 'sans', size: 16, weight: 400, style: 'normal', lineHeight: 1.2, letterSpacing: 0, paragraphSpacing: 0 };
 // Opciones de maquetación de textBox
-export const TEXT_KEYS = ['padding', 'wrap', 'maxLines', 'align', 'valign', 'fit', 'minSize', 'maxSize', 'overflow', 'markup', 'icons', 'warn'];
+const TEXT_KEYS = ['padding', 'wrap', 'maxLines', 'align', 'valign', 'fit', 'minSize', 'maxSize', 'overflow', 'markup', 'icons', 'warn'];
 
-export const STYLE_KEYS = ['fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
+const STYLE_KEYS = ['fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
 // Valores válidos de las propiedades de línea que se eligen de una lista
-export const LINE_CAPS = ['butt', 'round', 'square'];
-export const LINE_JOINS = ['miter', 'round', 'bevel'];
-export const STROKE_ALIGNS = ['center', 'inside', 'outside'];
+const LINE_CAPS = ['butt', 'round', 'square'];
+const LINE_JOINS = ['miter', 'round', 'bevel'];
+const STROKE_ALIGNS = ['center', 'inside', 'outside'];
 
-export class SketchError extends Error {
+class SketchError extends Error {
   constructor(message, loc) {
     super(message);
     this.name = 'Error';
@@ -564,8 +564,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
 
     // Texto
     font(o) {
-      const p = fontProps(plainObject(o, 'font()'));
-      for (const k of Object.keys(plainObject(o, 'font()'))) {
+      const opts = plainObject(o, 'font()');
+      const p = fontProps(opts);
+      for (const k of Object.keys(opts)) {
         if (!FONT_KEYS.includes(k)) fail(`propiedad de font() desconocida "${k}" (válidas: ${FONT_KEYS.join(', ')})`);
       }
       fontState = { ...fontState, ...p };
@@ -843,14 +844,10 @@ export function runSketch(rtOpts, code, runOpts = {}) {
 }
 
 /**
- * Envuelve el código del usuario en una función que recibe la API. Toda la
- * cabecera va en la misma línea que la primera línea del usuario, así sus
- * números de línea no se mueven.
- */
-/**
  * Envuelve el código: la biblioteca queda en el ámbito exterior y el código
  * del usuario en una función interior, así el usuario puede redefinir
- * cualquier función de la biblioteca sin romperla.
+ * cualquier función de la biblioteca sin romperla. La cabecera va en la misma
+ * línea que la primera del usuario: sus números de línea no se mueven.
  */
 export function wrapperSource(names, code, lib = '') {
   return `(function(__rt){const {${names.join(',')}}=__rt;` + (lib ? lib + '\n' : '') + `return function(){` + code + `\n}})`;

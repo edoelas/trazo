@@ -10,7 +10,7 @@ const HANDLE_R = 5;
 const HIT_R = 9;
 
 // Colores del visor; main.js los sustituye por los del tema activo
-export const DEFAULT_THEME = {
+const DEFAULT_THEME = {
   bg: '#2a2b2e',
   docBorder: '#555555',
   gridMinor: 'rgba(128,140,160,0.16)',
@@ -19,6 +19,7 @@ export const DEFAULT_THEME = {
   accent: '#4ea1ff',
   accentDark: '#1b5fb3',
   highlight: '#ffb02e',
+  defined: '#1f9d55', // punto definido del todo por las restricciones
   handleFill: '#ffffff',
   disabled: '#888888',
   labelHalo: 'rgba(255,255,255,0.9)',
@@ -127,7 +128,7 @@ export class Viewer {
 
   /**
    * Capa de las restricciones (coordenadas del documento):
-   * { picks: [{ point } | { a, b, infinite }], ghost: { from, to, pivot } }
+   * { picks: [{ point } | { circle, r } | { a, b }] }: los elementos elegidos, resaltados
    */
   setOverlay(o) {
     this.overlay = o;
@@ -239,7 +240,7 @@ export class Viewer {
     return best;
   }
 
-  /** ¿Está el punto (px CSS del canvas) sobre una regla? 'x' = regla superior… */
+  /** ¿Sobre qué regla está el punto (px CSS del canvas)? 'top' | 'left' | 'corner' | null */
   _rulerAt(lx, ly) {
     const R = this.rulerSize();
     if (!R) return null;
@@ -440,9 +441,11 @@ export class Viewer {
     };
     const startPinch = () => {
       const [a, b] = [...pointers.values()];
-      if (down && down.mode === 'drag' && this.drag) {
+      // un segundo dedo termina el arrastre en curso (de un punto o de la forma entera)
+      if (down && (down.mode === 'drag' || down.mode === 'move') && this.drag) {
         this.cb.dragEnd(this.drag);
         this.drag = null;
+        this.mouseSnap = null;
       }
       down = null;
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, view: { ...this.view } };
@@ -1614,20 +1617,6 @@ export class Viewer {
     if (this.tool === 'constrain' && this.hoverPick) shape(this.hoverPick, T.accent, 2 * T.line, [4, 3]);
     if (!o) return;
     for (const s of o.picks || []) shape(s, T.accent, 4 * T.line);
-    const g = o.ghost;
-    if (g) {
-      if (g.pivot) shape({ a: g.pivot, b: g.to }, T.highlight, 2.5 * T.line, [7, 4]);
-      if (Math.hypot(g.from.x - g.to.x, g.from.y - g.to.y) > 1e-6) shape({ a: g.from, b: g.to }, T.highlight, 1 * T.line, [2, 3]);
-      const q = apply(base, g.to);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.beginPath();
-      ctx.arc(q.x, q.y, (HANDLE_R + 1) * T.ui * d, 0, Math.PI * 2);
-      ctx.fillStyle = T.highlight;
-      ctx.fill();
-      ctx.strokeStyle = T.accentDark;
-      ctx.lineWidth = 1.5 * d;
-      ctx.stroke();
-    }
   }
 
   _grid(base) {
@@ -1832,7 +1821,7 @@ export class Viewer {
     const dof = h.ref != null && this.pointDof ? this.pointDof.get(h.ref) : undefined;
     if (h.editable && dof === 0) {
       // definido del todo por las restricciones (como en CAD)
-      ctx.fillStyle = T.defined || '#1f9d55';
+      ctx.fillStyle = T.defined;
       ctx.fill();
       ctx.strokeStyle = T.accentDark;
     } else if (h.editable) {

@@ -26,7 +26,7 @@ export function numericLiteral(node) {
   return null;
 }
 
-export function stringLiteral(node) {
+function stringLiteral(node) {
   if (!node) return null;
   if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
   if (node.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked;
@@ -68,7 +68,7 @@ export function lineOf(node) {
  * objeto (siguiendo la pila de llamadas). Se repite mientras el argumento sea a
  * su vez un parámetro. Devuelve { node, call } con el nodo definitivo.
  */
-export function followParams(node, call, stack, run) {
+function followParams(node, call, stack, run) {
   let depth = stack.length;
   let index = -1;
   while (node && node.type === 'Identifier' && call && call.__fn && depth > 0) {
@@ -100,10 +100,7 @@ function libName(entry, run) {
   const chain = [...entry.stack, entry.loc];
   for (let k = chain.length - 1; k >= 0; k--) {
     const c = run.calls.get(chain[k]);
-    if (c && !c.__lib) {
-      const inner = run.calls.get(chain[k + 1]);
-      return inner ? c.callee.name : c.callee.name;
-    }
+    if (c && !c.__lib) return c.callee.name;
   }
   return 'la biblioteca';
 }
@@ -124,16 +121,16 @@ export function outerCall(item, run) {
 
 // ---- posiciones: arrastrar puntos ---------------------------------------------
 
-/**
- * Busca en el código los dos literales numéricos que definen un ancla de la
- * escena. Devuelve { kind, node, xNode, yNode } o lanza EditNotPossible.
- */
 /** point(x, y, { fixed: true }) */
 export function isFixedPoint(call) {
   const o = call && call.arguments && call.arguments[2];
   return !!o && o.type === 'ObjectExpression' && o.properties.some((p) => propKey(p) === 'fixed' && p.value.type === 'Literal' && p.value.value === true);
 }
 
+/**
+ * Busca en el código los dos literales numéricos que definen un ancla de la
+ * escena. Devuelve { kind, node, xNode, yNode } o lanza EditNotPossible.
+ */
 export function resolveAnchor(anchor, run) {
   const { trace, calls } = run;
   // 1) El punto viene de point(x, y): se editan sus argumentos.
@@ -332,7 +329,8 @@ function setOptsProperty({ call, idx, obj }, prop, value, code) {
     const text = `{ ${prop}: ${formatStyleValue(prop, value, '"')} }`;
     const args = call.arguments;
     if (idx === 0) {
-      const close = code.lastIndexOf(')', call.end);
+      // call.end es exclusivo: el ')' de cierre está en call.end - 1
+      const close = code.lastIndexOf(')', call.end - 1);
       return [{ start: close, end: close, text }];
     }
     const last = args[idx - 1];

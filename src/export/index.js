@@ -10,10 +10,6 @@ import { pngExporter } from './png.js';
 
 export const exporters = [pngExporter];
 
-export function getExporter(id) {
-  return exporters.find((e) => e.id === id);
-}
-
 export function download(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

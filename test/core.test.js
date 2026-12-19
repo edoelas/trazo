@@ -260,6 +260,11 @@ describe('ediciones', () => {
     expect(applyEdits(r.code, setStyleLocal(q, 'fill', 'blue', r))).toContain('close({ fill: "blue" });');
   });
 
+  it('añade el estilo dentro de la llamada sin argumentos aunque le siga otro paréntesis', () => {
+    const r = exec('begin([0,0]);\nlineTo([1,1]);\n(close());');
+    expect(applyEdits(r.code, setStyleLocal(r.scene.items[0], 'fill', 'red', r))).toContain('(close({ fill: "red" }));');
+  });
+
   it('explica cuándo no se puede editar el origen', () => {
     const r = exec('const c = "red";\nfill(c);\nbegin([0, 0]);\nclose();');
     expect(describeOrigin(r.scene.items[0], 'fill', r).possible).toBe(false);

@@ -21,7 +21,7 @@ import * as acorn from 'acorn';
 import * as walk from 'acorn-walk';
 import MagicString from 'magic-string';
 
-export const PARSE_OPTIONS = {
+const PARSE_OPTIONS = {
   ecmaVersion: 'latest',
   sourceType: 'script',
   locations: true,
@@ -29,7 +29,7 @@ export const PARSE_OPTIONS = {
   allowAwaitOutsideFunction: false,
 };
 
-export const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx'];
+const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx'];
 
 export class SketchSyntaxError extends Error {
   constructor(message, line, column) {

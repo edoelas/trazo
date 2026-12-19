@@ -38,7 +38,7 @@ export const KEEP_ICON = {
 const VALUE_ARG = { distance: 2, angle: 2 };
 
 /** Posición en el documento de cada punto libre: { key: { x, y, op, item } }. */
-export function sketchPoints(run) {
+function sketchPoints(run) {
   const out = new Map();
   if (!run.sketch) return out;
   const items = new Map();
@@ -76,7 +76,7 @@ export function writeBackEdits(run) {
 }
 
 /** Nombre con el que se muestra un punto libre: su constante, o (x, y). */
-export function pointName(run, key) {
+function pointName(run, key) {
   const v = run.sketch?.vars.find((x) => x.key === key);
   if (!v) return '?';
   const node = run.calls.get(v.id);

@@ -96,7 +96,7 @@ export function isFillable(item) {
  * fuera se pinta el doble de gruesa y se recorta la mitad que sobra; en una
  * línea abierta no hay dentro ni fuera y va centrada.
  */
-export function strokePath(ctx, path, item) {
+function strokePath(ctx, path, item) {
   const st = item.style;
   const w = st.strokeWidth;
   const align = closedShape(item) ? st.strokeAlign || 'center' : 'center';
