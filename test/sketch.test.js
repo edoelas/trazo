@@ -1,0 +1,123 @@
+import { describe, it, expect } from 'vitest';
+import { compile, userError } from '../src/core/program.js';
+import { runSketch } from '../src/core/runtime.js';
+import FONTS from '../src/fonts/metrics.json';
+
+function exec(code, pin = []) {
+  const ins = compile(code);
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
+  return { ...res, error: userError(res.error, ins.lib), ins };
+}
+/** Posición final del punto creado en la línea `line` (1 = primera). */
+function at(r, line) {
+  const v = r.sketch ? r.sketch.vars.find((v) => r.ins.calls.get(v.id).loc.start.line === line) : null;
+  return v ? { x: v.x, y: v.y } : null;
+}
+const near = (a, b, tol = 1e-3) => Math.abs(a - b) < tol;
+
+describe('motor de restricciones', () => {
+  it('sin restricciones: una sola pasada y nada cambia', () => {
+    const r = exec('const a = point(10, 20);\ncircle(a, 5);');
+    expect(r.error).toBeNull();
+    expect(r.sketch).toBeNull();
+  });
+
+  it('distancia: el punto libre se mueve, el fijo no', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(50, 0);\nkeepDistance(a, b, 120);');
+    expect(r.error).toBeNull();
+    expect(at(r, 1)).toEqual({ x: 0, y: 0 });
+    expect(near(Math.hypot(at(r, 2).x, at(r, 2).y), 120)).toBe(true);
+    expect(near(at(r, 2).y, 0)).toBe(true); // se mueve lo mínimo: en la misma dirección
+    expect(r.sketch.constraints[0].ok).toBe(true);
+  });
+
+  it('el dibujo usa las posiciones resueltas, aunque la restricción esté después', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(40, 0);\nfor (let i = 0; i < distance(a, b) / 20; i++) circle(point(i * 20, 50), 3);\nkeepDistance(a, b, 100);');
+    expect(r.error).toBeNull();
+    const circles = r.trace.filter((e) => e.op === 'begin').length;
+    expect(circles).toBe(5);
+  });
+
+  it('un triángulo con tres lados (imposible reescribiendo puntos)', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(90, 0);\nconst c = point(40, 60);\nkeepHorizontal(a, b);\nkeepDistance(a, b, 100);\nkeepDistance(b, c, 80);\nkeepDistance(c, a, 60);');
+    expect(r.error).toBeNull();
+    const [A, B, C] = [at(r, 1), at(r, 2), at(r, 3)];
+    expect(near(Math.hypot(B.x - A.x, B.y - A.y), 100)).toBe(true);
+    expect(near(Math.hypot(C.x - B.x, C.y - B.y), 80)).toBe(true);
+    expect(near(Math.hypot(A.x - C.x, A.y - C.y), 60)).toBe(true);
+    expect(near(B.y, 0)).toBe(true);
+    // todo definido: a fijo, b en la horizontal a 100, c con dos distancias
+    expect(r.sketch.vars.map((v) => v.dof)).toEqual([0, 0, 0]);
+    expect(r.sketch.total).toBe(0);
+  });
+
+  it('ángulo, paralela, perpendicular, sobre la recta y misma longitud', () => {
+    const r = exec(`const a = point(0, 0, { fixed: true });
+const b = point(100, 0, { fixed: true });
+const c = point(0, 50);
+const d = point(80, 70);
+const e = point(30, 40);
+keepAngle([a, b], [c, d], 30);
+keepEqual([a, b], [c, d]);
+keepOnLine(e, [c, d]);
+const f = point(10, 100);
+const g = point(20, 160);
+keepPerpendicular([a, b], [f, g]);`);
+    expect(r.error).toBeNull();
+    const C = at(r, 3), D = at(r, 4), E = at(r, 5), F = at(r, 9), G = at(r, 10);
+    expect(near((Math.atan2(D.y - C.y, D.x - C.x) * 180) / Math.PI, 30)).toBe(true);
+    expect(near(Math.hypot(D.x - C.x, D.y - C.y), 100)).toBe(true);
+    expect(near((D.x - C.x) * (E.y - C.y) - (D.y - C.y) * (E.x - C.x), 0, 1e-2)).toBe(true);
+    expect(near(F.x, G.x)).toBe(true);
+  });
+
+  it('distancia a un lado y entre centros de circunferencias', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0, { fixed: true });\nconst p = point(50, 30);\nkeepDistance(p, line(a, b), 70);\nconst c1 = circle(point(0, 200, { fixed: true }), 10);\nconst c2 = circle(point(50, 200), 10);\nkeepDistance(c1, c2, 150);');
+    expect(r.error).toBeNull();
+    expect(near(at(r, 3).y, 70)).toBe(true);
+    expect(near(at(r, 6).x, 150)).toBe(true);
+  });
+
+  it('restricciones en conflicto: se marcan', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(50, 0);\nkeepDistance(a, b, 100);\nkeepDistance(a, b, 40);');
+    expect(r.error).toBeNull();
+    expect(r.sketch.constraints.some((c) => !c.ok)).toBe(true);
+  });
+
+  it('grados de libertad: sobre una circunferencia queda uno', () => {
+    const r = exec('const a = point(0, 0, { fixed: true });\nconst b = point(50, 0);\nkeepDistance(a, b, 100);\nconst c = point(300, 300);');
+    expect(r.sketch.vars.map((v) => v.dof)).toEqual([0, 1, 2]);
+    expect(r.sketch.total).toBe(3);
+  });
+
+  it('un punto calculado no se restringe: el aviso dice qué hacer', () => {
+    const r = exec('const a = point(0, 0);\nconst m = midpoint(a, point(10, 0));\nkeepDistance(a, m, 5);');
+    expect(r.error.message).toMatch(/se calcula a partir de otros puntos/);
+    const r2 = exec('const a = point(0, 0);\nkeepDistance(a, [10, 0], 5);');
+    expect(r2.error.message).toMatch(/dale nombre/);
+  });
+
+  it('al arrastrar, el punto que se mueve se queda donde se suelta', () => {
+    const code = 'const a = point(0, 0);\nconst b = point(130, 0);\nkeepDistance(a, b, 100);';
+    const free = exec(code);
+    expect(near(at(free, 2).x - at(free, 1).x, 100)).toBe(true);
+    const ins = compile(code);
+    const bId = ins.pointVars[1];
+    const pinned = exec(code, [`${bId}:0`]);
+    expect(near(at(pinned, 2).x, 130, 1)).toBe(true); // b casi no se mueve: se adapta a
+    expect(near(at(pinned, 1).x, 30, 1)).toBe(true);
+  });
+});
+
+describe('ejemplo «Restricciones»', () => {
+  it('se resuelve sin errores y con los grados de libertad esperados', async () => {
+    const { EXAMPLES } = await import('../src/examples.js');
+    const ex = EXAMPLES.find((e) => e.id === 'restricciones');
+    const r = exec(ex.code);
+    expect(r.error).toBeNull();
+    expect(r.sketch.unstable).toBeFalsy();
+    for (const c of r.sketch.constraints) expect(c.ok).toBe(true);
+    // chimenea (1), manivela (1) y punto en la rueda (1)
+    expect(r.sketch.total).toBe(3);
+  });
+});

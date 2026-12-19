@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# capturas sueltas de revisión
+/ico*.png
+/nb*.png
+.DS_Store
+*.log

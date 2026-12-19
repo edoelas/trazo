@@ -1,0 +1,282 @@
+// Declaraciones de la API para el autocompletado de Monaco y la referencia.
+//
+// El núcleo es mínimo a propósito. Lo de uso frecuente (círculos,
+// rectángulos, colores, interpolación…) está en la biblioteca estándar
+// (src/std), y su documentación se genera aquí a partir de su JSDoc.
+
+import * as acorn from 'acorn';
+import { STD_MODULES } from './std/index.js';
+import { describeHandles } from './core/handles.js';
+
+const CORE_DTS = `
+/** Punto con nombre: se ve en el visor como tirador y se puede arrastrar. */
+interface Point { readonly x: number; readonly y: number }
+/** Un punto: point(x, y), [x, y] o {x, y} */
+type PointLike = Point | [number, number] | { x: number; y: number };
+/** Color CSS: "red", "#ff8800", "rgba(0,0,0,0.5)", "hsl(200 70% 50%)" */
+type Color = string;
+/** Patrón de discontinuas en veces el grosor, alternando dibujado y vacío: [3, 2] → 3 dibujado, 2 vacío… null o []: continua. */
+type Dash = number[] | null;
+/** Extremos de una línea abierta: 'butt' recto, 'round' redondeado (por defecto), 'square' cuadrado (sobresale medio grosor). */
+type LineCap = 'butt' | 'round' | 'square';
+/** Esquinas: 'miter' en pico, 'round' redondeadas (por defecto), 'bevel' cortadas. */
+type LineJoin = 'miter' | 'round' | 'bevel';
+/** Dónde va la línea respecto al borde de una figura cerrada: 'center' sobre él (por defecto), 'inside' por dentro, 'outside' por fuera. */
+type StrokeAlign = 'center' | 'inside' | 'outside';
+/** Estilo propio de un trazo (tiene prioridad sobre fill(), stroke(), strokeWidth(), dash()…). null: ninguno. */
+interface Style { fill?: Color | null; stroke?: Color | null; strokeWidth?: number; dash?: Dash; lineCap?: LineCap; lineJoin?: LineJoin; strokeAlign?: StrokeAlign }
+/** Segmento de a a b (geometría). */
+interface Segment { readonly kind: 'segment'; readonly a: PointLike; readonly b: PointLike }
+/** Recta infinita que pasa por a y b (geometría). */
+interface Line { readonly kind: 'line'; readonly a: PointLike; readonly b: PointLike }
+/** Semirrecta que empieza en a y pasa por b (geometría). */
+interface Ray { readonly kind: 'ray'; readonly a: PointLike; readonly b: PointLike }
+/** Segmento, recta o semirrecta. */
+type LineLike = Segment | Line | Ray;
+/** Circunferencia de centro c y radio r (geometría). */
+interface Circle { readonly kind: 'circle'; readonly c: PointLike; readonly r: number }
+
+/** Caja de un texto: [x, y, ancho, alto] o {x, y, w, h}. Ancho o alto null: automático. Un punto: texto sin caja. */
+type TextBoxLike = [number, number, number | null, number | null] | { x: number; y: number; w?: number | null; h?: number | null } | PointLike;
+/** Tipografía: las fuentes incluidas son 'sans' (Inter), 'serif' (Source Serif 4), 'condensed' (Roboto Condensed) y 'mono' (JetBrains Mono). */
+interface FontOptions {
+  /** 'sans' | 'serif' | 'condensed' | 'mono' (o su nombre). Por defecto 'sans'. */
+  family?: string;
+  /** Tamaño pedido en px (por defecto 16). Solo cambia con fit. */
+  size?: number;
+  /** 400 (normal) o 700 ('bold'); otros valores se redondean al más cercano. */
+  weight?: number | 'normal' | 'bold';
+  style?: 'normal' | 'italic';
+  /** Alto de cada línea, multiplicando el tamaño (por defecto 1.2). */
+  lineHeight?: number;
+  /** Espacio extra entre letras, en em (0.05 = 5 % del tamaño). */
+  letterSpacing?: number;
+  /** Espacio extra después de cada párrafo (\n), en em. */
+  paragraphSpacing?: number;
+}
+/** Opciones de textBox y text: tipografía, maquetación y estilo. */
+interface TextOptions extends FontOptions {
+  /** Margen interior: n, [vertical, horizontal] o [arriba, derecha, abajo, izquierda]. */
+  padding?: number | [number, number] | [number, number, number, number];
+  /** 'word' (por defecto): corta entre palabras; 'anywhere': parte las palabras que no caben solas; 'none': solo con \n. */
+  wrap?: 'word' | 'anywhere' | 'none';
+  /** Máximo de líneas: pasarse cuenta como «no cabe». */
+  maxLines?: number | null;
+  align?: 'left' | 'center' | 'right' | 'justify';
+  /** 'top' (por defecto), 'middle', 'bottom' o 'baseline' (la y es la línea base de la primera línea). */
+  valign?: 'top' | 'middle' | 'bottom' | 'baseline';
+  /** 'none' (por defecto): respeta size; 'shrink': lo reduce hasta que quepa (≥ minSize); 'fit': el mayor tamaño que cabe, entre minSize y maxSize. */
+  fit?: 'none' | 'shrink' | 'fit';
+  /** Tamaño mínimo de shrink / fit (por defecto, la mitad de size). */
+  minSize?: number;
+  /** Tamaño máximo de fit (por defecto, el alto de la caja). */
+  maxSize?: number;
+  /** Lo que aún no cabe: 'visible' (por defecto: se sale y avisa), 'clip' (solo las líneas que caben, recortadas en la caja) o 'ellipsis' (termina en «…»). */
+  overflow?: 'visible' | 'clip' | 'ellipsis';
+  /**
+   * Marcado dentro del texto (por defecto false: todo es literal):
+   * **negrita**, *cursiva*, ~~tachado~~, __subrayado__, {color|texto} (se puede anidar)
+   * y {:nombre:} (un icono de icons).
+   * Con \\ delante, una marca se escribe tal cual.
+   */
+  markup?: boolean;
+  /**
+   * Iconos para {:nombre:} (necesita markup: true). Cada uno ocupa 1 em de ancho
+   * (o width em), va pegado a su palabra y, tras maquetar, se llama a su función
+   * con la caja que le toca (a la altura de las mayúsculas), entre push() y pop().
+   * info.color es el color del texto en ese punto.
+   * @example icons: { moneda: (c, info) => { fill("gold"); circle([c.cx, c.cy], c.h * 0.4); } }
+   */
+  icons?: Record<string, TextIconDraw | { draw: TextIconDraw; width?: number }>;
+  /** Avisar en la consola si el texto no cabe (por defecto true). */
+  warn?: boolean;
+  fill?: Color | null;
+  /** Contorno de las letras (el texto no hereda stroke()). */
+  stroke?: Color | null;
+  strokeWidth?: number;
+  dash?: Dash;
+  lineCap?: LineCap;
+  lineJoin?: LineJoin;
+  strokeAlign?: StrokeAlign;
+}
+/** Caja de un icono dentro del texto: esquina, tamaño y centro (sirve como punto). */
+interface TextIconBox { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly cx: number; readonly cy: number }
+/** Dibuja un icono en su caja. info: nombre, tamaño de letra, color del texto ahí, línea y orden. */
+type TextIconDraw = (caja: TextIconBox, info: { name: string; size: number; color: Color | null; line: number; index: number }) => void;
+/** Resultado de maquetar un texto (coordenadas antes de las transformaciones). */
+interface TextLayout {
+  /** Tamaño final (puede ser menor que el pedido con fit 'shrink'). */
+  readonly size: number;
+  /** El tamaño final no es el pedido. */
+  readonly shrunk: boolean;
+  /** Cabe en la caja sin salirse ni recortarse. */
+  readonly fits: boolean;
+  /** Se sale de la caja (overflow 'visible'). */
+  readonly overflow: boolean;
+  /** Se ha recortado o cortado con «…». */
+  readonly truncated: boolean;
+  /** Texto que no se ha dibujado ('' si se ve todo): para seguir en otra caja. */
+  readonly rest: string;
+  readonly lineCount: number;
+  /** Cada línea: su texto, su inicio (x, y de la línea base) y su ancho. */
+  readonly lines: { text: string; x: number; y: number; width: number }[];
+  /** Lo que ocupa realmente el texto. */
+  readonly bounds: { x: number; y: number; w: number; h: number };
+  /** La caja útil (la caja menos el padding). */
+  readonly box: { x: number; y: number; w: number; h: number };
+  /** Final de la última línea, en su línea base. */
+  readonly end: [number, number];
+}
+
+/** Tamaño del documento en píxeles. Sin size(), el documento se ajusta al dibujo. */
+declare function size(width: number, height: number): void;
+/** Rellena todo el documento con un color. */
+declare function background(color: Color): void;
+/** Línea guía vertical del visor en x (coordenadas del documento). No se pinta ni sale en el PNG. */
+declare function guideX(x: number): void;
+/** Línea guía horizontal del visor en y (coordenadas del documento). No se pinta ni sale en el PNG. */
+declare function guideY(y: number): void;
+
+/** Color de relleno para los trazos siguientes (null: sin relleno). */
+declare function fill(color: Color | null): void;
+/** Color de línea para los trazos siguientes (null: sin línea). */
+declare function stroke(color: Color | null): void;
+/** Grosor de línea para los trazos siguientes. */
+declare function strokeWidth(width: number): void;
+/**
+ * Línea discontinua para los trazos siguientes: longitudes en veces el grosor,
+ * alternando dibujado y vacío, que se repiten. null o []: continua.
+ * Una lista impar se repite entera para completar el ciclo: [3, 2, 3] es 3 ·2· 3 ·3· 2 ·3·.
+ * @example dash([3, 2])      // discontinua
+ * @example dash([0, 2])      // puntos (con lineCap 'round')
+ * @example dash([6, 2, 0, 2]) // raya y punto
+ */
+declare function dash(pattern: Dash): void;
+/** Extremos de las líneas abiertas siguientes: 'butt' recto, 'round' redondeado, 'square' cuadrado. */
+declare function lineCap(cap: LineCap): void;
+/** Esquinas de los trazos siguientes: 'miter' en pico, 'round' redondeadas, 'bevel' cortadas. */
+declare function lineJoin(join: LineJoin): void;
+/** Posición de la línea en las figuras cerradas siguientes: 'center' sobre el borde, 'inside' por dentro, 'outside' por fuera. */
+declare function strokeAlign(align: StrokeAlign): void;
+
+/** Guarda el estado (estilo y transformación). */
+declare function push(): void;
+/** Recupera el último estado guardado con push(). */
+declare function pop(): void;
+/** Desplaza el sistema de coordenadas. */
+declare function translate(x: number, y: number): void;
+/** Gira el sistema de coordenadas (grados, sentido horario). */
+declare function rotate(degrees: number): void;
+/** Escala el sistema de coordenadas. */
+declare function scale(sx: number, sy?: number): void;
+
+/** Crea un punto con nombre. Si x e y son números escritos tal cual, se puede arrastrar en el visor. Es un punto libre: el motor de restricciones lo mueve para cumplir las keep…() (sus números son la posición de partida). Con { fixed: true } queda fijo: no se arrastra ni lo mueven las restricciones. */
+declare function point(x: number, y: number, options?: { fixed?: boolean }): Point;
+
+/** Un lado para las restricciones: [p, q], line(p, q), segment(p, q) o lineThrough(p, q). */
+type Side = [Point, Point] | LineLike;
+// Restricciones: el dibujo entero es un boceto. No dibujan nada; antes de dibujar, el motor
+// mueve los puntos libres (point(x, y) con números escritos) para que se cumplan todas.
+// Da igual en qué línea estén. Los números de point() son la posición de partida.
+/** Los dos puntos coinciden. */
+declare function keepCoincident(a: Point, b: Point): void;
+/** Misma altura: dos puntos, o los extremos de un lado. */
+declare function keepHorizontal(a: Point | Side, b?: Point): void;
+/** Misma vertical: dos puntos, o los extremos de un lado. */
+declare function keepVertical(a: Point | Side, b?: Point): void;
+/** Distancia entre dos puntos (una circunferencia cuenta por su centro), o de un punto a un lado. */
+declare function keepDistance(a: Point | Circle, b: Point | Circle | Side, distance: number): void;
+/** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). */
+declare function keepAngle(side1: Side, side2: Side, degrees: number): void;
+/** Los dos lados son paralelos. */
+declare function keepParallel(side1: Side, side2: Side): void;
+/** Los dos lados son perpendiculares. */
+declare function keepPerpendicular(side1: Side, side2: Side): void;
+/** El punto está sobre la recta del lado. */
+declare function keepOnLine(p: Point, side: Side): void;
+/** El punto está sobre la circunferencia. */
+declare function keepOnCircle(p: Point, circle: Circle): void;
+/** Los dos lados miden lo mismo. */
+declare function keepEqual(side1: Side, side2: Side): void;
+
+/** Tipografía para los textos siguientes (se guarda con push() y se recupera con pop()). */
+declare function font(options: FontOptions): void;
+/**
+ * Texto dentro de una caja: salta de línea por palabras y, por defecto, respeta el tamaño
+ * (si no cabe se sale de la caja y avisa). Con fit: 'shrink' lo reduce hasta que quepa.
+ * Devuelve sus medidas: tamaño final, líneas, lo que ocupa, si cabe…
+ */
+declare function textBox(box: TextBoxLike, text: string, options?: TextOptions): TextLayout;
+/** Calcula lo mismo que textBox, sin dibujar nada: para decidir antes de pintar. */
+declare function measureText(box: TextBoxLike, text: string, options?: TextOptions): TextLayout;
+
+/** Empieza un trazo en p. Termínalo con end() (abierto) o close() (cerrado). */
+declare function begin(p: PointLike): void;
+/** Tramo recto hasta p. */
+declare function lineTo(p: PointLike): void;
+/** Tramo curvo (Bézier cúbica) hasta p con puntos de control c1 y c2. */
+declare function curveTo(c1: PointLike, c2: PointLike, p: PointLike): void;
+/** Termina el trazo abierto: una línea (no se rellena). */
+declare function end(style?: Style): void;
+/** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). */
+declare function close(style?: Style): void;
+`;
+
+// ---- biblioteca estándar: a partir del JSDoc ---------------------------------
+
+function parseDocs(source) {
+  const comments = [];
+  const ast = acorn.parse(source, { ecmaVersion: 'latest', onComment: comments });
+  const out = [];
+  for (const node of ast.body) {
+    if (node.type !== 'FunctionDeclaration' || node.id.name.startsWith('_')) continue;
+    const doc = comments.filter((c) => c.type === 'Block' && c.value.startsWith('*') && c.end <= node.start && /^\s*$/.test(source.slice(c.end, node.start))).pop();
+    const text = doc ? doc.value.replace(/^\*/, '').split('\n').map((l) => l.replace(/^\s*\* ?/, '')).join('\n').trim() : '';
+    // una etiqueta por línea; el tipo va entre las llaves exteriores
+    const params = [...text.matchAll(/^@param[ \t]+\{(.*)\}[ \t]+(\[?)(\w+)\]?[ \t]*(.*)$/gm)].map((m) => ({ type: m[1], optional: !!m[2], name: m[3], text: m[4] }));
+    const ret = text.match(/^@returns?[ \t]+\{(.*)\}[ \t]*$/m);
+    const summary = text.split('\n@')[0].split('\n')[0].trim();
+    const handles = describeHandles(node.id.name);
+    // en la ayuda, los @handle se resumen en una línea legible
+    const shown = text.replace(/^@handle.*$\n?/gm, '').trim() + (handles ? `\n\nTiradores en el visor: ${handles}` : '');
+    out.push({ name: node.id.name, params, returns: ret ? ret[1] : 'void', summary, doc: shown, handles });
+  }
+  return out;
+}
+
+export const STD_DOCS = STD_MODULES.map((m) => ({ ...m, functions: parseDocs(m.source) }));
+
+const STD_DTS = STD_DOCS.flatMap((m) =>
+  m.functions.map((f) => {
+    const sig = f.params.map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ');
+    return `/**\n * ${f.doc.split('\n').join('\n * ')}\n * (biblioteca estándar)\n */\ndeclare function ${f.name}(${sig}): ${f.returns};`;
+  }),
+).join('\n');
+
+export const API_DTS = CORE_DTS + '\n' + STD_DTS + '\n';
+
+export const API_NAMES = [
+  ['Documento', ['size(ancho, alto)', 'background(color)', 'guideX(x), guideY(y)  → líneas guía del visor (no se pintan)']],
+  ['Estilo (null: ninguno)', ['fill(color)', 'stroke(color)', 'strokeWidth(n)', 'dash([3, 2])  → discontinua, en veces el grosor', "lineCap('butt' | 'round' | 'square')  → extremos", "lineJoin('miter' | 'round' | 'bevel')  → esquinas", "strokeAlign('center' | 'inside' | 'outside')  → línea sobre, dentro o fuera del borde"]],
+  ['Estado y transformación', ['push()', 'pop()', 'translate(x, y)', 'rotate(grados)', 'scale(sx, sy)']],
+  ['Puntos', ['point(x, y)  → punto arrastrable']],
+  [
+    'Trazos: la única figura',
+    ['begin(p)', 'lineTo(p)', 'curveTo(c1, c2, p)', 'end(estilo)  → línea abierta', 'close(estilo)  → forma cerrada'],
+  ],
+  [
+    'Texto',
+    [
+      'textBox(caja, texto, opciones)  → texto en una caja [x, y, ancho, alto]; devuelve sus medidas',
+      'measureText(caja, texto, opciones)  → las mismas medidas, sin dibujar',
+      'font({ family, size, weight, style, lineHeight, letterSpacing, paragraphSpacing })',
+    ],
+  ],
+  ['JavaScript', ['Math.random() con semilla: igual en cada ejecución', 'console.log(...)']],
+];
+
+/** Referencia de la biblioteca: [título, ['firma — resumen', ...]] por módulo. */
+export const STD_NAMES = STD_DOCS.map((m) => [
+  m.title,
+  m.functions.map((f) => `${f.name}(${f.params.map((p) => (p.optional ? `[${p.name}]` : p.name)).join(', ')})  — ${f.summary}${f.handles ? `  ⟡ ${f.handles}` : ''}`),
+]);

@@ -1,0 +1,177 @@
+// Instrumentación del código del usuario.
+//
+// Analiza el código con Acorn y lo reescribe insertando texto (nunca saltos de
+// línea, para que los números de línea sigan coincidiendo) de forma que:
+//
+//   - cada llamada `f(...)` cuyo destinatario es un identificador se convierte en
+//     `__w(ID, f)(...)`. El envoltorio apila ID mientras dura la llamada, así la
+//     API sabe exactamente desde qué nodo del código se la llamó y con qué pila
+//     de llamadas de funciones del usuario.
+//   - cada bucle se envuelve con `try{__le(ID);<bucle>}finally{__lx(ID)}` y su
+//     cuerpo empieza con `__it(ID);`, para conocer la vuelta de cada bucle.
+//   - (solo en el código del usuario) el cuerpo de cada función se envuelve con
+//     `try{__fe(K);…}finally{__fx(K)}`: así se sabe qué dibujó cada llamada,
+//     también las de funciones que llama JS por su cuenta (forEach, map…). Las
+//     funciones se numeran aparte (tabla fns): no cambian los ids de llamadas.
+//
+// Devuelve también la tabla de nodos (id -> nodo de Acorn), que el editor usa
+// después para traducir "este objeto" en "este rango de texto".
+
+import * as acorn from 'acorn';
+import * as walk from 'acorn-walk';
+import MagicString from 'magic-string';
+
+export const PARSE_OPTIONS = {
+  ecmaVersion: 'latest',
+  sourceType: 'script',
+  locations: true,
+  allowReturnOutsideFunction: true,
+  allowAwaitOutsideFunction: false,
+};
+
+export const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx'];
+
+export class SketchSyntaxError extends Error {
+  constructor(message, line, column) {
+    super(message);
+    this.name = 'SyntaxError';
+    this.line = line;
+    this.column = column;
+  }
+}
+
+export function parse(code) {
+  try {
+    return acorn.parse(code, PARSE_OPTIONS);
+  } catch (e) {
+    if (e.loc) {
+      throw new SketchSyntaxError(e.message.replace(/\s*\(\d+:\d+\)$/, ''), e.loc.line, e.loc.column + 1);
+    }
+    throw e;
+  }
+}
+
+const LOOPS = new Set([
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
+]);
+
+const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
+
+/** Nombre con el que se llama a una función: `function f`, `const f = () => …` */
+function functionName(fn, parent) {
+  if (fn.id) return fn.id.name;
+  if (parent && parent.type === 'VariableDeclarator' && parent.init === fn && parent.id.type === 'Identifier') return parent.id.name;
+  return null;
+}
+
+/**
+ * @param {string} code
+ * @param {{ startId?: number, lib?: boolean }} opts
+ *   startId: primer identificador (la biblioteca estándar usa los primeros)
+ *   lib: marca los nodos como de la biblioteca (nunca se editan desde el visor)
+ * @returns {{ code: string, ast: any, calls: Map<number, any>, loops: Map<number, any>, fns: Map<number, any>, nextId: number }}
+ */
+export function instrument(code, { startId = 1, lib = false } = {}) {
+  const ast = parse(code);
+  const s = new MagicString(code);
+  const calls = new Map();
+  const loops = new Map();
+  const fns = new Map();
+  let nextId = startId;
+  let nextFn = 1;
+
+  // Recorrido determinista (postorden): los identificadores son estables
+  // mientras la estructura del código no cambie (p. ej. al editar un literal).
+  walk.fullAncestor(ast, (node, _state, ancestors) => {
+    if (!lib && node.type === 'Identifier' && RESERVED.includes(node.name)) {
+      const { line, column } = node.loc.start;
+      throw new SketchSyntaxError(`"${node.name}" es un nombre reservado`, line, column + 1);
+    }
+
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && !node.optional) {
+      const id = nextId++;
+      node.__id = id;
+      if (lib) node.__lib = true;
+      calls.set(id, node);
+      // Nombre de la variable si es `const a = f(...)` (para etiquetar puntos)
+      const parent = ancestors[ancestors.length - 2];
+      if (parent && parent.type === 'VariableDeclarator' && parent.init === node && parent.id.type === 'Identifier') {
+        node.__name = parent.id.name;
+      }
+      // Función del usuario en la que está escrita la llamada (para seguir los
+      // valores de sus parámetros hasta el punto de llamada)
+      for (let k = ancestors.length - 2; k >= 0; k--) {
+        const a = ancestors[k];
+        if (FUNCTIONS.has(a.type)) {
+          node.__fn = a;
+          if (a.__fname === undefined) a.__fname = functionName(a, ancestors[k - 1]);
+          break;
+        }
+      }
+      s.appendLeft(node.callee.start, `__w(${id},`);
+      s.prependRight(node.callee.end, `)`);
+    }
+
+    if (LOOPS.has(node.type)) {
+      const id = nextId++;
+      node.__id = id;
+      if (lib) node.__lib = true;
+      loops.set(id, node);
+      const parent = ancestors[ancestors.length - 2];
+      // Si el bucle tiene etiqueta (`fuera: for ...`) envolvemos la etiqueta,
+      // para que `continue fuera` siga siendo válido.
+      const outer = parent && parent.type === 'LabeledStatement' ? parent : node;
+      // El recorrido es en postorden: los hijos ya han insertado su texto.
+      // `prependLeft` coloca nuestras aperturas delante de las suyas y los
+      // cierres se añaden (appendRight) detrás, primero el del cuerpo.
+      const body = node.body;
+      if (body.type === 'BlockStatement') {
+        s.prependLeft(body.start + 1, `__it(${id});`);
+      } else {
+        s.prependLeft(body.start, `{__it(${id});`);
+        s.appendRight(body.end, `}`);
+      }
+      s.prependLeft(outer.start, `try{__le(${id});`);
+      s.appendRight(outer.end, `}finally{__lx(${id})}`);
+    }
+
+    if (!lib && FUNCTIONS.has(node.type) && !node.generator && !node.async) {
+      const k = nextFn++;
+      node.__fid = k;
+      fns.set(k, node);
+      const parent = ancestors[ancestors.length - 2];
+      node.__label = functionName(node, parent);
+      // función pasada a otra: arr.forEach((x) => …) → «forEach»
+      if (parent && parent.type === 'CallExpression' && parent.arguments.includes(node)) {
+        const c = parent.callee;
+        node.__via = c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? c.property.name : null;
+      }
+      // y si es un método: { draw: (c) => … } → «draw»
+      if (parent && parent.type === 'Property' && parent.value === node && !parent.computed && parent.key.type === 'Identifier') {
+        node.__label = node.__label ?? parent.key.name;
+        // { carta: { draw: (c) => … } } → «carta»
+        const obj = ancestors[ancestors.length - 3];
+        const outer = ancestors[ancestors.length - 4];
+        if (parent.key.name === 'draw' && obj && obj.type === 'ObjectExpression' && outer && outer.type === 'Property' && !outer.computed && outer.key.type === 'Identifier') {
+          node.__label = outer.key.name;
+        }
+      }
+      const body = node.body;
+      if (body.type === 'BlockStatement') {
+        s.prependLeft(body.start + 1, `try{__fe(${k});`);
+        s.appendRight(body.end - 1, `}finally{__fx(${k})}`);
+      } else {
+        // desde justo detrás de «=>» hasta el final: incluye los paréntesis del cuerpo
+        const from = code.lastIndexOf('=>', body.start) + 2;
+        s.prependLeft(from, `{try{__fe(${k});return (`);
+        s.appendRight(node.end, `)}finally{__fx(${k})}}`);
+      }
+    }
+  });
+
+  return { code: s.toString(), ast, calls, loops, fns, nextId };
+}

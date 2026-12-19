@@ -1,0 +1,9 @@
+// Ejecuta el código del usuario fuera del hilo principal: un bucle infinito no
+// bloquea la página (el hilo principal termina el Worker si tarda demasiado).
+import { runSketch } from './core/runtime.js';
+
+self.onmessage = (ev) => {
+  const { id, code, lib, userStart, fonts, pointVars, pin } = ev.data;
+  const result = runSketch({ fonts, pointVars }, code, { lib, userStart, pin });
+  self.postMessage({ id, ...result });
+};

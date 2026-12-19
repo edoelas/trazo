@@ -1,0 +1,2568 @@
+import './style.css';
+import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, monaco } from './editor.js';
+import { icon } from './icons.js';
+import { buildScene, siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
+import { Runner } from './runner.js';
+import { Viewer } from './viewer.js';
+import { Inspector } from './inspector.js';
+import { exporters, download } from './export/index.js';
+import { resolveAnchor, moveAnchorEdits, setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, localTarget, EditNotPossible } from './core/edits.js';
+import { API_NAMES, STD_NAMES } from './api.d.js';
+import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
+import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, deleteConstraintEdits, convertEdits } from './core/constraints.js';
+import { guideLineTarget, addGuideLineEdits, moveGuideLineEdits, deleteGuideLineEdits, deleteAllGuideLinesEdits } from './core/guidelines.js';
+import { geometryParams, constraintDims } from './core/params.js';
+import { writeBackEdits, constraintList } from './core/sketch.js';
+import { EXAMPLE } from './example.js';
+import { EXAMPLES } from './examples.js';
+import { SceneTree } from './tree-view.js';
+import { StylePop } from './style-pop.js';
+import { snapTargets } from './core/snap.js';
+import { DocStore, fileName, ago } from './docs.js';
+const $ = (sel) => document.querySelector(sel);
+
+// localStorage puede no existir o lanzar (p. ej. en un marco aislado)
+const store = {
+  get(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {}
+  },
+  remove(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+  },
+};
+
+// Dibujos guardados en el navegador (varios; el abierto se recuerda)
+const docs = new DocStore(store);
+let currentDoc = docs.init(EXAMPLE);
+
+// ---- estado -------------------------------------------------------------------
+
+let lastRun = null; // última ejecución con código analizable
+let syntaxBroken = false;
+let selectedId = null;
+let multiSel = new Set(); // los demás seleccionados (Mayús o Ctrl + clic, marco, Ctrl+A)
+let autoRun = true;
+let applyingEdit = false;
+// Boceto: puntos que el motor debe mover lo menos posible (los que se están
+// editando desde el visor o Detalles) y si toca escribir en el código las
+// posiciones resueltas (al terminar una edición desde la interfaz)
+let solvePin = [];
+let moving = null; // figura que se está moviendo entera: { id, pts }
+let dragging = false;
+let writeBackDue = false;
+let pendingEdit = null; // (run) => edits ; se aplica cuando la ejecución está al día
+let debounce = null;
+let pendingSelect = null; // seleccionar lo creado con una herramienta al terminar la ejecución
+
+// ---- componentes ----------------------------------------------------------------
+
+const editor = createEditor($('#editor'), docs.load(currentDoc));
+const model = editor.getModel();
+const selectionDecos = editor.createDecorationsCollection();
+
+const runner = new Runner(onResult, { margin: () => settings.margin });
+
+const viewer = new Viewer($('#viewer'), {
+  select: (id, opts = {}) => select(id, { add: !!opts.add }),
+  selectBox: (box) => selectBox(box),
+  // líneas guía: guideX / guideY en el código
+  canEditGuide: (k) => guideOp((run) => {
+    const t = guideLineTarget(run.scene.guideLines[k], run);
+    if (!t.ok) throw new EditNotPossible(t.reason);
+    return null;
+  }),
+  guideAdd: (axis, v) => guideOp((run) => addGuideLineEdits(axis, v, run)),
+  guideMove: (k, v) => guideOp((run) => moveGuideLineEdits(run.scene.guideLines[k], v, run)),
+  guideRemove: (k) => guideOp((run) => deleteGuideLineEdits(run.scene.guideLines[k], run)),
+  guideClear: () => {
+    let skipped = 0;
+    const r = guideOp((run) => {
+      const all = deleteAllGuideLinesEdits(run);
+      skipped = all.skipped;
+      if (!all.edits.length) throw new EditNotPossible('Las líneas guía se crean en bucles o funciones: quítalas en el código');
+      return all.edits;
+    });
+    if (r.ok) r.reason = `Líneas guía quitadas del código${skipped ? ` (${skipped} en bucles o funciones se quedan)` : ''} · Ctrl+Z para deshacer`;
+    return r;
+  },
+  dimSelect: (dm) => dm.cons && selectConstraint(dm.cons),
+  // cotas de las restricciones: el valor se escribe en su literal del código
+  dimEdit: (k, v) => guideOp((run) => {
+    const dm = constraintDims(run)[k];
+    if (!dm || !dm.edits) throw new EditNotPossible(dm?.reason || 'Esta cota no se puede cambiar desde el visor');
+    return dm.edits(v);
+  }),
+  toolPoints: (tool, n) => updateDrawBar(tool, n),
+  pick: (doc) => consPick(doc),
+  pickPreview: (doc) => consPreview(doc),
+  specHandles: (item) => (lastRun?.scene ? itemHandles(item, lastRun.scene) : []),
+  canEdit(item, k) {
+    if (syntaxBroken) return { ok: false, reason: 'Corrige el error de sintaxis para editar desde el visor' };
+    try {
+      // k: índice de un vértice, o clave de un tirador declarado ('h0', 'h0.2'…)
+      if (typeof k === 'string') handleTargets(item, k, lastRun);
+      else anchorTarget(item.anchors[k], lastRun);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, reason: e instanceof EditNotPossible ? e.message : String(e) };
+    }
+  },
+  dragStart() {
+    editor.pushUndoStop();
+    dragging = true;
+  },
+  drag(handle, local) {
+    schedule((run) => {
+      const item = run.scene.byId.get(handle.itemId);
+      if (!item) return [];
+      if (typeof handle.anchorIndex === 'string') return handleEdits(item, handle.anchorIndex, local, run, 0);
+      return anchorEdits(item.anchors[handle.anchorIndex], local, run, 0);
+    });
+  },
+  // mover la figura entera: se comprueba al empezar que todos sus puntos se
+  // pueden escribir; luego cada movimiento los desplaza a partir de donde estaban
+  moveStart(id) {
+    const item = lastRun?.scene?.byId.get(id);
+    if (!item || syntaxBroken) return { ok: false, reason: syntaxBroken ? 'Corrige el error de sintaxis para editar desde el visor' : 'Este objeto ya no existe' };
+    if (item.kind === 'background') return { ok: false, reason: 'El fondo no se mueve' };
+    // si es de la selección, se mueve toda; si no, solo ella
+    const inSel = id === selectedId || multiSel.has(id);
+    const items = inSel ? [item, ...selectedItems().filter((it) => it.id !== id)] : [item];
+    const parts = [];
+    for (const it of items) {
+      if (it.kind === 'background') continue;
+      try {
+        parts.push({ id: it.id, pts: movablePoints(it, lastRun) });
+      } catch (e) {
+        if (!(e instanceof EditNotPossible)) throw e;
+        const who = items.length > 1 ? ` (${inspector._title(it, lastRun)})` : '';
+        return { ok: false, reason: e.message + who };
+      }
+    }
+    moving = { id, parts };
+    editor.pushUndoStop();
+    dragging = true;
+    const docs = parts.flatMap((pa) => {
+      const it = lastRun.scene.byId.get(pa.id);
+      return pa.pts.map((p) => apply(it.matrix, p));
+    });
+    hint(`Moviendo${parts.length > 1 ? ` ${parts.length} objetos` : ''}: Alt desactiva el imán · Ctrl+Z deshace todo el movimiento`);
+    return { ok: true, ref: docs[0], points: docs, itemIds: parts.map((pa) => pa.id) };
+  },
+  move(id, d) {
+    if (!moving || moving.id !== id) return;
+    const { parts } = moving;
+    schedule((run) => {
+      const all = [];
+      for (const pa of parts) {
+        const item = run.scene.byId.get(pa.id);
+        if (!item) continue;
+        // desplazamiento en el documento → en las coordenadas locales del objeto
+        const m = item.matrix;
+        const det = m[0] * m[3] - m[1] * m[2] || 1;
+        const local = { x: (m[3] * d.x - m[2] * d.y) / det, y: (-m[1] * d.x + m[0] * d.y) / det };
+        all.push(...moveEdits(item, pa.pts, local, run, 1));
+      }
+      return uniqueEdits(all);
+    });
+  },
+  dragEnd() {
+    moving = null;
+    // el último movimiento puede estar pendiente: la parada de deshacer va después
+    afterPending(() => {
+      dragging = false;
+      writeBackDue = true;
+      if (runner.idle && lastRun && lastRun.version === model.getVersionId()) writeBack(lastRun);
+      editor.pushUndoStop();
+    });
+  },
+  tool(kind, pts) {
+    const at = insertOffset();
+    const P = (p) => ptExpr(p, at);
+    let stmt;
+    if (DRAW_TOOLS[kind]?.clicks) {
+      stmt = shapeCode(kind, pts);
+      if (stmt) insertAtCursor(stmt);
+      return;
+    }
+    if (kind === 'point') stmt = `const ${nextName(model.getValue(), 'p')} = point(${rnd(pts[0].x)}, ${rnd(pts[0].y)});`;
+    else if (settings.construction) {
+      // geometría de construcción: puntos con nombre y segmentos entre ellos
+      let code = model.getValue();
+      const lines = [];
+      const names = pts.map((p) => {
+        const old = ptName(p, at);
+        if (old) return old;
+        const n = nextName(code, 'p');
+        code += ` ${n}`;
+        lines.push(`const ${n} = point(${rnd(p.x)}, ${rnd(p.y)});`);
+        return n;
+      });
+      for (let i = 0; i + 1 < names.length; i++) lines.push(`segment(${names[i]}, ${names[i + 1]});`);
+      if (kind === 'polygon' && names.length > 2) lines.push(`segment(${names[names.length - 1]}, ${names[0]});`);
+      stmt = lines.join('\n');
+    } else {
+      // Trazo: begin + lineTo… + end() (línea abierta) o close() (polígono)
+      const lines = [`begin(${P(pts[0])});`, ...pts.slice(1).map((p) => `lineTo(${P(p)});`), kind === 'polygon' ? 'close();' : 'end();'];
+      stmt = lines.join('\n');
+    }
+    insertAtCursor(stmt);
+  },
+  status: (t) => hint(t),
+  toolPreview: (kind, pts) => shapePreview(kind, pts),
+});
+
+
+// ---- formas dibujadas con clics: vista previa y código ----------------------------------
+const rnd = (v) => formatNumber(Math.round(v * 10) / 10);
+const STAR_INNER = 0.45;
+function regularPts(c, r, n, inner = null) {
+  const out = [];
+  const m = inner ? n * 2 : n;
+  for (let i = 0; i < m; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / m;
+    const rr = inner && i % 2 ? r * inner : r;
+    out.push({ x: c.x + rr * Math.cos(a), y: c.y + rr * Math.sin(a) });
+  }
+  return out;
+}
+function circumcircle(a, b, c) {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (Math.abs(d) < 1e-9) return null;
+  const s = (p) => p.x * p.x + p.y * p.y;
+  const x = (s(a) * (b.y - c.y) + s(b) * (c.y - a.y) + s(c) * (a.y - b.y)) / d;
+  const y = (s(a) * (c.x - b.x) + s(b) * (a.x - c.x) + s(c) * (b.x - a.x)) / d;
+  return { c: { x, y }, r: Math.hypot(a.x - x, a.y - y) };
+}
+const boxOf = (p, q) => ({ x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) });
+const corners = (b) => [
+  { x: b.x, y: b.y },
+  { x: b.x + b.w, y: b.y },
+  { x: b.x + b.w, y: b.y + b.h },
+  { x: b.x, y: b.y + b.h },
+];
+
+/** Cómo quedará la forma con los clics dados (el último, el puntero). */
+function shapePreview(kind, pts) {
+  const [p, q, r] = pts;
+  if (!p || !q) return [];
+  const dist = Math.hypot(q.x - p.x, q.y - p.y);
+  switch (kind) {
+    case 'rect':
+    case 'roundRect':
+    case 'textBox':
+      return [{ poly: corners(boxOf(p, q)), closed: true }];
+    case 'rectCenter': {
+      const w = Math.abs(q.x - p.x);
+      const h = Math.abs(q.y - p.y);
+      return [{ poly: corners({ x: p.x - w, y: p.y - h, w: 2 * w, h: 2 * h }), closed: true }];
+    }
+    case 'circle':
+      return [{ circle: p, r: dist }, { poly: [p, q] }];
+    case 'circleDiam':
+      return [{ circle: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, r: dist / 2 }, { poly: [p, q] }];
+    case 'circle3': {
+      const k = r && circumcircle(p, q, r);
+      return k ? [{ circle: k.c, r: k.r }] : [{ poly: pts }];
+    }
+    case 'ellipse':
+      return [{ ellipse: p, rx: Math.abs(q.x - p.x), ry: Math.abs(q.y - p.y) }];
+    case 'regularPolygon':
+      return [{ poly: regularPts(p, dist, 6), closed: true }];
+    case 'star':
+      return [{ poly: regularPts(p, dist, 5, STAR_INNER), closed: true }];
+    default:
+      return [{ poly: pts }];
+  }
+}
+
+/** Código de la forma; con Construcción, geometría de apoyo (puntos con nombre y segmentos). */
+/** Dónde insertaría ahora insertAtCursor (para saber qué variables ya están declaradas antes). */
+function insertOffset() {
+  const code = model.getValue();
+  const pos = editor.getPosition();
+  return pos && !(pos.lineNumber === 1 && pos.column === 1) ? model.getOffsetAt(pos) : code.length;
+}
+/**
+ * Un punto marcado con el ratón, escrito en el código: el nombre de la variable
+ * si el imán lo pegó a un point(…) con nombre declarado antes de donde se
+ * escribe (así lo nuevo queda unido a él); si no, sus números.
+ */
+function ptName(p, at = insertOffset()) {
+  return p && p.snap && p.snap.name && p.snap.at != null && p.snap.at <= at && !syntaxBroken && lastRun?.version === model.getVersionId() ? p.snap.name : null;
+}
+const ptExpr = (p, at) => ptName(p, at) || `[${rnd(p.x)}, ${rnd(p.y)}]`;
+
+function shapeCode(kind, pts) {
+  const [p, q, r] = pts;
+  const at = insertOffset();
+  const E = (v) => ptExpr(v, at);
+  const code0 = model.getValue();
+  let taken = '';
+  const name = (base) => {
+    const n = nextName(code0 + taken, base);
+    taken += ` ${n}`;
+    return n;
+  };
+  const tooSmall = () => {
+    hint('La forma es demasiado pequeña: arrastra más lejos el segundo clic');
+    return null;
+  };
+  // puntos con nombre: los que el imán pegó a una variable la reutilizan; los demás, nuevos
+  const named = (ps) => {
+    const decl = [];
+    const ns = ps.map((v) => {
+      const old = ptName(v, at);
+      if (old) return old;
+      const n = name('p');
+      decl.push(`const ${n} = point(${rnd(v.x)}, ${rnd(v.y)});`);
+      return n;
+    });
+    return { ns, decl };
+  };
+  const constrPoly = (ps) => {
+    const { ns, decl } = named(ps);
+    return [...decl, ...ns.map((n, i) => `segment(${n}, ${ns[(i + 1) % ns.length]});`)].join('\n');
+  };
+  const C = settings.construction;
+  const dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
+  switch (kind) {
+    case 'rect':
+    case 'roundRect': {
+      const b = boxOf(p, q);
+      if (b.w < 1 || b.h < 1) return tooSmall();
+      if (C) return constrPoly(corners(b));
+      // la esquina de arriba a la izquierda es el primer clic si lo es (y puede ser una variable)
+      const tl = p.x <= q.x && p.y <= q.y ? E(p) : q.x <= p.x && q.y <= p.y ? E(q) : `[${rnd(b.x)}, ${rnd(b.y)}]`;
+      if (kind === 'rect') return `rect(${tl}, ${rnd(b.w)}, ${rnd(b.h)});`;
+      return `roundRect(${tl}, ${rnd(b.w)}, ${rnd(b.h)}, ${rnd(Math.min(b.w, b.h) * 0.2)});`;
+    }
+    case 'rectCenter': {
+      const w = Math.abs(q.x - p.x) * 2;
+      const h = Math.abs(q.y - p.y) * 2;
+      if (w < 1 || h < 1) return tooSmall();
+      if (C) return constrPoly(corners({ x: p.x - w / 2, y: p.y - h / 2, w, h }));
+      return `rectCenter(${E(p)}, ${rnd(w)}, ${rnd(h)});`;
+    }
+    case 'circle':
+      if (dist < 1) return tooSmall();
+    {
+      // si el borde cae en un punto con nombre, el radio es la distancia a él: pasa por ese punto aunque se mueva
+      const qn = ptName(q, at);
+      return `${C ? 'circleAround' : 'circle'}(${E(p)}, ${qn ? `distance(${E(p)}, ${qn})` : rnd(dist)});`;
+    }
+    case 'circleDiam': {
+      if (dist < 1) return tooSmall();
+      const { ns: [a, b], decl } = named([p, q]);
+      const fn = C ? 'circleAround' : 'circle';
+      return [...decl, `${fn}(midpoint(${a}, ${b}), distance(${a}, ${b}) / 2);`].join('\n');
+    }
+    case 'circle3': {
+      if (!circumcircle(p, q, r)) {
+        hint('Los tres puntos están en línea: no hay círculo que pase por ellos');
+        return null;
+      }
+      const { ns, decl } = named([p, q, r]);
+      const k = name('k');
+      const lines = [...decl];
+      lines.push(`const ${k} = circleThrough(${ns.join(', ')});`);
+      if (!C) lines.push(`circle(${k}.c, ${k}.r);`);
+      return lines.join('\n');
+    }
+    case 'ellipse': {
+      const rx = Math.abs(q.x - p.x);
+      const ry = Math.abs(q.y - p.y);
+      if (rx < 1 || ry < 1) return tooSmall();
+      return `ellipse(${E(p)}, ${rnd(rx)}, ${rnd(ry)});`;
+    }
+    case 'regularPolygon':
+      if (dist < 1) return tooSmall();
+      if (C) return constrPoly(regularPts(p, dist, 6));
+      return `regularPolygon(${E(p)}, 6, ${rnd(dist)});`;
+    case 'star':
+      if (dist < 1) return tooSmall();
+      if (C) return constrPoly(regularPts(p, dist, 5, STAR_INNER));
+      return `star(${E(p)}, 5, ${rnd(dist)}, ${rnd(dist * STAR_INNER)});`;
+    case 'text':
+      return `text(${E(p)}, "Texto", { size: 24 });`;
+    case 'textBox': {
+      const b = boxOf(p, q);
+      if (b.w < 10 || b.h < 10) return tooSmall();
+      return `textBox([${rnd(b.x)}, ${rnd(b.y)}, ${rnd(b.w)}, ${rnd(b.h)}], "Texto en una caja", { size: 18, align: "center", valign: "middle" });`;
+    }
+  }
+  return null;
+}
+/**
+ * Edición de líneas guía: f(run) devuelve los cambios (o null para solo
+ * comprobar). Devuelve { ok, reason } para el visor.
+ */
+function guideOp(f) {
+  try {
+    if (syntaxBroken) throw new EditNotPossible('Corrige el error de sintaxis para editar desde el visor');
+    if (!lastRun || !lastRun.scene || lastRun.version !== model.getVersionId()) throw new EditNotPossible('Espera a que termine la ejecución');
+    const edits = f(lastRun);
+    if (edits && edits.length) {
+      editor.pushUndoStop();
+      applyEdits(edits);
+      editor.pushUndoStop();
+    }
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof EditNotPossible) return { ok: false, reason: e.message };
+    throw e;
+  }
+}
+// Etiqueta de un tirador: nombre de la variable del point() del que viene
+viewer.labels = (item, anchor) => {
+  if (!lastRun) return null;
+  const loc = anchor && anchor.ref != null ? lastRun.trace[anchor.ref]?.loc : item.kind === 'point' ? item.loc : null;
+  const call = loc != null ? lastRun.calls.get(loc) : null;
+  return call && !call.__lib ? call.__name ?? null : null; // los nombres internos de la biblioteca no se muestran
+};
+
+// Botones Relleno y Trazo: con selección escriben su estilo propio al momento;
+// sin selección, escriben fill(), stroke(), dash()… donde está el cursor
+const stylePop = new StylePop({
+  target() {
+    const item = selectedItem();
+    if (multiSel.size && item && lastRun) {
+      const ok = selectedItems().filter((it) => it.kind !== 'point' && it.kind !== 'guide' && it.kind !== 'background' && localTarget(it, lastRun));
+      if (!ok.length) return { item, reason: 'Ninguno de los seleccionados admite estilo propio' };
+      const n = selectedItems().length;
+      return { item, items: ok, where: ok.length === n ? `el estilo propio de los ${n} objetos` : `el estilo propio de ${ok.length} de los ${n} objetos (los demás no lo admiten)` };
+    }
+    if (!item || !lastRun || item.kind === 'point' || item.kind === 'guide') return null;
+    if (item.kind === 'background') return { item, reason: 'El fondo se cambia en background(…) o en Detalles' };
+    const t = localTarget(item, lastRun);
+    if (!t) return { item, reason: 'Este objeto no admite estilo propio: cámbialo en Detalles o en el código' };
+    return { item, where: `${t.call.callee.name || '?'}() · línea ${t.call.loc.start.line}` };
+  },
+  apply(prop, value) {
+    const item = selectedItem();
+    if (!item) return;
+    if (!multiSel.size) return inspector.cb.style(item, prop, value, 'local', 'end');
+    // varios: todos los cambios en una sola edición (un solo Ctrl+Z)
+    const ids = selectedItems().map((it) => it.id);
+    editor.pushUndoStop();
+    schedule((run) => {
+      const out = [];
+      for (const id of ids) {
+        const cur = run.scene.byId.get(id);
+        if (!cur || cur.kind === 'point' || cur.kind === 'guide' || cur.kind === 'background' || !localTarget(cur, run)) continue;
+        if (JSON.stringify(cur.style[prop] ?? null) === JSON.stringify(value ?? null)) continue;
+        out.push(...setStyleLocal(cur, prop, value, run));
+      }
+      return uniqueEdits(out);
+    });
+    afterPending(() => editor.pushUndoStop());
+  },
+  insert: (code) => insertAtCursor(code),
+  changed: () => syncToolbar(),
+});
+
+const inspector = new Inspector($('#inspector'), {
+  jump: (line) => revealLine(line),
+  style(item, prop, value, mode, phase) {
+    if (phase === 'input' && !inspector._gesture) {
+      editor.pushUndoStop();
+      inspector._gesture = true;
+    }
+    schedule((run) => {
+      const cur = run.scene.byId.get(item.id);
+      if (!cur) return [];
+      if (JSON.stringify(cur.style[prop] ?? null) === JSON.stringify(value ?? null)) return [];
+      return mode === 'origin' ? setStyleAtOrigin(cur, prop, value, run) : setStyleLocal(cur, prop, value, run);
+    });
+    if (phase === 'end') {
+      inspector._gesture = false;
+      afterPending(() => editor.pushUndoStop());
+    }
+  },
+  // valor de una restricción (distancia, ángulo): el motor recoloca al momento
+  constraintValue(key, v, phase = 'end') {
+    if (!inspector._gesture) {
+      editor.pushUndoStop();
+      inspector._gesture = true;
+    }
+    schedule((run) => {
+      const c = constraintList(run).find((x) => x.key === key);
+      if (!c || !c.valueEdit) throw new EditNotPossible(c?.reason || 'Este valor ya no se puede cambiar');
+      return c.valueEdit(v);
+    });
+    if (phase === 'end') {
+      inspector._gesture = false;
+      afterPending(() => editor.pushUndoStop());
+    }
+  },
+  constraintDelete: (key) => deleteConstraint(key),
+  convert(id) {
+    const r = guideOp((run) => convertEdits(run, id));
+    if (!r.ok) inspector.setMessage(r.reason);
+  },
+  // un parámetro geométrico escrito en el panel: el mismo cambio que arrastrar
+  geometry(item, key, values, phase = 'end') {
+    if (!inspector._gesture) {
+      editor.pushUndoStop();
+      inspector._gesture = true;
+    }
+    schedule((run) => {
+      const cur = run.scene.byId.get(item.id);
+      if (!cur) return [];
+      const g = geometryParams(cur, run);
+      const row = [...g.rows, ...g.measures].find((r) => r.key === key);
+      if (!row || !row.edits) throw new EditNotPossible('Este valor ya no se puede cambiar');
+      return row.edits(values);
+    });
+    if (phase === 'end') {
+      inspector._gesture = false;
+      afterPending(() => editor.pushUndoStop());
+    }
+  },
+});
+
+// ---- ejecución ----------------------------------------------------------------------
+
+/** Escribe en los point(x, y) las posiciones que ha calculado el motor. */
+function writeBack(run) {
+  writeBackDue = false;
+  if (!run.sketch || run.error || syntaxBroken) return;
+  const edits = writeBackEdits(run);
+  if (!edits.length) return;
+  editor.pushUndoStop();
+  writeBackMarks.add(model.getAlternativeVersionId());
+  applyEdits(edits, { writing: true });
+  editor.pushUndoStop();
+}
+// Ctrl+Z que quita una escritura de posiciones: también deshace la edición que la causó
+const writeBackMarks = new Set();
+
+function requestRun(immediate = false) {
+  clearTimeout(debounce);
+  const go = () => {
+    setRunning(true);
+    runner.request(model.getValue(), model.getVersionId(), { pin: solvePin });
+  };
+  if (immediate) go();
+  else debounce = setTimeout(go, 250);
+}
+
+function onResult(run) {
+  setRunning(!runner.idle);
+  if (run.syntaxError) {
+    syntaxBroken = true;
+    setErrorMarker(editor, run.error);
+    viewer.editCache.clear();
+    viewer.setScene(lastRun?.scene ?? null, { stale: true });
+    showConsole([], run.error);
+    setStatus(`Error de sintaxis · línea ${run.error.line}`, true);
+    pendingEdit = null;
+    return;
+  }
+  syntaxBroken = false;
+  if (!run.scene && lastRun) run.scene = lastRun.scene; // tiempo agotado: se conserva la imagen anterior
+  lastRun = run;
+  // lo elegido con la herramienta Restricción era de la ejecución anterior
+  if (typeof cons !== 'undefined' && cons && (cons.picks.length || cons.plans) && cons.version !== run.version) consReset();
+  const errLine = run.error ? run.error.line ?? run.calls.get(run.error.loc)?.loc.start.line : null;
+  setErrorMarker(editor, run.error ? { ...run.error, line: errLine } : null);
+  if (run.error) markPane('code');
+  viewer.setScene(run.scene, { stale: !!run.error && !run.trace.length });
+  viewer.setDims(run.scene && !run.error ? constraintDims(run) : []);
+  viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
+  if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
+  if (fitNext && run.scene && !run.error) {
+    fitNext = false;
+    viewer.fit();
+  }
+  if (selectedId && !run.scene?.byId.has(selectedId)) selectedId = null;
+  for (const id of [...multiSel]) if (!run.scene?.byId.has(id)) multiSel.delete(id);
+  if (!selectedId) multiSel.clear();
+  if (selectedCons && !constraintList(run).some((c) => c.key === selectedCons)) {
+    selectedCons = null;
+    inspector.consKey = null;
+    sceneTree.setConstraint(null);
+  }
+  viewer.setSelectedDim(selectedCons);
+  viewer.setPointDof(new Map((run.sketch?.vars || []).map((v) => [v.op, v.dof])));
+  if (pendingSelect && pendingSelect.version === run.version && run.scene) {
+    const { start, end } = pendingSelect;
+    const created = run.scene.items.filter((it) => {
+      const n = run.calls.get(it.userLoc ?? it.loc);
+      return n && n.start >= start && n.end <= end;
+    });
+    if (created.length) {
+      selectedId = created[created.length - 1].id;
+      openDetails(true);
+    }
+  }
+  if (pendingSelect && pendingSelect.version <= run.version) pendingSelect = null;
+  viewer.setSelection(selectedId, [...multiSel]);
+  inspector.others = multiSel.size;
+  inspector.update(selectedItem(), run);
+  stylePop.refresh();
+  sceneTree.update(run);
+  sceneTree.setSelection(selectedId, [...multiSel]);
+  $('#view-info').textContent = run.scene ? (run.scene.autoSize ? 'tamaño automático' : `${run.scene.width} × ${run.scene.height}`) : '';
+  $('#tree-count').textContent = run.scene ? String(run.scene.items.filter((i) => !i.guide && i.kind !== 'guide').length) : '';
+  decorateSelection();
+  updateHighlightFromCursor();
+  showConsole(run.logs, run.error ? { ...run.error, line: errLine } : null);
+  if (run.error) setStatus(`${run.error.name}: ${run.error.message}${errLine ? ` · línea ${errLine}` : ''}`, true);
+  else setStatus(`${run.scene.items.filter((i) => !i.guide).length} objetos · ${run.trace.length} acciones · ${Math.round(run.ms ?? 0)} ms`);
+  flushPending();
+}
+
+// Ediciones desde el visor/inspector: se calculan sobre la ejecución que
+// corresponde exactamente al texto actual; si no está al día, se esperan.
+function schedule(fn) {
+  pendingEdit = fn;
+  flushPending();
+}
+
+let afterQueue = [];
+function afterPending(fn) {
+  afterQueue.push(fn);
+  flushPending();
+}
+
+function flushPending() {
+  const current = lastRun && !syntaxBroken && runner.idle && lastRun.version === model.getVersionId();
+  if (!current) return;
+  if (pendingEdit) {
+    const fn = pendingEdit;
+    pendingEdit = null;
+    let edits = [];
+    try {
+      edits = fn(lastRun) || [];
+    } catch (e) {
+      if (e instanceof EditNotPossible) {
+        inspector.setMessage(e.message);
+        hint(e.message);
+      }
+      else console.error(e);
+    }
+    if (edits.length) {
+      applyEdits(edits);
+      return; // la nueva ejecución volverá a llamar a flushPending
+    }
+  }
+  const q = afterQueue;
+  afterQueue = [];
+  q.forEach((f) => f());
+}
+
+function applyEdits(edits, { writing = false, pinAt = [] } = {}) {
+  if (!writing) {
+    // edición desde la interfaz: los puntos libres que toca se quedan donde se ponen
+    const pin = [];
+    if (lastRun && lastRun.pointVars) {
+      for (const id of lastRun.pointVars) {
+        const n = lastRun.calls.get(id);
+        if (n && edits.some((e) => e.start >= n.start && e.start <= n.end)) pin.push(String(id));
+      }
+    }
+    // pinAt: posiciones (en el código de antes) de otros point(…) que no deben moverse
+    for (const at of pinAt) {
+      let d = 0;
+      for (const e of edits) if (e.start < at && e.end <= at) d += e.text.length - (e.end - e.start);
+      pin.push(`@${at + d}`);
+    }
+    solvePin = pin;
+    if (!dragging) writeBackDue = true;
+  }
+  applyingEdit = true;
+  try {
+    applyOffsetEdits(editor, edits);
+  } finally {
+    applyingEdit = false;
+  }
+}
+
+function insertAtCursor(stmt) {
+  const code = model.getValue();
+  const pos = editor.getPosition();
+  // sin cursor puesto (al principio del todo), lo nuevo va al final: encima de lo demás
+  const offset = pos && !(pos.lineNumber === 1 && pos.column === 1) ? model.getOffsetAt(pos) : code.length;
+  const ast = !syntaxBroken && lastRun && lastRun.version === model.getVersionId() ? lastRun.ast : null;
+  const edits = insertStatement(ast, code, offset, stmt);
+  editor.pushUndoStop();
+  applyEdits(edits);
+  editor.pushUndoStop();
+  // cursor al final de lo insertado: la siguiente inserción irá detrás
+  const e = edits[0];
+  pendingSelect = { start: e.start, end: e.start + e.text.length, version: model.getVersionId() };
+  const end = model.getPositionAt(e.start + e.text.length);
+  editor.setPosition(end);
+  editor.revealLineInCenterIfOutsideViewport(end.lineNumber);
+}
+
+model.onDidChangeContent((ev) => {
+  docs.save(currentDoc, model.getValue());
+  if (ev.isUndoing && writeBackMarks.has(model.getAlternativeVersionId())) {
+    writeBackMarks.delete(model.getAlternativeVersionId());
+    setTimeout(() => editor.trigger('trazo', 'undo', null), 0);
+  }
+  if (!applyingEdit) {
+    // escribiendo: los números de point() son posiciones de partida, no se tocan
+    solvePin = [];
+    writeBackDue = false;
+  }
+  if (applyingEdit) requestRun(true);
+  else if (autoRun) requestRun(false);
+});
+
+// ---- selección y resaltado -----------------------------------------------------------
+
+// Árbol de la escena (encima de los detalles)
+const sceneTree = new SceneTree($('#scene-tree'), {
+  onSelect: (id, opts = {}) => select(id, { add: !!opts.add }),
+  onGroup: (node) => {
+    select(null, { keepGroup: true });
+    viewer.setHighlight(new Set(node.ids));
+    if (node.line) editor.revealLineInCenterIfOutsideViewport(node.line);
+    hint(`${node.label}${node.tags.length ? ' · ' + node.tags.join(' · ') : ''}: ${node.ids.length} objetos${node.line ? ` · línea ${node.line}` : ''} (doble clic: ir al código)`);
+  },
+  onHover: (ids) => (ids ? viewer.setHighlight(new Set(ids)) : updateHighlightFromCursor()),
+  onReveal: (line) => revealLine(line),
+  onConstraint: (node) => selectConstraint(node.consKey),
+  onConstraintDelete: (node) => deleteConstraint(node.consKey),
+});
+
+// ---- restricciones del boceto (keep…()) -----------------------------------------------
+
+let selectedCons = null; // clave «id:n» de la restricción elegida
+
+function selectConstraint(key) {
+  const c = lastRun ? constraintList(lastRun).find((x) => x.key === key) : null;
+  if (!c) return;
+  select(null, { keepGroup: true, cons: key });
+  selectedCons = key;
+  sceneTree.setConstraint(key);
+  viewer.setHighlight(new Set(c.ids));
+  viewer.setSelectedDim(key);
+  inspector.showConstraint(key, lastRun);
+  if (isMobile()) markPane('details');
+  else openDetails(true);
+  if (c.line) editor.revealLineInCenterIfOutsideViewport(c.line);
+  hint(`${c.label}${c.text ? ' ' + c.text : ''}: ${c.names}${c.ok ? '' : ' · no se cumple'} · línea ${c.line} (Supr: quitarla)`);
+}
+
+function deleteConstraint(key) {
+  let label = '';
+  const r = guideOp((run) => {
+    const c = run.sketch && run.sketch.constraints.find((x) => `${x.id}:${x.n}` === key);
+    if (!c) throw new EditNotPossible('Esa restricción ya no está en el código');
+    label = constraintList(run).find((x) => x.key === key)?.label || '';
+    return deleteConstraintEdits(run, c);
+  });
+  if (r.ok) {
+    select(null);
+    hint(`Restricción quitada${label ? ` (${label})` : ''} · Ctrl+Z para deshacer`);
+  } else hint(r.reason);
+}
+
+/** Todos los seleccionados: el principal el primero. */
+function selectedItems() {
+  const sc = lastRun?.scene;
+  if (!sc) return [];
+  return [selectedId, ...multiSel].map((id) => id && sc.byId.get(id)).filter(Boolean);
+}
+
+/** Marco de selección (Mayús + arrastrar en el fondo): añade lo que toca. */
+function selectBox(box) {
+  const sc = lastRun?.scene;
+  if (!sc) return;
+  const hit = sc.items.filter((it) => {
+    if (it.kind === 'background' || it.kind === 'point' || (it.guide && !(settings.showHidden || settings.showConstruction))) return false;
+    const b = it.kind === 'guide' ? null : contentBounds([it]);
+    if (!b) return false;
+    return b.x <= box.x + box.w && b.x + b.w >= box.x && b.y <= box.y + box.h && b.y + b.h >= box.y;
+  });
+  if (!hit.length) return hint('El marco no toca ninguna figura');
+  selectMany([...selectedItems().map((it) => it.id), ...hit.map((it) => it.id)]);
+}
+
+/** Selecciona varios a la vez (el último es el principal). */
+function selectMany(ids) {
+  ids = [...new Set(ids)];
+  if (!ids.length) return select(null);
+  const last = ids.pop();
+  select(last);
+  multiSel = new Set(ids);
+  viewer.setSelection(selectedId, [...multiSel]);
+  sceneTree.setSelection(selectedId, [...multiSel]);
+  inspector.others = multiSel.size;
+  inspector.update(selectedItem(), lastRun);
+  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra, Relleno y Trazo cambian todos`);
+}
+
+/** Cambios sin repetir el mismo tramo (dos objetos de la misma llamada dan el mismo cambio). */
+function uniqueEdits(edits) {
+  const seen = new Set();
+  return edits.filter((e) => {
+    const k = `${e.start}:${e.end}:${e.text}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+function selectedItem() {
+  return selectedId && lastRun?.scene?.byId.get(selectedId) ? lastRun.scene.byId.get(selectedId) : null;
+}
+
+function select(id, { keepGroup = false, cons = null, add = false } = {}) {
+  // Mayús/Ctrl: añade a la selección o quita lo que ya estaba (el último elegido es el principal)
+  if (add && id && selectedId && !cons) {
+    if (id === selectedId) {
+      const rest = [...multiSel];
+      id = rest.pop() ?? null;
+      multiSel = new Set(rest);
+    } else if (multiSel.has(id)) {
+      multiSel.delete(id);
+      id = selectedId;
+    } else {
+      multiSel.add(selectedId);
+    }
+  } else multiSel.clear();
+  if (!cons && selectedCons) {
+    selectedCons = null;
+    inspector.consKey = null;
+    sceneTree.setConstraint(null);
+    viewer.setSelectedDim(null);
+    if (!keepGroup) viewer.setHighlight(new Set());
+  }
+  const changed = id !== selectedId;
+  selectedId = id;
+  if (!keepGroup) sceneTree.clearGroup();
+  sceneTree.setSelection(id, [...multiSel]);
+  inspector.setMessage('');
+  inspector.others = multiSel.size;
+  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra, Relleno y Trazo cambian todos · Mayús+clic añade o quita`);
+  if (id && changed) {
+    if (isMobile()) markPane('details');
+    else openDetails(true);
+  }
+  viewer.setSelection(id, [...multiSel]);
+  inspector.update(selectedItem(), lastRun);
+  stylePop.refresh();
+  decorateSelection();
+  const item = selectedItem();
+  if (item) {
+    const line = lastRun.calls.get(item.userLoc ?? item.loc)?.loc.start.line;
+    if (line) editor.revealLineInCenterIfOutsideViewport(line);
+  }
+}
+
+function decorateSelection() {
+  const item = selectedItem();
+  if (!item || !lastRun) {
+    selectionDecos.clear();
+    return;
+  }
+  const decos = [];
+  const node = (loc) => lastRun.calls.get(loc);
+  const add = (loc, cls, hover) => {
+    const n = node(loc);
+    if (n && !n.__lib) decos.push(lineRangeDecoration(n.loc.start.line, n.loc.end.line, cls, hover));
+  };
+  for (const loc of item.stack) add(loc, 'deco-frame', 'llamada que llevó a crear el objeto seleccionado');
+  if (item.parts) item.parts.forEach((i) => add(lastRun.trace[i].loc, 'deco-create'));
+  add(item.loc, 'deco-create', 'crea el objeto seleccionado');
+  selectionDecos.set(decos);
+}
+
+function updateHighlightFromCursor() {
+  if (!lastRun || !lastRun.scene || syntaxBroken || lastRun.version !== model.getVersionId() || !editor.hasTextFocus()) {
+    // sin cursor en el código: lo que resalte el grupo elegido en el árbol
+    viewer.setHighlight(new Set(sceneTree.activeNode?.ids ?? []));
+    return;
+  }
+  const offset = model.getOffsetAt(editor.getPosition());
+  const locs = new Set();
+  for (const [id, n] of lastRun.calls) if (!n.__lib && n.start <= offset && offset <= n.end) locs.add(id);
+  const ids = new Set();
+  if (locs.size) {
+    for (const item of lastRun.scene.items) {
+      if (item.guide) continue;
+      const parts = item.parts ? item.parts.map((i) => lastRun.trace[i].loc) : [];
+      if (locs.has(item.loc) || item.stack.some((l) => locs.has(l)) || parts.some((l) => locs.has(l))) ids.add(item.id);
+    }
+  }
+  viewer.setHighlight(ids);
+}
+editor.onDidChangeCursorPosition(updateHighlightFromCursor);
+editor.onDidBlurEditorText(updateHighlightFromCursor);
+editor.onDidFocusEditorText(updateHighlightFromCursor);
+
+function revealLine(line) {
+  if (isMobile()) setPane('code');
+  editor.revealLineInCenter(line);
+  // la línea queda seleccionada con el cursor al principio: no se desplaza en horizontal
+  editor.setSelection(new monaco.Selection(line, model.getLineMaxColumn(line), line, model.getLineFirstNonWhitespaceColumn(line) || 1));
+  editor.setScrollLeft(0);
+  editor.focus();
+}
+
+// ---- consola y estado ----------------------------------------------------------------------
+
+let hintTimer = null;
+function hint(text) {
+  const el = $('#hint');
+  el.textContent = text || '';
+  clearTimeout(hintTimer);
+  if (text) hintTimer = setTimeout(() => (el.textContent = ''), 6000);
+}
+
+function setStatus(text, error = false) {
+  const el = $('#status');
+  el.textContent = text;
+  el.classList.toggle('error', error);
+}
+
+function setRunning(on) {
+  $('#status').classList.toggle('running', on);
+}
+
+function showConsole(logs, error) {
+  const el = $('#console');
+  const line = (loc) => (loc != null && lastRun ? lastRun.calls.get(loc)?.loc.start.line : null);
+  const rows = logs.map((l) => {
+    const ln = line(l.loc);
+    return `<div class="log ${l.level}">${ln ? `<a data-line="${ln}">${ln}</a>` : '<span></span>'}<pre>${escapeHtml(l.text)}</pre></div>`;
+  });
+  if (error) {
+    rows.push(
+      `<div class="log error">${error.line ? `<a data-line="${error.line}">${error.line}</a>` : '<span></span>'}<pre>${escapeHtml(
+        `${error.name}: ${error.message}`,
+      )}</pre></div>`,
+    );
+  }
+  el.closest('.left')?.classList.toggle('has-logs', rows.length > 0);
+  const nWarn = logs.filter((l) => l.level === 'warn').length;
+  const nErr = logs.filter((l) => l.level === 'error').length + (error ? 1 : 0);
+  const nMsg = logs.length - nWarn - logs.filter((l) => l.level === 'error').length;
+  const plural = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
+  const parts = [plural(nErr, 'error', 'errores'), plural(nWarn, 'aviso', 'avisos'), plural(nMsg, 'mensaje', 'mensajes')].filter(Boolean);
+  const info = $('#console-info');
+  info.textContent = parts.join(' · ');
+  info.classList.toggle('has-error', nErr > 0);
+  info.classList.toggle('has-warn', !nErr && nWarn > 0);
+  el.innerHTML = rows.join('') || '<div class="log muted"><span></span><pre>Consola vacía · usa print(...) o console.log(...)</pre></div>';
+  el.scrollTop = el.scrollHeight;
+}
+$('#console').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-line]');
+  if (a) revealLine(Number(a.dataset.line));
+});
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+}
+
+// ---- ajustes (se recuerdan entre visitas) ------------------------------------------------------
+
+const SETTINGS_KEY = 'trazo.settings';
+function safeJSON(t) {
+  try {
+    return JSON.parse(t || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+const settings = {
+  theme: 'dark', // dark | light | system
+  contrast: false,
+  large: false,
+  margin: DEFAULT_MARGIN,
+  gridSize: 10,
+  scale: 2,
+  grid: true,
+  snap: true,
+  snapGeom: true,
+  showHidden: false,
+  showConstruction: true,
+  construction: false,
+  dims: true, // cotas de las restricciones en el visor
+  rulers: true,
+  guideLines: true,
+  lockGuides: false,
+  console: true,
+  details: true,
+  leftPct: 44,
+  detailsW: 320,
+  consoleH: 140,
+  tree: true, // panel Escena abierto
+  treeH: 240,
+  max: null, // null | 'view' | 'code': zona maximizada
+  swap: false, // visor a la izquierda y código a la derecha
+  tbHidden: ['insert'], // grupos y botones ocultos de la barra (el menú Insertar sobra con las herramientas)
+  variants: {}, // forma elegida en cada botón con desplegable (círculo: centro, tres puntos…)
+  ...safeJSON(store.get('trazo.view')), // versión anterior
+  ...safeJSON(store.get(SETTINGS_KEY)),
+};
+const saveSettings = () => store.set(SETTINGS_KEY, JSON.stringify(settings));
+
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  const dark = settings.theme === 'system' ? systemDark.matches : settings.theme === 'dark';
+  const root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  if (settings.contrast) root.dataset.contrast = 'high';
+  else delete root.dataset.contrast;
+  if (settings.large) root.dataset.size = 'large';
+  else delete root.dataset.size;
+  setEditorAppearance(editor, { dark, contrast: settings.contrast, large: settings.large });
+  // colores del visor a partir de las variables CSS del tema
+  const cs = getComputedStyle(root);
+  const v = (n) => cs.getPropertyValue(`--v-${n}`).trim();
+  viewer.setTheme({
+    bg: v('bg'),
+    docBorder: v('doc-border'),
+    gridMinor: v('grid-minor'),
+    gridMajor: v('grid-major'),
+    gridAxis: v('grid-axis'),
+    accent: v('accent'),
+    accentDark: v('accent-dark'),
+    highlight: v('highlight'),
+    handleFill: v('handle'),
+    disabled: v('disabled'),
+    labelHalo: v('halo'),
+    ruler: v('ruler'),
+    rulerFg: v('ruler-fg'),
+    rulerLine: v('ruler-line'),
+    guideLine: v('guide-line'),
+    dim: v('dim'),
+    overflow: cs.getPropertyValue('--error').trim(),
+    line: Number(v('line')) || 1,
+    ui: settings.large ? 1.5 : 1,
+  });
+}
+systemDark.addEventListener('change', () => settings.theme === 'system' && applyAppearance());
+
+// Disposición de escritorio: [código | visor] (o al revés), el lateral con los
+// paneles abiertos y la barra de actividad. En el móvil manda el CSS (pestañas).
+function applyLayout() {
+  const main = $('main');
+  const max = settings.max;
+  const side = !max && (settings.tree || settings.details);
+  main.style.setProperty('--left', settings.leftPct + '%');
+  main.style.setProperty('--details-w', settings.detailsW + 'px');
+  main.style.setProperty('--console-h', settings.consoleH + 'px');
+  const code = max === 'view' ? '0' : max === 'code' ? 'minmax(0, 1fr)' : 'var(--left)';
+  const view = max === 'code' ? '0' : 'minmax(0, 1fr)';
+  const split = max ? '0' : '6px';
+  const cols = settings.swap ? [view, split, code] : [code, split, view];
+  main.style.setProperty('--cols', [...cols, side ? '6px' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
+  main.classList.toggle('swap', !!settings.swap);
+  main.classList.toggle('max-view', max === 'view');
+  main.classList.toggle('max-code', max === 'code');
+  main.classList.toggle('no-side', !side);
+  const sb = $('#sidebar');
+  sb.style.setProperty('--tree-h', settings.treeH + 'px');
+  sb.classList.toggle('no-tree', !settings.tree);
+  sb.classList.toggle('no-details', !settings.details);
+  for (const b of document.querySelectorAll('.max-btn')) {
+    const on = max === b.dataset.max;
+    const what = b.dataset.max === 'view' ? 'el dibujo' : 'el código';
+    b.innerHTML = icon(on ? 'restore' : 'maximize');
+    b.dataset.tip = on ? 'Restaurar la disposición' : `Maximizar ${what}`;
+    b.setAttribute('aria-label', b.dataset.tip);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  const am = document.getElementById('act-max');
+  if (am) {
+    am.innerHTML = icon(max ? 'restore' : 'maximize');
+    am.dataset.tip = max ? 'Restaurar la disposición' : 'Maximizar el dibujo';
+    am.setAttribute('aria-label', am.dataset.tip);
+  }
+  if (typeof sceneTree !== 'undefined') requestAnimationFrame(() => sceneTree.render());
+  $('.left').classList.toggle('no-console', !settings.console);
+  syncToolbar();
+}
+
+/** Mostrar u ocultar un panel (Escena, Detalles, Consola); con una zona maximizada, se restaura. */
+function setPanel(key, open) {
+  settings[key] = open;
+  if (open && key !== 'console') settings.max = null;
+  if (open && key === 'console' && settings.max === 'view') settings.max = null;
+  saveSettings();
+  applyLayout();
+}
+
+/** Maximizar el código o el dibujo (otra vez: volver). */
+function toggleMax(which) {
+  settings.max = settings.max === which ? null : which;
+  saveSettings();
+  applyLayout();
+  if (which === 'view' || !settings.max) requestAnimationFrame(() => viewer.fit());
+}
+
+// Disposiciones rápidas
+const LAYOUTS = {
+  split: { label: 'Dividido', text: 'Código y dibujo a partes iguales, con Escena, Detalles y Consola', set: { leftPct: 44, tree: true, details: true, console: true } },
+  code: { label: 'Código', text: 'Más sitio para escribir: sin paneles laterales', set: { leftPct: 62, tree: false, details: false, console: true } },
+  design: { label: 'Diseño', text: 'Dibujo grande con Escena y Detalles; el código, estrecho', set: { leftPct: 28, tree: true, details: true, console: false } },
+};
+function applyPreset(id) {
+  Object.assign(settings, LAYOUTS[id].set, { max: null });
+  saveSettings();
+  applyLayout();
+  requestAnimationFrame(() => viewer.fit());
+}
+
+function applyViewOptions() {
+  viewer.setOptions({
+    grid: settings.grid,
+    snap: settings.snap,
+    snapGeom: settings.snapGeom,
+    gridSize: settings.gridSize,
+    showHidden: settings.showHidden,
+    showConstruction: settings.showConstruction,
+    dims: settings.dims,
+    rulers: settings.rulers,
+    guideLines: settings.guideLines,
+    lockGuides: settings.lockGuides,
+  });
+  applyLayout();
+}
+
+// ---- barra de herramientas ----------------------------------------------------------------------
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = isMac ? '⌘' : 'Ctrl';
+
+const TOOL_HINTS = {
+  select: '',
+  point: 'Clic en el visor: añade const pN = point(x, y) después de la línea del cursor',
+  line: 'Dos clics: añade begin([x1, y1]); lineTo([x2, y2]); end();',
+  polyline: 'Clics para los puntos; Intro o doble clic para terminar (pone end()) · Retroceso quita el último · Esc cancela',
+  polygon: 'Clics para los vértices; Intro o doble clic para terminar (pone close(), no hace falta volver al primero) · Retroceso quita el último · Esc cancela',
+  constrain: 'Elige uno o dos elementos (puntos o lados) y la relación · se escribe una línea keep…() y el motor la cumple · Esc vacía la selección',
+};
+const TOUCH_HINTS = {
+  point: 'Toca el dibujo para añadir un punto · arrastra para mover la vista',
+  line: 'Dos toques: begin … lineTo … end()',
+  polyline: 'Un toque por punto; «Terminar» o doble toque ponen end()',
+  polygon: 'Un toque por vértice; «Terminar» o doble toque ponen close()',
+  constrain: 'Toca uno o dos elementos y elige la relación: se escribe una línea keep…()',
+};
+let currentTool = 'select';
+function setTool(tool) {
+  if (tool !== 'select' && isMobile()) setPane('view');
+  currentTool = tool;
+  viewer.setTool(tool, { clicks: DRAW_TOOLS[tool]?.clicks || 0 });
+  if (typeof cons !== 'undefined' && cons) cons.fixed = null;
+  consReset();
+  syncToolbar();
+  hint(isMobile() ? TOUCH_HINTS[tool] ?? TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label : TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label);
+}
+
+const toggleSetting = (key) => () => {
+  settings[key] = !settings[key];
+  saveSettings();
+  applyViewOptions();
+};
+
+// Qué pide cada restricción (botones del grupo «Restricciones»)
+const CONS_HELP = {
+  horizontal: 'elige un lado y queda horizontal (keepHorizontal)',
+  vertical: 'elige un lado y queda vertical (keepVertical)',
+  parallel: 'elige dos lados y quedan paralelos (keepParallel)',
+  perpendicular: 'elige dos lados y quedan perpendiculares (keepPerpendicular)',
+  online: 'elige un punto y un lado: el punto queda sobre la recta (keepOnLine)',
+  onCircle: 'elige un punto y una circunferencia: el punto queda sobre ella (keepOnCircle)',
+  coincident: 'elige dos puntos y coinciden (keepCoincident)',
+  alignH: 'elige dos puntos y quedan a la misma altura (keepHorizontal)',
+  alignV: 'elige dos puntos y quedan en la misma vertical (keepVertical)',
+  distance: 'elige dos puntos (o centros de círculos): su distancia queda fija con el valor que miden ahora (keepDistance)',
+  distanceLine: 'elige un punto y un lado: su distancia queda fija (keepDistance)',
+  angle: 'elige dos lados: el ángulo entre ellos queda fijo (keepAngle)',
+  equal: 'elige dos lados: miden lo mismo (keepEqual)',
+  fixed: 'elige un punto: queda fijo (no se arrastra ni lo mueven las restricciones); otra vez, lo suelta',
+  free: 'elige un punto y se quitan sus restricciones',
+};
+const NEED_NAME = { point: 'un punto', edge: 'un lado', circle: 'una circunferencia' };
+const NEED_TWO = { point: 'dos puntos', edge: 'dos lados' };
+
+// Componentes de la biblioteca para el grupo «Insertar» de la barra y su menú.
+const INSERTS = [
+  { id: 'rect', icon: 'toolRect', label: 'Rectángulo', code: ([x, y]) => `rect([${x - 60}, ${y - 40}], 120, 80);` },
+  { id: 'roundRect', icon: 'toolRoundRect', label: 'Rectángulo redondeado', code: ([x, y]) => `roundRect([${x - 60}, ${y - 40}], 120, 80, 16);` },
+  { id: 'circle', icon: 'toolCircle', label: 'Círculo', code: ([x, y]) => `circle([${x}, ${y}], 50);` },
+  { id: 'ellipse', icon: 'toolEllipse', label: 'Elipse', code: ([x, y]) => `ellipse([${x}, ${y}], 70, 40);` },
+  { id: 'line', icon: 'toolLine', menuOnly: true, label: 'Línea', code: ([x, y]) => `line([${x - 60}, ${y}], [${x + 60}, ${y}]);` },
+  { id: 'polygon', icon: 'toolPolygon', menuOnly: true, label: 'Polígono', code: ([x, y]) => `polygon([[${x - 50}, ${y + 40}], [${x}, ${y - 45}], [${x + 50}, ${y + 40}]]);` },
+  { id: 'regularPolygon', icon: 'toolRegularPolygon', label: 'Polígono regular', code: ([x, y]) => `regularPolygon([${x}, ${y}], 6, 50);` },
+  { id: 'star', icon: 'toolStar', label: 'Estrella', code: ([x, y]) => `star([${x}, ${y}], 5, 50, 22);` },
+  { id: 'text', icon: 'toolText', label: 'Texto', code: ([x, y]) => `text([${x - 60}, ${y}], "Texto", { size: 24 });` },
+  { id: 'textBox', icon: 'toolTextBox', label: 'Caja de texto', code: ([x, y]) => `textBox([${x - 80}, ${y - 30}, 160, 60], "Texto en una caja", { size: 18, align: "center", valign: "middle" });` },
+  { id: 'point', icon: 'toolPoint', menuOnly: true, label: 'Punto', code: ([x, y], code) => `const ${nextName(code, 'p')} = point(${x}, ${y});` },
+];
+
+// Herramientas de dibujo con varias formas de hacer lo mismo (desplegable junto
+// al botón). clicks: cuántos clics la terminan (sin él, la herramienta decide:
+// polilínea y polígono terminan con doble clic o Intro).
+const DRAW_SLOTS = [
+  { id: 'line', title: 'Líneas', variants: [
+    { id: 'tool-line', tool: 'line', icon: 'toolLine', label: 'Línea', help: 'Dos clics: los extremos', key: 'L' },
+    { id: 'tool-polyline', tool: 'polyline', icon: 'toolPolyline', label: 'Varias líneas', help: 'Un clic por punto; doble clic o Intro para terminar', key: 'M' },
+    { id: 'tool-polygon', tool: 'polygon', icon: 'toolPolygon', label: 'Polígono', help: 'Un clic por vértice; clic en el primero o Intro para cerrar', key: 'G' },
+  ] },
+  { id: 'rect', title: 'Rectángulos', variants: [
+    { id: 'tool-rect', tool: 'rect', clicks: 2, icon: 'toolRect', label: 'Rectángulo', help: 'Dos esquinas opuestas · rect()', key: 'B' },
+    { id: 'tool-rectCenter', tool: 'rectCenter', clicks: 2, icon: 'toolRectCenter', label: 'Rectángulo desde el centro', help: 'El centro y una esquina · rectCenter()' },
+    { id: 'tool-roundRect', tool: 'roundRect', clicks: 2, icon: 'toolRoundRect', label: 'Rectángulo redondeado', help: 'Dos esquinas opuestas · roundRect()' },
+  ] },
+  { id: 'circle', title: 'Círculos', variants: [
+    { id: 'tool-circle', tool: 'circle', clicks: 2, icon: 'toolCircle', label: 'Círculo desde el centro', help: 'El centro y un punto del borde · circle()', key: 'O' },
+    { id: 'tool-circle3', tool: 'circle3', clicks: 3, icon: 'toolCircle3', label: 'Círculo por tres puntos', help: 'Tres puntos del borde · circleThrough()' },
+    { id: 'tool-circleDiam', tool: 'circleDiam', clicks: 2, icon: 'toolCircleDiam', label: 'Círculo por el diámetro', help: 'Los dos extremos de un diámetro' },
+    { id: 'tool-ellipse', tool: 'ellipse', clicks: 2, icon: 'toolEllipse', label: 'Elipse', help: 'El centro y una esquina de su caja · ellipse()' },
+  ] },
+  { id: 'regular', title: 'Polígonos regulares', variants: [
+    { id: 'tool-regularPolygon', tool: 'regularPolygon', clicks: 2, icon: 'toolRegularPolygon', label: 'Polígono regular', help: 'El centro y un vértice · regularPolygon()' },
+    { id: 'tool-star', tool: 'star', clicks: 2, icon: 'toolStar', label: 'Estrella', help: 'El centro y una punta · star()' },
+  ] },
+  { id: 'text', title: 'Textos', variants: [
+    { id: 'tool-text', tool: 'text', clicks: 1, icon: 'toolText', label: 'Texto', help: 'Un clic donde empieza la línea · text()', key: 'T' },
+    { id: 'tool-textBox', tool: 'textBox', clicks: 2, icon: 'toolTextBox', label: 'Caja de texto', help: 'Dos esquinas de la caja · textBox()' },
+  ] },
+];
+for (const slot of DRAW_SLOTS) {
+  for (const v of slot.variants) {
+    v.slot = slot;
+    v.short = v.label;
+    v.label = `${v.label}: ${v.help}`;
+    v.pressed = () => currentTool === v.tool;
+    v.run = () => chooseVariant(slot, v);
+  }
+}
+const DRAW_TOOLS = Object.fromEntries(DRAW_SLOTS.flatMap((s) => s.variants.map((v) => [v.tool, v])));
+const slotVariant = (slot) => slot.variants.find((v) => v.id === settings.variants?.[slot.id]) || slot.variants[0];
+function chooseVariant(slot, v) {
+  if (slotVariant(slot) !== v) {
+    settings.variants = { ...settings.variants, [slot.id]: v.id };
+    saveSettings();
+    renderToolbar();
+  }
+  setTool(v.tool);
+}
+
+// Cada grupo se separa con una línea vertical; `key` es el atajo que se
+// muestra en el tooltip, `match` comprueba la tecla pulsada.
+const TOOLBAR = [
+  { id: 'file', title: 'Dibujos y ejemplos', items: [
+    {
+      id: 'docs',
+      icon: 'folder',
+      label: 'Mis dibujos: nuevo, abrir y guardar .js, renombrar, duplicar, borrar',
+      short: 'Mis dibujos',
+      key: 'Mayús+D',
+      match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyD',
+      pressed: () => !docsMenu.hidden,
+      run: () => toggleDocs(),
+    },
+    {
+      id: 'examples',
+      icon: 'books',
+      label: 'Abrir un ejemplo (como dibujo nuevo: el tuyo no se pierde)',
+      key: 'Mayús+O',
+      match: (e) => e.shiftKey && e.code === 'KeyO',
+      pressed: () => !examplesMenu.hidden,
+      run: () => toggleExamples(),
+    },
+  ] },
+  { id: 'run', title: 'Ejecutar', items: [
+    { id: 'run', icon: 'play', label: 'Ejecutar', key: `${MOD}+Intro`, run: () => requestRun(true) },
+    {
+      id: 'auto',
+      icon: 'lightning',
+      label: 'Ejecutar al escribir',
+      key: 'Mayús+A',
+      match: (e) => e.shiftKey && e.code === 'KeyA',
+      pressed: () => autoRun,
+      run: () => {
+        autoRun = !autoRun;
+        syncToolbar();
+        if (autoRun) requestRun(true);
+      },
+    },
+  ] },
+  { id: 'edit', title: 'Edición', items: [
+    { id: 'tool-select', icon: 'cursor', label: 'Seleccionar y arrastrar', key: 'V', pressed: () => currentTool === 'select', run: () => setTool('select') },
+    {
+      id: 'delete',
+      icon: 'trash',
+      label: 'Eliminar la selección',
+      key: 'Supr',
+      match: (e) => (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey,
+      run: () => {
+        if (!viewer.undoToolPoint()) deleteSelection(); // dibujando, quita el último punto
+      },
+    },
+  ] },
+  // Dibujo: lo básico y la biblioteca estándar juntos. Los botones con flecha
+  // tienen otras formas de dibujar lo mismo (el botón recuerda la última).
+  { id: 'draw', title: 'Dibujo', items: [
+    { id: 'tool-point', icon: 'toolPoint', label: 'Punto: un clic · const pN = point(x, y)', short: 'Punto', key: 'P', pressed: () => currentTool === 'point', run: () => setTool('point') },
+    ...DRAW_SLOTS.map((slot) => ({
+      id: 'slot-' + slot.id,
+      slot,
+      short: slot.title,
+      get icon() { return slotVariant(slot).icon; },
+      get label() { return slotVariant(slot).label; },
+      get key() { return slotVariant(slot).key || ''; },
+      variants: slot.variants,
+      pressed: () => slot.variants.some((v) => v.tool === currentTool),
+      run: () => slotVariant(slot).run(),
+    })),
+    { id: 'tool-construction', icon: 'construction', label: 'Construcción: lo que dibujes será geometría de apoyo (segment, circleAround…) que no se pinta y se puede restringir', short: 'Construcción', key: 'C', pressed: () => settings.construction, run: () => {
+      settings.construction = !settings.construction;
+      if (settings.construction && !settings.showConstruction) settings.showConstruction = true;
+      saveSettings();
+      applyViewOptions();
+      syncToolbar();
+      hint(settings.construction ? 'Construcción: lo que dibujes será geometría de apoyo (discontinua, no se pinta)' : 'Construcción desactivada: se dibujan trazos normales');
+    } },
+    { id: 'insert', icon: 'insert', label: 'Menú Insertar: un componente de la biblioteca en el centro de la vista', short: 'Menú Insertar', key: 'N', pressed: () => !insertMenu.hidden, run: () => toggleInsert() },
+  ] },
+  // Estilo: ventanitas para elegir relleno y línea (discontinuas, extremos, esquinas, posición)
+  { id: 'style', title: 'Estilo', items: [
+    { id: 'style-fill', icon: 'fillTool', label: 'Relleno: color o sin relleno del objeto seleccionado (sin selección, escribe fill() en el código)', short: 'Relleno', pressed: () => stylePop.open && stylePop.kind === 'fill', run: () => stylePop.toggle('fill', document.getElementById('style-fill')) },
+    { id: 'style-stroke', icon: 'strokeTool', label: 'Trazo: color, grosor, discontinuas, extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera', short: 'Trazo', pressed: () => stylePop.open && stylePop.kind === 'stroke', run: () => stylePop.toggle('stroke', document.getElementById('style-stroke')) },
+  ] },
+  // Restricciones, a la derecha del dibujo: un botón por relación
+  { id: 'constraints', title: 'Restricciones', items: [
+    ...Object.entries(CONSTRAINTS).map(([k, c]) => ({
+      id: 'cons-' + k,
+      icon: 'cons' + k.charAt(0).toUpperCase() + k.slice(1),
+      label: `${c.label}: ${CONS_HELP[k]}`,
+      short: c.label,
+      pressed: () => currentTool === 'constrain' && cons.fixed === k,
+      run: () => setConstraintTool(k),
+    })),
+  ] },
+  { id: 'view', title: 'Vista', items: [
+    { id: 'fit', icon: 'fit', label: 'Encuadrar el documento', key: 'F', run: () => viewer.fit() },
+    { id: 'opt-grid', icon: 'grid', label: 'Mostrar rejilla', key: 'R', pressed: () => settings.grid, run: toggleSetting('grid') },
+    { id: 'opt-snap', icon: 'snap', label: 'Ajustar a la rejilla (Alt lo invierte)', key: 'S', pressed: () => settings.snap, run: toggleSetting('snap') },
+    { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; sobre un punto con nombre se usa su variable (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
+    { id: 'opt-rulers', icon: 'ruler', label: 'Mostrar reglas (arrastra desde ellas para crear líneas guía)', key: 'Mayús+R', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR', pressed: () => settings.rulers, run: toggleSetting('rulers') },
+    { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar cotas de las restricciones (clic en el valor para cambiarlo)', short: 'Cotas', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
+    { id: 'opt-hidden', icon: 'eye', label: 'Mostrar geometría oculta (puntos sueltos y construcción)', key: 'H', pressed: () => settings.showHidden, run: toggleSetting('showHidden') },
+    { id: 'opt-construction', icon: 'construction', label: 'Ver la geometría de construcción (líneas discontinuas que no se pintan)', short: 'Ver construcción', pressed: () => settings.showConstruction, run: toggleSetting('showConstruction') },
+  ] },
+  { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
+  'spacer',
+  { id: 'help', title: 'Ayuda y ajustes', items: [
+    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => !quick.hidden, run: () => toggleQuick() },
+    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', run: () => $('#help-dialog').showModal() },
+    {
+      id: 'settings',
+      icon: 'gear',
+      label: 'Ajustes',
+      key: `${MOD}+,`,
+      match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',',
+      fixed: true, // siempre visible: desde aquí se vuelve a configurar la barra
+      run: () => openSettings(),
+    },
+  ] },
+];
+// Barra de actividad (borde derecho): paneles y disposición
+const ACTIVITY = [
+  { id: 'toggle-tree', icon: 'tree', label: 'Escena: árbol de objetos', key: 'E', pressed: () => settings.tree && !settings.max, run: () => (isMobile() ? setPane('details') : setPanel('tree', !(settings.tree && !settings.max))) },
+  {
+    id: 'toggle-details',
+    icon: 'details',
+    label: 'Detalles del objeto seleccionado',
+    key: 'I',
+    pressed: () => settings.details && !settings.max,
+    run: () => (isMobile() ? setPane(pane === 'details' ? 'view' : 'details') : setPanel('details', !(settings.details && !settings.max))),
+  },
+  {
+    id: 'toggle-console',
+    icon: 'console',
+    label: 'Consola',
+    key: `${MOD}+J`,
+    match: (e) => (e.ctrlKey || e.metaKey) && e.code === 'KeyJ',
+    pressed: () => settings.console && settings.max !== 'view',
+    run: () => setPanel('console', !(settings.console && settings.max !== 'view')),
+  },
+  'spacer',
+  {
+    id: 'act-max',
+    icon: 'maximize',
+    label: 'Maximizar el dibujo',
+    key: 'Mayús+F',
+    match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyF',
+    pressed: () => !!settings.max,
+    run: () => (settings.max ? toggleMax(settings.max) : toggleMax('view')),
+  },
+  { id: 'act-layout', icon: 'layout', label: 'Disposición', pressed: () => !$('#layout-menu').hidden, run: () => toggleLayoutMenu() },
+];
+$('#activity').innerHTML = ACTIVITY.map((a) =>
+  a === 'spacer'
+    ? '<span class="act-spacer"></span>'
+    : `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
+).join('');
+
+const ACTIONS = [...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a]))), ...ACTIVITY.filter((a) => a !== 'spacer')];
+
+// La barra se pinta según los ajustes: settings.tbHidden guarda los grupos y
+// botones ocultos (así los botones nuevos aparecen sin tocar nada). Los atajos
+// funcionan aunque el botón esté oculto.
+const tbVisible = (id) => !settings.tbHidden.includes(id);
+function renderToolbar(sync = true) {
+  const groups = TOOLBAR.map((g) => (g === 'spacer' ? g : { ...g, items: g.items.filter((a) => a.fixed || tbVisible(a.id)) })).filter(
+    (g) => g === 'spacer' || ((tbVisible(g.id) || g.items.some((a) => a.fixed)) && g.items.length),
+  );
+  $('#toolbar').innerHTML =
+    `<span class="brand">Trazo</span><button type="button" id="doc-name" class="doc-name" title="Mis dibujos (Mayús+D)">${escapeHtml(docs.get(currentDoc)?.name || 'Dibujo')}</button>` +
+    groups
+      .map((g, k) => {
+        if (g === 'spacer') return '<span class="spacer"></span>';
+        const items = tbVisible(g.id) ? g.items : g.items.filter((a) => a.fixed);
+        const sep = k > 0 && groups[k - 1] !== 'spacer' ? '<span class="tb-sep" aria-hidden="true"></span>' : '';
+        return (
+          sep +
+          `<div class="tb-group" role="group" aria-label="${g.title}" data-group="${g.id}">${items
+            .map((a) => {
+              const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${
+                a.pressed ? 'aria-pressed="false"' : ''
+              }>${icon(a.icon)}</button>`;
+              if (!a.variants) return btn;
+              return `<div class="tb-split">${btn}<button type="button" class="tb-more" data-more="${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Otras formas: ${a.short}" data-tip="${a.short}: otras formas de dibujar">${icon('caret')}</button></div>`;
+            })
+            .join('')}</div>`
+        );
+      })
+      .join('');
+  if (sync) syncToolbar();
+}
+renderToolbar(false); // los menús aún no existen: syncToolbar llega después
+$('#toolbar').addEventListener('click', (e) => {
+  const more = e.target.closest('[data-more]');
+  if (more) {
+    toggleVariantMenu(more);
+    return;
+  }
+  if (e.target.closest('#doc-name')) return toggleDocs();
+  const b = e.target.closest('button[id]');
+  const a = b && ACTIONS.find((x) => x.id === b.id);
+  if (a) a.run();
+});
+
+// Desplegable de formas de dibujar (junto a los botones con flecha)
+const variantMenu = document.createElement('div');
+variantMenu.id = 'variant-menu';
+variantMenu.setAttribute('role', 'menu');
+variantMenu.hidden = true;
+document.body.appendChild(variantMenu);
+let variantFor = null;
+function closeVariantMenu() {
+  if (variantMenu.hidden) return;
+  variantMenu.hidden = true;
+  variantFor?.setAttribute('aria-expanded', 'false');
+  variantFor = null;
+}
+function toggleVariantMenu(btn) {
+  if (variantFor === btn) return closeVariantMenu();
+  closeVariantMenu();
+  const a = ACTIONS.find((x) => x.id === btn.dataset.more);
+  if (!a || !a.variants) return;
+  const cur = slotVariant(a.slot);
+  variantMenu.innerHTML = a.variants
+    .map(
+      (v) =>
+        `<button type="button" class="vm-item" role="menuitemradio" aria-checked="${v === cur}" data-variant="${v.id}">${icon(v.icon)}<span>${v.short}<small>${v.help}</small></span>${v.key ? `<kbd class="vm-key">${v.key}</kbd>` : ''}</button>`,
+    )
+    .join('');
+  variantMenu.hidden = false;
+  const r = btn.parentElement.getBoundingClientRect();
+  const w = variantMenu.offsetWidth;
+  variantMenu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - w - 4))}px`;
+  variantMenu.style.top = `${r.bottom + 4}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  variantFor = btn;
+  variantMenu.querySelector('[aria-checked="true"]')?.focus();
+}
+variantMenu.addEventListener('click', (e) => {
+  const it = e.target.closest('[data-variant]');
+  if (!it) return;
+  const v = ACTIONS.find((x) => x.id === it.dataset.variant);
+  closeVariantMenu();
+  v?.run();
+});
+variantMenu.addEventListener('keydown', (e) => {
+  const items = [...variantMenu.querySelectorAll('.vm-item')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    const b = variantFor;
+    closeVariantMenu();
+    b?.focus();
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!variantMenu.hidden && !variantMenu.contains(e.target) && !e.target.closest('[data-more]')) closeVariantMenu();
+});
+window.addEventListener('resize', closeVariantMenu);
+for (const a of ACTIVITY) if (a !== 'spacer') $('#' + a.id).addEventListener('click', () => a.run());
+document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+
+function syncToolbar() {
+  for (const a of ACTIONS) if (a.pressed) document.getElementById(a.id)?.setAttribute('aria-pressed', String(!!a.pressed()));
+}
+
+// Atajos de teclado: fuera de campos de texto y del editor (salvo los que
+// llevan Ctrl/⌘, que funcionan en todas partes).
+document.addEventListener(
+  'keydown',
+  (e) => {
+    const t = e.target;
+    const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable]');
+    const mod = e.ctrlKey || e.metaKey;
+    if (typing && !mod) return;
+    if (document.querySelector('dialog[open]') && !mod) return;
+    // Ctrl+A fuera del editor: todas las figuras
+    if (mod && !typing && !e.altKey && !e.shiftKey && e.code === 'KeyA') {
+      e.preventDefault();
+      const ids = (lastRun?.scene?.items || []).filter((it) => !it.guide && it.kind !== 'background' && it.kind !== 'point').map((it) => it.id);
+      if (ids.length) selectMany(ids);
+      return;
+    }
+    // deshacer y rehacer también fuera del editor (tras arrastrar en el visor…)
+    if (mod && !typing && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY')) {
+      e.preventDefault();
+      editor.trigger('trazo', e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo', null);
+      return;
+    }
+    // herramienta Restricción: Intro aplica, Tab cambia de opción, Esc vacía
+    if (currentTool === 'constrain' && !mod && consKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    const a = ACTIONS.find((x) => (x.match ? x.match(e) : !mod && !e.altKey && !e.shiftKey && x.key && e.key.toUpperCase() === x.key));
+    if (!a || a.id === 'run') return; // Ctrl+Intro lo gestiona Monaco
+    e.preventDefault();
+    e.stopPropagation();
+    a.run();
+  },
+  true,
+);
+editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => requestRun(true));
+
+// Tooltip con nombre y atajo (ratón y teclado)
+const tip = $('#tip');
+function showTip(el) {
+  tip.querySelector('.tip-label').textContent = el.dataset.tip;
+  tip.querySelector('.tip-key').textContent = el.dataset.key || '';
+  tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  const w = tip.offsetWidth;
+  if (el.closest('#activity')) {
+    // barra de actividad: a la izquierda del botón
+    tip.style.left = Math.max(4, r.left - w - 8) + 'px';
+    tip.style.top = r.top + r.height / 2 - tip.offsetHeight / 2 + 'px';
+    return;
+  }
+  tip.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
+  tip.style.top = r.bottom + 6 + 'px';
+}
+const hideTip = () => (tip.hidden = true);
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType === 'touch') return; // en pantallas táctiles no hay «pasar por encima»
+  const el = e.target.closest?.('[data-tip]');
+  if (el) showTip(el);
+  else hideTip();
+});
+document.addEventListener('focusin', (e) => {
+  const el = e.target.closest?.('[data-tip]');
+  if (el && el.matches(':focus-visible')) showTip(el);
+});
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', hideTip);
+
+// Panel de detalles: se abre al seleccionar, se puede plegar
+// Columna de detalles a la derecha: se abre al seleccionar, se puede cerrar
+function openDetails(open) {
+  // con una zona maximizada, seleccionar no deshace la disposición
+  if (open && settings.max) return;
+  if (settings.details === open) return;
+  setPanel('details', open);
+}
+$('#details-close').addEventListener('click', () => (isMobile() ? setPane('view') : setPanel('details', false)));
+$('#tree-close').addEventListener('click', () => setPanel('tree', false));
+$('#console-close').addEventListener('click', () => setPanel('console', false));
+for (const b of document.querySelectorAll('.max-btn')) b.addEventListener('click', () => toggleMax(b.dataset.max));
+for (const h of document.querySelectorAll('.area-head')) {
+  h.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button')) toggleMax(h.id === 'code-head' ? 'code' : 'view');
+  });
+}
+
+// Menú de disposición (desde la barra de actividad)
+const layoutMenu = $('#layout-menu');
+function renderLayoutMenu() {
+  const cur = Object.keys(LAYOUTS).find((k) => !settings.max && Object.entries(LAYOUTS[k].set).every(([key, v]) => settings[key] === v));
+  const item = (id, label, text, checked) =>
+    `<button type="button" role="menuitemradio" aria-checked="${!!checked}" data-layout="${id}"><b>${label}</b><span>${text}</span></button>`;
+  layoutMenu.innerHTML =
+    Object.entries(LAYOUTS).map(([id, l]) => item(id, l.label, l.text, id === cur)).join('') +
+    '<hr />' +
+    item('max-view', settings.max === 'view' ? 'Restaurar el dibujo' : 'Maximizar el dibujo', 'Solo el dibujo · Mayús+F o doble clic en su cabecera', settings.max === 'view') +
+    item('max-code', settings.max === 'code' ? 'Restaurar el código' : 'Maximizar el código', 'Solo el código · doble clic en su cabecera', settings.max === 'code') +
+    item('swap', 'Intercambiar código y dibujo', settings.swap ? 'Ahora: dibujo a la izquierda' : 'Ahora: código a la izquierda', settings.swap);
+}
+function toggleLayoutMenu(show = layoutMenu.hidden) {
+  layoutMenu.hidden = !show;
+  if (show) {
+    renderLayoutMenu();
+    const r = $('#act-layout').getBoundingClientRect();
+    layoutMenu.style.left = Math.max(8, r.left - layoutMenu.offsetWidth - 8) + 'px';
+    layoutMenu.style.top = Math.max(8, Math.min(window.innerHeight - layoutMenu.offsetHeight - 8, r.bottom - layoutMenu.offsetHeight)) + 'px';
+    layoutMenu.querySelector('button').focus();
+  }
+  syncToolbar();
+}
+layoutMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-layout]');
+  if (!b) return;
+  const id = b.dataset.layout;
+  if (LAYOUTS[id]) applyPreset(id);
+  else if (id === 'max-view') toggleMax('view');
+  else if (id === 'max-code') toggleMax('code');
+  else if (id === 'swap') {
+    settings.swap = !settings.swap;
+    saveSettings();
+    applyLayout();
+  }
+  toggleLayoutMenu(false);
+});
+layoutMenu.addEventListener('keydown', (e) => {
+  const items = [...layoutMenu.querySelectorAll('button')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') {
+    toggleLayoutMenu(false);
+    $('#act-layout').focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  } else return;
+  e.stopPropagation();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!layoutMenu.hidden && !e.target.closest('#layout-menu, #act-layout')) toggleLayoutMenu(false);
+});
+
+// Ayuda rápida
+// Menú «Insertar»: componentes de la biblioteca listos para usar. Se insertan
+// detrás de la línea del cursor, centrados en lo que se ve del dibujo, y quedan
+// seleccionados para ajustarlos en el visor o en Detalles.
+const insertMenu = $('#insert-menu');
+insertMenu.innerHTML = INSERTS.map(
+  (it) => `<button type="button" role="menuitem" data-insert="${it.id}">${icon(it.icon)}<b>${it.label}</b><span>${it.id === 'point' ? 'point' : it.id}()</span></button>`,
+).join('');
+function toggleInsert(show = insertMenu.hidden) {
+  insertMenu.hidden = !show;
+  if (show) {
+    const btn = document.getElementById('insert') || document.querySelector('#toolbar [data-group="components"]') || $('#toolbar');
+    const r = btn.getBoundingClientRect();
+    insertMenu.style.left = Math.max(8, Math.min(window.innerWidth - insertMenu.offsetWidth - 8, r.left)) + 'px';
+    insertMenu.style.top = r.bottom + 6 + 'px';
+    insertMenu.querySelector('button').focus();
+  }
+  syncToolbar();
+}
+/** Centro de lo que se ve del dibujo, redondeado a 10 (o el del documento). */
+function visibleCenter() {
+  const c = viewer.canvas.getBoundingClientRect();
+  const v = viewer.view;
+  if (c.width > 0 && c.height > 0 && v.s > 0) {
+    const r10 = (n) => Math.round(n / 10) * 10;
+    return [r10((c.width / 2 - v.ox) / v.s), r10((c.height / 2 - v.oy) / v.s)];
+  }
+  return [200, 200];
+}
+function insertComponent(id) {
+  const it = INSERTS.find((x) => x.id === id);
+  if (!it) return;
+  toggleInsert(false);
+  setTool('select');
+  let stmt = it.code(visibleCenter(), model.getValue());
+  if (settings.construction) stmt = stmt.replace(/^circle\((.*), 50\);$/, 'circleAround($1, 50);').replace(/^line\(/, 'segment(');
+  insertAtCursor(stmt);
+  if (isMobile()) setPane('view');
+  hint(`${it.label} insertado · arrástralo en el visor o cambia sus valores en Detalles`);
+}
+insertMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-insert]');
+  if (b) insertComponent(b.dataset.insert);
+});
+insertMenu.addEventListener('keydown', (e) => {
+  const items = [...insertMenu.querySelectorAll('button')];
+  const k = items.indexOf(document.activeElement);
+  const cols = 2;
+  const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+  if (e.key === 'Escape') {
+    toggleInsert(false);
+    document.getElementById('insert')?.focus();
+  } else if (move) {
+    e.preventDefault();
+    items[(k + move + items.length) % items.length].focus();
+  }
+  e.stopPropagation();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!insertMenu.hidden && !e.target.closest('#insert-menu, #insert')) toggleInsert(false);
+});
+
+// Menú de ejemplos: cargar uno sustituye el código (Ctrl+Z vuelve al anterior)
+let fitNext = false;
+const examplesMenu = $('#examples-menu');
+examplesMenu.innerHTML = EXAMPLES.map(
+  (ex) => `<button type="button" role="menuitem" data-example="${ex.id}"><b>${ex.title}</b><span>${ex.text}</span></button>`,
+).join('');
+function toggleExamples(show = examplesMenu.hidden) {
+  examplesMenu.hidden = !show;
+  if (show) {
+    const r = (document.getElementById('examples') || $('#toolbar')).getBoundingClientRect();
+    examplesMenu.style.left = r.left + 'px';
+    examplesMenu.style.top = r.bottom + 6 + 'px';
+    examplesMenu.querySelector('button').focus();
+  }
+  syncToolbar();
+}
+function loadExample(id) {
+  const ex = EXAMPLES.find((e) => e.id === id);
+  if (!ex) return;
+  toggleExamples(false);
+  select(null);
+  setTool('select');
+  if (isMobile()) setPane('view');
+  // se abre como un dibujo nuevo (o el que ya se abrió y no se ha tocado): el tuyo sigue en Mis dibujos
+  const again = docs.pristineExample(ex.id, ex.code);
+  const prev = docs.get(currentDoc)?.name;
+  openDoc(again ? again.id : docs.create(ex.title, ex.code, { example: ex.id }));
+  hint(`Ejemplo «${ex.title}» abierto como dibujo aparte${prev ? ` · «${prev}» sigue en Mis dibujos (Mayús+D)` : ''}`);
+}
+examplesMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-example]');
+  if (b) loadExample(b.dataset.example);
+});
+examplesMenu.addEventListener('keydown', (e) => {
+  const items = [...examplesMenu.querySelectorAll('button')];
+  const k = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') {
+    toggleExamples(false);
+    document.getElementById('examples')?.focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  }
+  e.stopPropagation();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!examplesMenu.hidden && !examplesMenu.contains(e.target) && !e.target.closest('#examples')) toggleExamples(false);
+});
+
+// ---- Mis dibujos: varios documentos guardados en el navegador ----------------------------------
+const NEW_DOC = 'size(600, 400);\n\n';
+const docsMenu = document.createElement('div');
+docsMenu.id = 'docs-menu';
+docsMenu.setAttribute('role', 'dialog');
+docsMenu.setAttribute('aria-label', 'Mis dibujos');
+docsMenu.hidden = true;
+document.body.appendChild(docsMenu);
+const fileInput = document.createElement('input');
+fileInput.type = 'file';
+fileInput.accept = '.js,.txt,.mjs,text/javascript,text/plain';
+fileInput.hidden = true;
+document.body.appendChild(fileInput);
+let lastDeleted = null; // el último dibujo borrado, para «Recuperar»
+let renaming = null;
+let confirmDel = null;
+
+function docName() {
+  return docs.get(currentDoc)?.name || 'Dibujo';
+}
+function syncDocName() {
+  const b = document.getElementById('doc-name');
+  if (b) b.textContent = docName();
+  document.title = `${docName()} · Trazo`;
+}
+
+/** Abre otro dibujo: su código sustituye al del editor (el anterior ya está guardado). */
+function openDoc(id) {
+  if (!docs.get(id)) return;
+  docs.save(currentDoc, model.getValue());
+  currentDoc = id;
+  docs.setCurrent(id);
+  select(null);
+  setTool('select');
+  solvePin = [];
+  writeBackDue = false;
+  fitNext = true;
+  if (isMobile()) setPane('view');
+  model.setValue(docs.load(id)); // el historial de deshacer empieza de nuevo
+  editor.setPosition({ lineNumber: 1, column: 1 });
+  editor.revealLine(1);
+  requestRun(true);
+  syncDocName();
+  if (!docsMenu.hidden) renderDocs();
+}
+
+function newDoc(name = 'Dibujo', code = NEW_DOC) {
+  openDoc(docs.create(name, code));
+  editor.setPosition({ lineNumber: model.getLineCount(), column: 1 });
+  hint(`Dibujo nuevo «${docName()}» · el anterior sigue en Mis dibujos (Mayús+D)`);
+}
+
+function saveDocFile() {
+  saveFile(new Blob([model.getValue()], { type: 'text/javascript' }), fileName(docName()));
+}
+
+async function openDocFile(file) {
+  if (!file) return;
+  if (file.size > 2e6) return hint('El archivo es demasiado grande para ser un dibujo');
+  const text = await file.text();
+  openDoc(docs.create(file.name.replace(/\.[^.]+$/, '') || 'Dibujo', text));
+  toggleDocs(false);
+  hint(`Abierto «${file.name}» como dibujo nuevo`);
+}
+fileInput.addEventListener('change', () => {
+  openDocFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+// soltar un .js en la ventana lo abre como dibujo nuevo
+window.addEventListener('dragover', (e) => {
+  if ([...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file')) e.preventDefault();
+});
+window.addEventListener('drop', (e) => {
+  const f = e.dataTransfer?.files?.[0];
+  if (!f || !/\.(m?js|txt)$/i.test(f.name)) return;
+  e.preventDefault();
+  openDocFile(f);
+});
+
+function renderDocs() {
+  const now = Date.now();
+  const rows = docs
+    .list()
+    .map((d) => {
+      const cur = d.id === currentDoc;
+      const name =
+        renaming === d.id
+          ? `<input class="dm-input" data-rename="${d.id}" value="${escapeHtml(d.name)}" aria-label="Nombre del dibujo" spellcheck="false">`
+          : `<button type="button" class="dm-open" data-act="open" data-id="${d.id}"${cur ? ' aria-current="true"' : ''}><b>${escapeHtml(d.name)}</b><span>${cur ? 'abierto · ' : ''}${ago(d.updated, now)}</span></button>`;
+      const del = confirmDel === d.id ? `<button type="button" class="dm-act dm-confirm" data-act="del" data-id="${d.id}">¿Borrar?</button>` : `<button type="button" class="dm-act" data-act="del" data-id="${d.id}" title="Borrar" aria-label="Borrar ${escapeHtml(d.name)}">${icon('trash')}</button>`;
+      return `<li class="dm-row${cur ? ' cur' : ''}">${name}<button type="button" class="dm-act" data-act="rename" data-id="${d.id}" title="Renombrar" aria-label="Renombrar ${escapeHtml(d.name)}">${icon('pencil')}</button><button type="button" class="dm-act" data-act="dup" data-id="${d.id}" title="Duplicar" aria-label="Duplicar ${escapeHtml(d.name)}">${icon('copy')}</button>${del}</li>`;
+    })
+    .join('');
+  docsMenu.innerHTML =
+    `<div class="dm-head"><b>Mis dibujos</b><span>se guardan solos en este navegador</span></div>` +
+    `<div class="dm-tools"><button type="button" data-act="new">${icon('filePlus')}Nuevo</button><button type="button" data-act="file">${icon('upload')}Abrir .js…</button><button type="button" data-act="save">${icon('download')}Guardar .js</button></div>` +
+    (lastDeleted ? `<div class="dm-undo">Borrado «${escapeHtml(lastDeleted.name)}» <button type="button" data-act="restore">${icon('undo')}Recuperar</button></div>` : '') +
+    `<ul class="dm-list">${rows}</ul>`;
+  const inp = docsMenu.querySelector('.dm-input');
+  if (inp) {
+    inp.focus();
+    inp.select();
+  }
+}
+
+function toggleDocs(show = docsMenu.hidden) {
+  docsMenu.hidden = !show;
+  renaming = null;
+  confirmDel = null;
+  if (show) {
+    toggleExamples(false);
+    renderDocs();
+    const r = (document.getElementById('doc-name') || document.getElementById('docs') || $('#toolbar')).getBoundingClientRect();
+    docsMenu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - docsMenu.offsetWidth - 4))}px`;
+    docsMenu.style.top = `${r.bottom + 6}px`;
+    (docsMenu.querySelector('[aria-current="true"]') || docsMenu.querySelector('button'))?.focus();
+  }
+  syncToolbar();
+}
+
+function finishRename(input, save) {
+  const id = input.dataset.rename;
+  if (save) docs.rename(id, input.value);
+  renaming = null;
+  syncDocName();
+  renderDocs();
+  docsMenu.querySelector(`[data-act="rename"][data-id="${id}"]`)?.focus();
+}
+
+docsMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const id = b.dataset.id;
+  const act = b.dataset.act;
+  if (act !== 'del') confirmDel = null;
+  if (act === 'new') {
+    toggleDocs(false);
+    newDoc();
+  } else if (act === 'file') fileInput.click();
+  else if (act === 'save') saveDocFile();
+  else if (act === 'open') {
+    toggleDocs(false);
+    if (id !== currentDoc) {
+      openDoc(id);
+      hint(`Abierto «${docName()}»`);
+    }
+  } else if (act === 'rename') {
+    renaming = id;
+    renderDocs();
+  } else if (act === 'dup') {
+    const n = docs.duplicate(id);
+    renderDocs();
+    docsMenu.querySelector(`[data-act="open"][data-id="${n}"]`)?.focus();
+  } else if (act === 'del') {
+    // dos clics: el primero pide confirmación
+    if (confirmDel !== id) {
+      confirmDel = id;
+      renderDocs();
+      docsMenu.querySelector(`[data-act="del"][data-id="${id}"]`)?.focus();
+      return;
+    }
+    confirmDel = null;
+    lastDeleted = docs.remove(id);
+    if (id === currentDoc) {
+      const next = docs.list()[0];
+      if (next) openDoc(next.id);
+      else openDoc(docs.create('Dibujo', NEW_DOC));
+    }
+    renderDocs();
+  } else if (act === 'restore' && lastDeleted) {
+    const rid = docs.restore(lastDeleted);
+    lastDeleted = null;
+    renderDocs();
+    docsMenu.querySelector(`[data-act="open"][data-id="${rid}"]`)?.focus();
+  }
+});
+docsMenu.addEventListener('keydown', (e) => {
+  const inp = e.target.closest('.dm-input');
+  if (inp) {
+    // preventDefault: si no, el mismo Enter activaría el botón que recibe el foco y reabriría el campo
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      finishRename(inp, e.key === 'Enter');
+    }
+    e.stopPropagation();
+    return;
+  }
+  if (e.key === 'Escape') {
+    toggleDocs(false);
+    document.getElementById('doc-name')?.focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const items = [...docsMenu.querySelectorAll('.dm-open')];
+    const k = items.indexOf(document.activeElement);
+    e.preventDefault();
+    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+  } else if (e.key === 'F2') {
+    const o = document.activeElement?.closest?.('.dm-open');
+    if (o) {
+      renaming = o.dataset.id;
+      renderDocs();
+    }
+  }
+  e.stopPropagation();
+});
+docsMenu.addEventListener('focusout', (e) => {
+  const inp = e.target.closest?.('.dm-input');
+  if (inp && renaming) setTimeout(() => renaming && document.activeElement !== inp && finishRename(inp, true), 0);
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!docsMenu.hidden && !docsMenu.contains(e.target) && !e.target.closest('#docs, #doc-name')) toggleDocs(false);
+});
+syncDocName();
+
+const quick = $('#quick-help');
+function toggleQuick(show = quick.hidden) {
+  quick.hidden = !show;
+  syncToolbar();
+}
+$('#quick-close').addEventListener('click', () => toggleQuick(false));
+
+// Ajustes
+const dlgSettings = $('#settings-dialog');
+function openSettings() {
+  dlgSettings.querySelectorAll('input[name="theme"]').forEach((r) => (r.checked = r.value === settings.theme));
+  $('#set-contrast').checked = settings.contrast;
+  $('#set-large').checked = settings.large;
+  $('#set-margin').value = settings.margin;
+  $('#set-grid-size').value = String(settings.gridSize);
+  $('#set-scale').value = String(settings.scale);
+  $('#set-guides').checked = settings.guideLines;
+  $('#set-lock-guides').checked = settings.lockGuides;
+  syncGuideCount();
+  renderToolbarSettings();
+  dlgSettings.showModal();
+}
+
+// Ajustes de la barra: una casilla por sección y, dentro, una por botón
+function renderToolbarSettings() {
+  const box = $('#set-toolbar');
+  box.innerHTML = TOOLBAR.filter((g) => g !== 'spacer')
+    .map((g) => {
+      const on = tbVisible(g.id);
+      return `<div class="tb-config-group" data-tb-group="${g.id}">
+        <label class="tb-config-title"><input type="checkbox" data-tb="${g.id}" ${on ? 'checked' : ''} /> ${g.title}</label>
+        <div class="tb-config-items">${g.items
+          .map(
+            (a) =>
+              `<label class="tb-config-item" title="${a.label}${a.fixed ? ' · siempre visible' : ''}"><input type="checkbox" data-tb="${a.id}" ${a.fixed || tbVisible(a.id) ? 'checked' : ''} ${a.fixed || !on ? 'disabled' : ''} />${icon(a.icon)}<span>${a.short || a.label.replace(/ \(.*\)$|:.*$/, '')}</span></label>`,
+          )
+          .join('')}</div>
+      </div>`;
+    })
+    .join('');
+}
+$('#set-toolbar').addEventListener('change', (e) => {
+  const id = e.target.dataset.tb;
+  if (!id) return;
+  const hidden = new Set(settings.tbHidden);
+  if (e.target.checked) hidden.delete(id);
+  else hidden.add(id);
+  settings.tbHidden = [...hidden];
+  saveSettings();
+  renderToolbar();
+  if (TOOLBAR.some((g) => g.id === id)) renderToolbarSettings(); // activa o desactiva sus botones
+});
+$('#reset-toolbar').addEventListener('click', () => {
+  settings.tbHidden = ['insert'];
+  saveSettings();
+  renderToolbar();
+  renderToolbarSettings();
+});
+dlgSettings.querySelectorAll('input[name="theme"]').forEach((r) =>
+  r.addEventListener('change', () => {
+    settings.theme = r.value;
+    saveSettings();
+    applyAppearance();
+  }),
+);
+$('#set-contrast').addEventListener('change', (e) => {
+  settings.contrast = e.target.checked;
+  saveSettings();
+  applyAppearance();
+});
+$('#set-large').addEventListener('change', (e) => {
+  settings.large = e.target.checked;
+  saveSettings();
+  applyAppearance();
+});
+$('#set-margin').addEventListener('input', (e) => {
+  const m = Number(e.target.value);
+  if (!Number.isFinite(m) || m < 0) return;
+  settings.margin = m;
+  saveSettings();
+  rebuildScene();
+});
+$('#set-grid-size').addEventListener('change', (e) => {
+  settings.gridSize = Number(e.target.value);
+  saveSettings();
+  applyViewOptions();
+});
+for (const [id, key] of [
+  ['#set-guides', 'guideLines'],
+  ['#set-lock-guides', 'lockGuides'],
+]) {
+  $(id).addEventListener('change', (e) => {
+    settings[key] = e.target.checked;
+    saveSettings();
+    applyViewOptions();
+  });
+}
+$('#clear-guides').addEventListener('click', () => {
+  const r = viewer.clearGuideLines();
+  const btn = $('#clear-guides');
+  btn.disabled = true;
+  btn.textContent = r.ok ? 'Quitadas del código' : r.reason;
+});
+function syncGuideCount() {
+  const n = viewer.guideLines.length;
+  $('#clear-guides').disabled = !n;
+  $('#clear-guides').textContent = n ? `Quitar las líneas guía (${n})` : 'No hay líneas guía';
+}
+$('#set-scale').addEventListener('change', (e) => {
+  settings.scale = Number(e.target.value);
+  saveSettings();
+});
+
+// Recalcula la escena con el margen nuevo sin volver a ejecutar el código
+function rebuildScene() {
+  if (!lastRun || !lastRun.trace) return;
+  lastRun.scene = buildScene(lastRun.trace, { margin: settings.margin });
+  viewer.setScene(lastRun.scene);
+  viewer.setSelection(selectedId, [...multiSel]);
+}
+
+// Exportar
+async function exportImage() {
+  const exporter = exporters[0]; // de momento solo PNG
+  if (!lastRun?.scene) return;
+  try {
+    const blob = await exporter.export(lastRun.scene, { scale: settings.scale });
+    await saveFile(blob, `trazo.${exporter.extension}`);
+  } catch (e) {
+    setStatus(`No se pudo exportar: ${e.message}`, true);
+  }
+}
+
+// Dentro de claude.ai las descargas pasan por la capacidad "downloads"; si no
+// está disponible, se muestra la imagen para guardarla a mano.
+async function saveFile(blob, filename) {
+  if (!window.claude?.use) {
+    download(blob, filename);
+    return;
+  }
+  const downloads = await window.claude.use('downloads').catch(() => null);
+  if (downloads) {
+    try {
+      await downloads.save({ filename, data: blob });
+      setStatus(`Guardado ${filename}`);
+      return;
+    } catch (e) {
+      if (e && e.code === 'declined') return;
+      if (e && e.code === 'rate_limited') {
+        setStatus('Hay otra descarga pendiente: inténtalo de nuevo en un momento', true);
+        return;
+      }
+    }
+  }
+  const dlg = $('#export-dialog');
+  const img = dlg.querySelector('img');
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(blob);
+  dlg.showModal();
+}
+
+// Referencia de la API
+{
+  const group = ([title, fns]) => `<h3>${title}</h3><ul>${fns.map((f) => `<li><code>${escapeHtml(f)}</code></li>`).join('')}</ul>`;
+  $('#help-body').innerHTML =
+    `<h2 class="help-part">Núcleo</h2>` +
+    API_NAMES.map(group).join('') +
+    `<h2 class="help-part">Biblioteca estándar</h2><p class="help-note">Funciones escritas con el núcleo. El estilo, último parámetro, es opcional: sin él se usa el global. Puedes redefinir cualquiera con una función tuya del mismo nombre.</p>` +
+    STD_NAMES.map(group).join('');
+}
+
+applyAppearance();
+applyViewOptions();
+
+// Separadores arrastrables (editor | visor | detalles, y editor / consola)
+function splitter(el, onMove) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('dragging');
+    const move = (ev) => {
+      onMove(ev);
+      applyLayout();
+    };
+    const up = () => {
+      el.classList.remove('dragging');
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      saveSettings();
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  });
+}
+splitter($('#split'), (ev) => {
+  const r = $('main').getBoundingClientRect();
+  // ancho del código: desde el borde exterior de su zona hasta el puntero
+  const w = settings.swap ? $('.left').getBoundingClientRect().right - ev.clientX : ev.clientX - r.left;
+  settings.leftPct = Math.min(75, Math.max(15, (w / r.width) * 100));
+});
+splitter($('#split-details'), (ev) => {
+  const r = $('main').getBoundingClientRect();
+  // desde el puntero hasta la barra de actividad
+  settings.detailsW = Math.round(Math.min(r.width * 0.5, Math.max(220, $('#activity').getBoundingClientRect().left - ev.clientX)));
+});
+splitter($('#split-tree'), (ev) => {
+  const top = $('#scene-tree').getBoundingClientRect().top;
+  const max = $('#sidebar').getBoundingClientRect().bottom - top - 120;
+  settings.treeH = Math.round(Math.max(60, Math.min(max, ev.clientY - top)));
+});
+splitter($('#split-console'), (ev) => {
+  const r = $('.left').getBoundingClientRect();
+  settings.consoleH = Math.round(Math.min(r.height - 80, Math.max(48, r.bottom - ev.clientY)));
+});
+
+// Eliminar la geometría seleccionada (borra su sentencia del código)
+function deleteSelection() {
+  if (selectedCons) return deleteConstraint(selectedCons);
+  if (multiSel.size) return deleteMany();
+  const item = selectedItem();
+  if (!item) {
+    hint('Selecciona una forma para eliminarla');
+    return;
+  }
+  if (syntaxBroken || !lastRun || lastRun.version !== model.getVersionId()) {
+    hint('Espera a que termine la ejecución');
+    return;
+  }
+  let edits;
+  try {
+    edits = deleteItemEdits(item, lastRun);
+  } catch (e) {
+    hint(e.message);
+    return;
+  }
+  const outer = outerCall(item, lastRun);
+  const n = outer ? 0 : siblings(lastRun.scene, item).length;
+  const line = outer ? outer.line : lastRun.calls.get(item.userLoc ?? item.loc)?.loc.start.line;
+  editor.pushUndoStop();
+  applyEdits(edits);
+  editor.pushUndoStop();
+  select(null);
+  hint(
+    outer
+      ? `Eliminada la llamada a ${outer.name}() de la línea ${line} (la función se conserva) · Ctrl+Z para deshacer`
+      : `Eliminada${edits.length > 1 ? 's las líneas del trazo' : ` la línea ${line}`}${n > 1 ? ` (creaba ${n} objetos)` : ''} · Ctrl+Z para deshacer`,
+  );
+}
+
+/** Borra todos los seleccionados de una vez (un solo Ctrl+Z los recupera). */
+function deleteMany() {
+  if (syntaxBroken || !lastRun || lastRun.version !== model.getVersionId()) {
+    hint('Espera a que termine la ejecución');
+    return;
+  }
+  const items = selectedItems();
+  let edits = [];
+  for (const it of items) {
+    try {
+      edits.push(...deleteItemEdits(it, lastRun));
+    } catch (e) {
+      hint(`No se puede borrar ${inspector._title(it, lastRun)}: ${e.message}. No se ha borrado nada.`);
+      return;
+    }
+  }
+  edits = uniqueEdits(edits).sort((a, b) => a.start - b.start);
+  // tramos que se solapan (dos objetos en la misma sentencia): se unen
+  const merged = [];
+  for (const e of edits) {
+    const last = merged[merged.length - 1];
+    if (last && e.start < last.end) last.end = Math.max(last.end, e.end);
+    else merged.push({ ...e });
+  }
+  editor.pushUndoStop();
+  applyEdits(merged);
+  editor.pushUndoStop();
+  select(null);
+  hint(`Eliminados ${items.length} objetos · Ctrl+Z para deshacer`);
+}
+
+// Para depurar y para los tests de extremo a extremo
+// ---- móvil: un panel a la vez (Código / Dibujo / Detalles) ---------------------------------------
+
+function isMobile() {
+  return window.matchMedia('(max-width: 760px)').matches;
+}
+var pane = 'view'; // var: puede consultarse antes de llegar aquí durante el arranque
+function setPane(p) {
+  if (p !== 'code' && typeof setKeyboard === 'function') setKeyboard(false);
+  pane = p;
+  $('main').dataset.pane = p;
+  if (p === 'details' && typeof sceneTree !== 'undefined') requestAnimationFrame(() => sceneTree.render());
+  for (const b of document.querySelectorAll('#mobile-tabs [data-pane]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.pane === p));
+    if (b.dataset.pane === p) delete b.dataset.dot;
+  }
+  hideTip();
+}
+/** Punto en la pestaña: hay algo nuevo en ese panel (selección, error). */
+function markPane(p) {
+  if (!isMobile() || p === pane) return;
+  const b = document.querySelector(`#mobile-tabs [data-pane="${p}"]`);
+  if (b) b.dataset.dot = '';
+}
+document.querySelector('#mobile-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pane]');
+  if (b) setPane(b.dataset.pane);
+});
+setPane('view');
+
+// ---- teclado en el móvil: se abre y se cierra con un botón ----------------------------------------
+// En la pestaña Código el dibujo ocupa la mitad de arriba y el código la de abajo. Tocar el código
+// coloca el cursor sin abrir el teclado (campo de solo lectura); el botón lo abre. Con el teclado
+// abierto la app se ajusta a la parte visible y el código gana espacio.
+
+var kbdWanted = false;
+let fullH = 0; // alto visible sin teclado
+const vv = window.visualViewport;
+
+function keyboardShown() {
+  if (!kbdWanted) return false;
+  // sin visualViewport (o en un emulador) no se puede medir: se supone abierto
+  return !vv || vv.height < fullH - 120 || !matchMedia('(pointer: coarse)').matches;
+}
+function setKeyboard(on) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  kbdWanted = on;
+  const input = touch ? setTyping(editor, on) : editorInput(editor);
+  // el teclado solo cambia al volver a enfocar el campo (iOS lo exige dentro del toque)
+  if (input && document.activeElement === input) input.blur();
+  if (on || input) editor.focus();
+  syncKeyboard();
+  onViewport();
+}
+function syncKeyboard() {
+  const shown = keyboardShown();
+  document.body.classList.toggle('kbd', shown);
+  const b = $('#kbd-toggle');
+  b.setAttribute('aria-pressed', String(kbdWanted));
+  b.setAttribute('aria-label', kbdWanted ? 'Cerrar el teclado' : 'Abrir el teclado');
+  b.dataset.tip = b.getAttribute('aria-label');
+  if (shown) setTimeout(() => { const pos = editor.getPosition(); if (pos) editor.revealPositionInCenterIfOutsideViewport(pos); }, 60);
+}
+function onViewport() {
+  if (!vv) return;
+  if (!kbdWanted || vv.height > fullH) fullH = Math.max(vv.height, kbdWanted ? 0 : vv.height);
+  // la app ocupa exactamente la parte visible (iOS no la encoge solo al salir el teclado)
+  if (kbdWanted && vv.scale === 1) document.documentElement.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+  else document.documentElement.style.removeProperty('--app-h');
+  const wasShown = document.body.classList.contains('kbd');
+  // el teclado se cerró con el botón Atrás del sistema
+  if (wasShown && kbdWanted && vv.height >= fullH - 120) setKeyboard(false);
+  else syncKeyboard();
+  if (document.body.classList.contains('kbd')) window.scrollTo(0, 0);
+}
+if (vv) {
+  fullH = vv.height;
+  vv.addEventListener('resize', onViewport);
+  vv.addEventListener('scroll', onViewport);
+  window.addEventListener('orientationchange', () => { fullH = 0; setTimeout(onViewport, 300); });
+  onViewport();
+}
+// pointerdown + preventDefault: el botón no roba el foco al editor
+$('#kbd-toggle').addEventListener('pointerdown', (e) => e.preventDefault());
+$('#kbd-toggle').addEventListener('click', () => setKeyboard(!kbdWanted));
+editor.onDidBlurEditorText(() => setTimeout(() => {
+  if (kbdWanted && !editor.hasTextFocus()) { kbdWanted = false; if (matchMedia('(pointer: coarse)').matches) setTyping(editor, false); syncKeyboard(); }
+}, 100));
+syncKeyboard();
+
+// ---- barra del trazo en curso: Terminar sin teclado ----------------------------------------------
+
+function updateDrawBar(tool, n) {
+  const DRAW_MIN = { line: 2, polyline: 2, polygon: 3 };
+  const bar = $('#draw-bar');
+  if (!bar) return;
+  bar.hidden = !(DRAW_MIN[tool] && n > 0);
+  if (bar.hidden) return;
+  $('#draw-count').textContent = `${n} punto${n === 1 ? '' : 's'}`;
+  $('#draw-finish').hidden = tool === 'line';
+  $('#draw-finish').disabled = n < DRAW_MIN[tool];
+  $('#draw-finish').textContent = tool === 'polygon' ? 'Terminar · close()' : 'Terminar · end()';
+}
+$('#draw-undo').addEventListener('click', () => viewer.undoToolPoint());
+$('#draw-cancel').addEventListener('click', () => viewer.cancelTool());
+$('#draw-finish').addEventListener('click', () => viewer.finishTool());
+
+// ---- herramienta Restricción ------------------------------------------------------------
+// Cada relación se escribe como una línea keep…() (ver src/core/constraints.js) y el
+// motor de restricciones (src/core/solver.js) coloca los puntos para cumplirla.
+
+var cons = { picks: [], kind: null, plans: null, k: 0, version: null, fixed: null };
+
+// Una restricción concreta (botón propio): se eligen solo los elementos que
+// pide y, en cuanto están, se ve el resultado listo para aplicar.
+function consNeeds(kind) {
+  return CONSTRAINTS[kind].needs.split('+');
+}
+function setConstraintTool(kind) {
+  if (currentTool === 'constrain' && cons.fixed === kind) return setTool('select'); // segundo clic: la apaga
+  setTool('constrain');
+  cons.fixed = kind;
+  renderCons();
+  syncToolbar();
+  hint(`${CONSTRAINTS[kind].label}: ${CONS_HELP[kind]}`);
+}
+const consReady = () => lastRun && lastRun.scene && !syntaxBroken && runner.idle && lastRun.version === model.getVersionId();
+const consRadius = () => ((viewer.touch ? 20 : 9) * (settings.large ? 1.4 : 1)) / viewer.view.s;
+const pickShape = (p) => (p.type === 'point' ? { point: p.p.doc } : p.type === 'circle' ? { circle: p.c.c.doc, r: p.c.rDoc } : { a: p.e.a.doc, b: p.e.b.doc });
+
+function consPreview(doc) {
+  if (!consReady()) return null;
+  const p = pickAt(lastRun, doc, consRadius(), { guides: settings.showHidden || settings.showConstruction });
+  return p ? pickShape(p) : null;
+}
+
+function consPick(doc) {
+  if (!consReady()) {
+    hint('Espera a que termine la ejecución');
+    return;
+  }
+  const p = pickAt(lastRun, doc, consRadius(), { guides: settings.showHidden || settings.showConstruction });
+  if (!p) {
+    hint('Ahí no hay ningún punto ni lado');
+    return;
+  }
+  const needs = cons.fixed ? consNeeds(cons.fixed) : null;
+  if (cons.plans || cons.picks.length >= (needs ? needs.length : 2) || cons.version !== lastRun.version) cons.picks = [];
+  if (needs) {
+    // con una restricción concreta, solo vale el tipo de elemento que pide
+    const sorted = needs.length === 2 && needs[0] !== needs[1];
+    const want = sorted ? needs.filter((n) => !cons.picks.some((q) => q.type === n)) : [needs[cons.picks.length]];
+    if (!want.includes(p.type)) {
+      hint(`${CONSTRAINTS[cons.fixed].label}: elige ${want.map((w) => NEED_NAME[w]).join(' o ')}`);
+      return;
+    }
+  }
+  cons.kind = null;
+  cons.plans = null;
+  cons.picks.push(p);
+  cons.version = lastRun.version;
+  if (needs && cons.picks.length === needs.length) return consChoose(cons.fixed);
+  renderCons();
+}
+
+function consChoose(kind) {
+  if (!consReady() || cons.version !== lastRun.version) return consStale();
+  try {
+    cons.plans = planConstraint(kind, cons.picks, lastRun);
+    cons.kind = kind;
+    cons.k = 0;
+    // una sola forma de escribirla y el motor decide: se aplica ya (Ctrl+Z la quita)
+    return consApply();
+  } catch (e) {
+    if (!(e instanceof EditNotPossible)) throw e;
+    cons.plans = null;
+    hint(e.message);
+    inspector.setMessage(e.message);
+  }
+  renderCons();
+}
+
+function consStale() {
+  hint('El código ha cambiado: vuelve a elegir');
+  consReset();
+}
+
+function consApply() {
+  if (!cons.plans) return;
+  if (!consReady() || cons.version !== lastRun.version) return consStale();
+  const plan = cons.plans[cons.k];
+  const label = CONSTRAINTS[cons.kind].label;
+  editor.pushUndoStop();
+  applyEdits(plan.edits, { pinAt: consLeaders(cons.kind, cons.picks) });
+  editor.pushUndoStop();
+  hint(`${label}: ${plan.desc.charAt(0).toLowerCase() + plan.desc.slice(1)} · Ctrl+Z para deshacer`);
+  consReset();
+}
+
+// Al aplicar una restricción, lo que manda se queda quieto y se adapta lo demás,
+// como en un CAD: el punto que se pone sobre una recta o una circunferencia, o el
+// segundo elemento elegido. Devuelve dónde empiezan los point(…) que mandan.
+function consLeaders(kind, picks) {
+  if (picks.length < 2) return [];
+  const pointFirst = CONSTRAINTS[kind].needs.startsWith('point+') && CONSTRAINTS[kind].needs !== 'point+point';
+  const leaders = pointFirst ? picks.filter((p) => p.type !== 'point') : [picks[0]];
+  const pts = leaders.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'circle' ? [p.c.c] : [p.e.a, p.e.b]));
+  return pts.map((p) => (p.src.type === 'name' && p.src.decl.init ? p.src.decl.init.start : null)).filter((x) => x != null);
+}
+
+function consReset() {
+  if (typeof cons === 'undefined') return;
+  cons.picks = [];
+  cons.kind = null;
+  cons.plans = null;
+  renderCons();
+}
+
+function consKey(e) {
+  if (e.key === 'Escape' && (cons.picks.length || cons.plans)) {
+    consReset();
+    return true;
+  }
+  if (e.key === 'Enter' && cons.plans) {
+    consApply();
+    return true;
+  }
+  if (e.key === 'Tab' && cons.plans && cons.plans.length > 1) {
+    cons.k = (cons.k + (e.shiftKey ? cons.plans.length - 1 : 1)) % cons.plans.length;
+    renderCons();
+    return true;
+  }
+  return false;
+}
+
+function renderCons() {
+  const bar = $('#cons-bar');
+  if (!bar) return;
+  bar.hidden = currentTool !== 'constrain';
+  const text = $('#cons-text');
+  const acts = $('#cons-actions');
+  const btn = (label, act, primary = false) => `<button type="button" data-cons="${act}"${primary ? ' class="primary"' : ''}>${label}</button>`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let overlay = null;
+  if (!bar.hidden && lastRun) {
+    const names = cons.picks.map((p) => esc(pickLabel(p, lastRun)));
+    if (cons.plans) {
+      const plan = cons.plans[cons.k];
+      text.innerHTML = `<b>${esc(CONSTRAINTS[cons.kind].label)}</b> · ${esc(plan.desc)}${cons.plans.length > 1 ? ` (${cons.k + 1}/${cons.plans.length})` : ''}`;
+      acts.innerHTML = (cons.plans.length > 1 ? btn('Mover otro punto', 'next') : '') + btn('Aplicar', 'apply', true) + btn('Cancelar', 'cancel');
+      overlay = { picks: cons.picks.map(pickShape), ghost: plan.ghost };
+    } else if (cons.fixed) {
+      const needs = consNeeds(cons.fixed);
+      const n = cons.picks.length;
+      const rest = needs.length === 2 && needs[0] !== needs[1] ? needs.filter((x) => !cons.picks.some((q) => q.type === x)) : needs.slice(n);
+      const role = '';
+      text.innerHTML =
+        `<b>${esc(CONSTRAINTS[cons.fixed].label)}</b> · ` +
+        names.map((nm, i) => `<b>${i + 1}.</b> ${nm} · `).join('') +
+        `elige ${esc(rest.length === 2 && rest[0] === rest[1] ? NEED_TWO[rest[0]] : rest.map((w) => NEED_NAME[w]).join(' o '))}${role}`;
+      acts.innerHTML = n ? btn('Vaciar', 'cancel') : '';
+      overlay = n ? { picks: cons.picks.map(pickShape) } : null;
+    } else if (cons.picks.length) {
+      const kinds = availableConstraints(cons.picks, lastRun);
+      text.innerHTML = names.map((n, i) => `<b>${i ? '2.' : '1.'}</b> ${n}`).join(' ') + (cons.picks.length < 2 ? ' · elige otro elemento' + (kinds.length ? ' o:' : '') : kinds.length ? ' ·' : ' · no hay ninguna relación para estos dos');
+      acts.innerHTML = kinds.map((k) => btn(CONSTRAINTS[k].label, `k:${k}`)).join('') + btn('Vaciar', 'cancel');
+      overlay = { picks: cons.picks.map(pickShape) };
+    } else {
+      text.textContent = 'Elige un punto o un lado';
+      acts.innerHTML = '';
+    }
+  }
+  viewer.setOverlay(overlay);
+}
+$('#cons-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cons]');
+  if (!b) return;
+  const a = b.dataset.cons;
+  if (a === 'apply') consApply();
+  else if (a === 'cancel') consReset();
+  else if (a === 'next') {
+    cons.k = (cons.k + 1) % cons.plans.length;
+    renderCons();
+  } else if (a.startsWith('k:')) consChoose(a.slice(2));
+});
+
+window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return kbdWanted; }, get cons() { return cons; } };
+
+requestRun(true);

@@ -1,0 +1,271 @@
+// El dibujo como boceto, en el hilo principal: lo que la interfaz necesita del
+// resultado del motor de restricciones (run.sketch, ver core/solver.js).
+//
+//   - writeBackEdits: escribe en los point(x, y) las posiciones resueltas, así
+//     el código muestra lo que se ve (tras arrastrar o aplicar una restricción).
+//   - constraintList: las restricciones keep…() para el árbol y Detalles.
+//   - sketchDims: cotas de las distancias y los ángulos, para el visor.
+
+import { apply } from './scene.js';
+import { formatNumber, numericLiteral, lineOf } from './edits.js';
+
+export const KEEP_LABEL = {
+  coincident: 'Coincidentes',
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+  distance: 'Distancia',
+  angle: 'Ángulo',
+  parallel: 'Paralelas',
+  perpendicular: 'Perpendiculares',
+  onLine: 'Sobre la recta',
+  onCircle: 'Sobre la circunferencia',
+  equal: 'Misma longitud',
+};
+// icono de cada restricción (src/icons.js)
+export const KEEP_ICON = {
+  coincident: 'consCoincident',
+  horizontal: 'consHorizontal',
+  vertical: 'consVertical',
+  distance: 'consDistance',
+  angle: 'consAngle',
+  parallel: 'consParallel',
+  perpendicular: 'consPerpendicular',
+  onLine: 'consOnline',
+  onCircle: 'consOnCircle',
+  equal: 'consEqual',
+};
+// argumento numérico (el valor) de cada restricción en su llamada
+const VALUE_ARG = { distance: 2, angle: 2 };
+
+/** Posición en el documento de cada punto libre: { key: { x, y, op, item } }. */
+export function sketchPoints(run) {
+  const out = new Map();
+  if (!run.sketch) return out;
+  const items = new Map();
+  for (const it of run.scene?.items || []) if (it.kind === 'point' && it.from) items.set(it.from.create, it);
+  for (const v of run.sketch.vars) {
+    const it = items.get(v.op);
+    const p = it ? apply(it.matrix, { x: v.x, y: v.y }) : { x: v.x, y: v.y };
+    out.set(v.key, { ...p, op: v.op, item: it || null, v });
+  }
+  return out;
+}
+
+/**
+ * Ediciones que escriben en el código las posiciones resueltas (solo los
+ * point(x, y) que se ejecutan una vez: en un bucle no hay un único valor).
+ */
+export function writeBackEdits(run) {
+  const sk = run.sketch;
+  if (!sk || run.error) return [];
+  const count = new Map();
+  for (const v of sk.vars) count.set(v.id, (count.get(v.id) || 0) + 1);
+  const edits = [];
+  for (const v of sk.vars) {
+    if (v.fixed || count.get(v.id) > 1) continue;
+    if (Math.abs(v.x - v.x0) < 0.005 && Math.abs(v.y - v.y0) < 0.005) continue;
+    const node = run.calls.get(v.id);
+    if (!node || node.arguments.length < 2) continue;
+    const [ax, ay] = node.arguments;
+    const tx = formatNumber(v.x);
+    const ty = formatNumber(v.y);
+    if (numericLiteral(ax) !== Number(tx)) edits.push({ start: ax.start, end: ax.end, text: tx });
+    if (numericLiteral(ay) !== Number(ty)) edits.push({ start: ay.start, end: ay.end, text: ty });
+  }
+  return edits;
+}
+
+/** Nombre con el que se muestra un punto libre: su constante, o (x, y). */
+export function pointName(run, key) {
+  const v = run.sketch?.vars.find((x) => x.key === key);
+  if (!v) return '?';
+  const node = run.calls.get(v.id);
+  if (node && node.__name) return node.__name;
+  return `(${formatNumber(v.x, 0)}, ${formatNumber(v.y, 0)})`;
+}
+
+function refLabel(run, r) {
+  if (r.type === 'p') return pointName(run, r.key);
+  if (r.type === 'l') return `${pointName(run, r.a)}–${pointName(run, r.b)}`;
+  if (r.type === 'c') return `circunferencia de ${pointName(run, r.c)}`;
+  return '?';
+}
+
+/**
+ * Las restricciones de la ejecución: [{ key, index, kind, label, icon, text
+ * (valor), names, line, ok, residual, value, valueEdit(v) | null, reason,
+ * keys (puntos que usa), ops, ids (objetos de la escena: los puntos) }].
+ */
+export function constraintList(run) {
+  const sk = run.sketch;
+  if (!sk) return [];
+  const pts = sketchPoints(run);
+  const sites = new Map();
+  for (const c of sk.constraints) sites.set(c.id, (sites.get(c.id) || 0) + 1);
+  return sk.constraints.map((c, index) => {
+    const node = run.calls.get(c.id);
+    const keys = c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
+    const ids = [...new Set(keys.map((k) => pts.get(k)?.item?.id).filter(Boolean))];
+    let valueEdit = null;
+    let reason = null;
+    const argNode = VALUE_ARG[c.kind] != null && node ? node.arguments[VALUE_ARG[c.kind]] : null;
+    if (argNode) {
+      const lit = numericLiteral(argNode);
+      if (sites.get(c.id) > 1) reason = 'Se repite en un bucle o una función: cámbialo en el código';
+      else if (lit == null) reason = `El valor se calcula en la línea ${lineOf(node)}: cámbialo en el editor`;
+      else valueEdit = (v) => [{ start: argNode.start, end: argNode.end, text: formatNumber(v < 0 ? v : lit < 0 ? -v : v) }];
+    }
+    const text = c.kind === 'angle' ? `${formatNumber(Math.abs(c.value))}°` : c.kind === 'distance' ? formatNumber(c.value) : '';
+    return {
+      key: `${c.id}:${c.n}`,
+      index,
+      kind: c.kind,
+      label: KEEP_LABEL[c.kind] || c.kind,
+      icon: KEEP_ICON[c.kind] || 'constrain',
+      text,
+      names: c.refs.map((r) => refLabel(run, r)).join(' · '),
+      line: node ? lineOf(node) : null,
+      ok: c.ok,
+      residual: c.residual,
+      value: c.value == null ? null : Math.abs(c.value),
+      valueEdit,
+      reason,
+      keys,
+      ids,
+      raw: c,
+    };
+  });
+}
+
+/**
+ * Dónde dibujar la cota de un ángulo, como en un plano. El vértice es el cruce
+ * de las dos rectas (A→B y C→P). Cada lado se ve como un rayo que sale del
+ * vértice hacia su segmento; el arco va entre esos dos rayos si abarcan el
+ * valor, o entre el primero y la prolongación del segundo si el valor es el
+ * suplementario (lados orientados en sentidos opuestos). Si el cruce cae lejos
+ * (casi paralelas), la cota se pone en C. `ext`: prolongaciones a trazos.
+ */
+export function angleGeometry(A, B, C, P, deg) {
+  const u = { x: B.x - A.x, y: B.y - A.y };
+  const v = { x: P.x - C.x, y: P.y - C.y };
+  const lu = Math.hypot(u.x, u.y) || 1;
+  const lv = Math.hypot(v.x, v.y) || 1;
+  const cross = u.x * v.y - u.y * v.x;
+  const size = Math.max(lu, lv);
+  const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  let X = null;
+  if (Math.abs(cross) / (lu * lv) > 0.05) {
+    const s = ((C.x - A.x) * v.y - (C.y - A.y) * v.x) / cross; // X = A + s·u
+    X = { x: A.x + s * u.x, y: A.y + s * u.y };
+    const far = (m) => Math.hypot(m.x - X.x, m.y - X.y);
+    if (far(mid(A, B)) > 2 * size || far(mid(C, P)) > 2 * size) X = null;
+  }
+  const a0u = Math.atan2(u.y, u.x);
+  if (!X) {
+    const a1 = a0u + (deg * Math.PI) / 180;
+    return { c: C, a0: a0u, a1, len: lv, ext: [{ a: C, b: { x: C.x + Math.cos(a0u) * lv * 0.5, y: C.y + Math.sin(a0u) * lv * 0.5 } }] };
+  }
+  // rayo desde el vértice hacia cada segmento (hacia su parte más lejana)
+  const ray = (p, q, w, lw) => {
+    const m = mid(p, q);
+    const sgn = (m.x - X.x) * w.x + (m.y - X.y) * w.y >= 0 ? 1 : -1;
+    return { x: (sgn * w.x) / lw, y: (sgn * w.y) / lw };
+  };
+  const r1 = ray(A, B, u, lu);
+  let r2 = ray(C, P, v, lv);
+  const target = Math.min(Math.abs(deg) % 360, 360 - (Math.abs(deg) % 360)); // 0..180
+  const theta = (Math.acos(Math.max(-1, Math.min(1, r1.x * r2.x + r1.y * r2.y))) * 180) / Math.PI;
+  const ext = [];
+  const reach = Math.min(Math.hypot(mid(A, B).x - X.x, mid(A, B).y - X.y), Math.hypot(mid(C, P).x - X.x, mid(C, P).y - X.y));
+  const len = Math.max(reach, size * 0.15);
+  if (Math.abs(180 - theta - target) < Math.abs(theta - target)) {
+    // el valor es el del ángulo con la prolongación del segundo lado
+    r2 = { x: -r2.x, y: -r2.y };
+    ext.push({ a: X, b: { x: X.x + r2.x * len * 0.9, y: X.y + r2.y * len * 0.9 } });
+  }
+  // los lados que no llegan al vértice, prolongados hasta él
+  for (const [p, q] of [
+    [A, B],
+    [C, P],
+  ]) {
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const t = ((X.x - p.x) * dx + (X.y - p.y) * dy) / (dx * dx + dy * dy || 1);
+    if (t < -0.01) ext.push({ a: X, b: p });
+    else if (t > 1.01) ext.push({ a: X, b: q });
+  }
+  const a0 = Math.atan2(r1.y, r1.x);
+  const delta = Math.atan2(r1.x * r2.y - r1.y * r2.x, r1.x * r2.x + r1.y * r2.y);
+  return { c: X, a0, a1: a0 + delta, len, ext };
+}
+
+/**
+ * Centro de las figuras que usan alguno de estos puntos (por sus vértices, en el
+ * documento): la cota de una distancia se pone del otro lado, por fuera.
+ */
+function shapeCenter(run, ops) {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  const add = (q) => {
+    sx += q.x;
+    sy += q.y;
+    n++;
+  };
+  for (const item of run.scene?.items || []) {
+    if (item.kind === 'point' || item.kind === 'background' || item.kind === 'text') continue;
+    if (item.kind === 'guide') {
+      const ps = [item.a, item.b, item.c].filter(Boolean);
+      if (ps.some((p) => ops.has(p.ref))) ps.forEach((p) => add(apply(item.matrix, p)));
+      continue;
+    }
+    const an = (item.anchors || []).filter((a) => a.role !== 'control');
+    if (an.some((a) => ops.has(a.ref))) an.forEach((a) => add(apply(item.matrix, a)));
+  }
+  return n ? { x: sx / n, y: sy / n } : null;
+}
+
+/** Cotas de las restricciones keep…() con número (distancia, ángulo). */
+export function sketchDims(run, list = constraintList(run)) {
+  const pts = sketchPoints(run);
+  const out = [];
+  // lado de la cota respecto a a→b (+1: izquierda en pantalla), lejos de las figuras
+  const sideOf = (a, b, keys) => {
+    const c = shapeCenter(run, new Set(keys.map((k) => pts.get(k)?.op).filter((o) => o != null)));
+    if (!c) return 1;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx = (b.y - a.y) / len;
+    const ny = -(b.x - a.x) / len;
+    const dot = (c.x - (a.x + b.x) / 2) * nx + (c.y - (a.y + b.y) / 2) * ny;
+    return dot > 1e-6 * len ? -1 : 1;
+  };
+  for (const c of list) {
+    if (c.kind !== 'distance' && c.kind !== 'angle') continue;
+    const R = c.raw.refs;
+    const P = (k) => pts.get(k);
+    const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, min: c.kind === 'distance' ? 0 : undefined };
+    if (c.kind === 'distance' && R[1].type === 'p') {
+      const a = P(R[0].key);
+      const b = P(R[1].key);
+      if (a && b) out.push({ kind: 'linear', a, b, side: sideOf(a, b, [R[0].key, R[1].key]), ...base });
+    } else if (c.kind === 'distance' && R[1].type === 'l') {
+      const p = P(R[0].key);
+      const a = P(R[1].a);
+      const b = P(R[1].b);
+      if (!p || !a || !b) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+      const foot = { x: a.x + t * dx, y: a.y + t * dy };
+      // sobre la perpendicular misma; si el pie cae fuera del lado, se prolonga a trazos
+      const ext = t < 0 ? [{ a, b: foot }] : t > 1 ? [{ a: b, b: foot }] : [];
+      out.push({ kind: 'linear', a: foot, b: p, side: 0, ext, ...base });
+    } else if (c.kind === 'angle') {
+      const [A, B, C, D] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
+      if (!A || !B || !C || !D) continue;
+      out.push({ kind: 'angle', ...angleGeometry(A, B, C, D, c.raw.value), ...base });
+    }
+  }
+  return out;
+}
+

@@ -1,0 +1,666 @@
+# Trazo
+
+Editor de imágenes por código: escribes JavaScript a la izquierda (Monaco), ves
+el resultado a la derecha, y lo que haces en el visor **reescribe el código**.
+
+![captura](docs/captura.png)
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # tests del núcleo (vitest)
+npm run build && npx vite preview --port 4173 & npm run e2e   # prueba en Chromium
+npm run e2e:mobile   # la misma, en un teléfono emulado (táctil)
+```
+
+## La API: un núcleo mínimo
+
+El núcleo tiene solo 21 órdenes. Todo lo de uso frecuente (círculos,
+rectángulos, colores, interpolación…) está en la **biblioteca estándar**,
+escrita encima de ellas (ver más abajo).
+
+| Grupo | Órdenes |
+|---|---|
+| Documento | `size(ancho, alto)`, `background(color)`, `guideX(x)`, `guideY(y)` (líneas guía del visor) |
+| Estilo (`null`: ninguno) | `fill(color)`, `stroke(color)`, `strokeWidth(n)`, `dash(patrón)`, `lineCap(extremo)`, `lineJoin(esquina)`, `strokeAlign(posición)` (ver [Líneas](#líneas)) |
+| Estado y transformación | `push()`, `pop()`, `translate(x, y)`, `rotate(grados)`, `scale(sx, sy)` |
+| Puntos | `point(x, y)`: punto con nombre que se puede arrastrar |
+| Trazos | `begin(p)`, `lineTo(p)`, `curveTo(c1, c2, p)`, `end(estilo)`, `close(estilo)` |
+| Texto | `textBox(caja, texto, opciones)`, `measureText(caja, texto, opciones)`, `font(opciones)` (ver [Texto](#texto)) |
+
+Del propio JavaScript: `Math.random()` tiene semilla (cada ejecución da el
+mismo dibujo) y `console.log(...)` escribe en la consola.
+
+La única figura es el **trazo**: se empieza con `begin(p)`, se sigue con
+`lineTo` o `curveTo`, y se termina con `end()` (abierto: una línea, no se
+rellena) o `close()` (cerrado: una forma). Un punto es `[x, y]`, `{x, y}` o
+`point(x, y)`.
+
+```js
+begin([0, 0]); lineTo([100, 0]); end();                     // una línea
+begin([0, 0]); lineTo([50, 20]); lineTo([100, 0]); end();   // una línea de dos tramos
+begin([0, 0]); lineTo([100, 0]); lineTo([50, -80]); close(); // un triángulo
+begin([0, 0]); curveTo([30, -60], [70, -60], [100, 0]); end({ stroke: "teal" });
+```
+
+`end()` y `close()` aceptan un estilo propio `{ fill, stroke, strokeWidth, dash, lineCap, lineJoin, strokeAlign }`.
+
+### Líneas
+
+Además del color y el grosor, la línea tiene cuatro propiedades. Cada una
+existe como orden global (afecta a lo que se dibuje después, se guarda con
+`push()`/`pop()`) y como clave del estilo propio:
+
+| Propiedad | Valores | Por defecto |
+|---|---|---|
+| `dash(patrón)` | lista de longitudes **en veces el grosor**, alternando dibujado y vacío, que se repite. `null` o `[]`: continua | continua |
+| `lineCap(extremo)` | `'butt'` recto · `'round'` redondeado · `'square'` cuadrado (sobresale medio grosor) | `'round'` |
+| `lineJoin(esquina)` | `'miter'` en pico · `'round'` redondeada · `'bevel'` cortada | `'round'` |
+| `strokeAlign(posición)` | `'center'` sobre el borde · `'inside'` por dentro · `'outside'` por fuera | `'center'` |
+
+```js
+strokeWidth(4);
+dash([3, 2]);          // 3 dibujado (12 px), 2 vacío (8 px)…
+dash([0, 2]);          // puntos: un 0 con extremo redondo o cuadrado
+dash([6, 2, 0, 2]);    // raya y punto
+rect([0, 0], 100, 60, { strokeAlign: "inside", lineJoin: "miter" });
+```
+
+- Al medir en veces el grosor, el patrón conserva su aspecto si cambias el
+  grosor.
+- Una lista impar se repite entera para completar el ciclo, como en Canvas y
+  SVG: `[3, 2, 3]` es 3 dibujado, 2 vacío, 3 dibujado, 3 vacío, 2 dibujado,
+  3 vacío.
+- Por dentro o por fuera solo cambian las figuras cerradas (y los textos); una
+  línea abierta va siempre centrada. La línea por fuera cuenta para el tamaño
+  automático del documento; la de dentro no.
+- Los extremos afectan a las líneas abiertas y a cada trazo de una discontinua.
+- Un 0 en el patrón es un punto, y solo se ve gracias al extremo redondo o
+  cuadrado. Con extremo recto (`'butt'`), Canvas y SVG no dibujarían nada;
+  Trazo lo dibuja como un cuadradito de un grosor, que resta del hueco
+  siguiente (`[0, 2]` se ve como `[1, 1]`), para que la línea nunca
+  desaparezca.
+
+## Biblioteca estándar
+
+Funciones de uso frecuente escritas en el propio Trazo, solo con el núcleo
+(`src/std/`):
+
+| Módulo | Funciones |
+|---|---|
+| Formas | `line`, `polyline`, `polygon`, `rect`, `roundRect`, `ellipse`, `circle`, `regularPolygon`, `star` |
+| Puntos y números | `lerp`, `polar`, `distance` |
+| Geometría | `segment`, `lineThrough`, `ray`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `circleAround`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
+| Color | `rgb`, `hsl` |
+| Azar | `random`, `pick` |
+
+```js
+fill("#f2cc8f");                    // estilo global: lo usan todas
+rect([40, 40], 140, 90);
+circle([290, 85], 50);
+circle([400, 85], 50, { fill: "teal" });  // estilo propio opcional, último parámetro
+```
+
+Cómo funciona:
+
+- **Son funciones normales**, no órdenes nuevas: la traza solo contiene
+  órdenes del núcleo, así que la escena, el pintado y los exportadores no
+  cambian al añadir funciones.
+- **Se cargan antes que tu código, en un ámbito exterior.** Puedes redefinir
+  cualquiera con una función tuya del mismo nombre sin romper las demás.
+- **Nunca se editan desde el visor.** Para ti, el círculo lo crea tu llamada
+  `circle(...)`: es lo que muestran el inspector y los errores (un error dentro
+  de la biblioteca se marca en tu línea). Supr borra esa llamada; arrastrar un
+  vértice que llega por parámetro (la esquina de `rect`, los extremos de
+  `line`) reescribe tu argumento; lo que calcula la biblioteca (los puntos de
+  un círculo) se explica y no se puede arrastrar.
+- **Convenciones** de cada función que dibuja: el estilo es el último
+  parámetro, opcional, y se pasa tal cual a `close(estilo)` / `end(estilo)`;
+  los vértices se pasan tal cual a `begin`/`lineTo` para que se puedan
+  arrastrar; se documenta con JSDoc, del que se generan el autocompletado y la
+  referencia F2.
+- **Tiradores declarados.** Cada función dice en su JSDoc qué argumentos se
+  manipulan en el visor (`src/core/handles.js` interpreta las etiquetas):
+
+  ```js
+  /**
+   * @handle c              el argumento c es un punto (círculo: centro)
+   * @handle r radius c     un número: distancia a c (círculo: radio)
+   * @handle ancho,alto size p   dos números: la esquina p + (ancho, alto)
+   * @handle puntos         una lista: cada [x, y] es un tirador
+   */
+  ```
+
+  También hay `dx`/`dy` (radios de la elipse) y un ángulo opcional para
+  `radius` (puede ser una expresión con otros argumentos, como
+  `-90+180/puntas` en `star`). Los números se ven como **rombos** y los puntos
+  como círculos. Al arrastrarlos se reescribe el argumento que escribiste, también
+  a través de tus funciones; si es un valor calculado, el tirador sale gris y
+  explica por qué. Mientras se ejecuta, se registran las llamadas del usuario a
+  estas funciones (argumentos y tramo de la traza que produjeron), aparte de la
+  traza.
+- `STD_VERSION` en `src/std/index.js` numera la biblioteca: un cambio de
+  comportamiento debe ir en una versión nueva.
+
+## Geometría de construcción
+
+Segmentos, rectas, semirrectas y circunferencias son **datos**: objetos
+`{ kind, a, b }` o `{ kind: 'circle', c, r }`. Las construcciones (paralela,
+perpendicular, mediatriz, proyección, simétrico, cortes, tangentes,
+circunferencia por tres puntos) las calculan a partir de tus puntos, así que al
+arrastrar esos puntos todo se recalcula y las relaciones se mantienen:
+
+```js
+const a = point(70, 340), b = point(300, 300), p = point(100, 130);
+const base = segment(a, b);
+const q = intersect(parallel(base, p), perpendicular(base, b));
+polygon([a, b, q, p]);          // trapecio rectángulo, siempre
+```
+
+- **No se pintan.** Es geometría de construcción: queda en la escena como guía
+  (`kind: 'guide'`). En el visor se ve en discontinua y se oculta con «Ver
+  construcción» (Vista). Se puede seleccionar, sale en el árbol con la etiqueta
+  «construcción» y muestra los tiradores de su llamada (la paralela, su punto `p`).
+  No cuenta para el tamaño del documento ni sale en el PNG.
+- **Se restringe como lo demás.** Un `segment()` o un `circleAround()` sirven de
+  apoyo para las restricciones: `keepOnCircle(p, circleAround(c, 60))`, una paralela
+  a un segmento de construcción…
+- **Crearla desde el visor.** Con **Construcción** (C) activado, Línea, Varias
+  líneas y Polígono crean puntos con nombre unidos por `segment()`, e Insertar
+  círculo crea un `circleAround()`. En Detalles, **Pasar a construcción** cambia
+  `line()` por `segment()` y `circle()` por `circleAround()`, quitando el estilo;
+  **Pasar a trazo** hace lo contrario.
+- Los puntos calculados (`midpoint`, `intersect`, …) son `point()` de la
+  biblioteca: se ven grises y no se arrastran; se mueven arrastrando los puntos
+  de los que dependen.
+- `line()` y `circle()` devuelven su entidad, así lo que dibujas también sirve
+  para construir.
+- Los segmentos y semirrectas solo se cortan dentro de su tramo; las rectas,
+  siempre. Con circunferencias puede haber dos cortes: `intersections()`
+  devuelve la lista.
+
+- `pointOn(e, t)` da un punto sobre una entidad (t = distancia con signo desde
+  su origen, o ángulo en una circunferencia). En el visor el punto **se
+  desliza**: arrastrarlo solo cambia `t`.
+- Arrastrar un punto parcialmente literal (`point(400, c.y)`, `[x * 2, 0]`)
+  mueve solo la coordenada literal.
+
+### Restricciones: el dibujo entero es un boceto
+
+Como en el boceto de un programa CAD, las relaciones se declaran y un **motor
+de restricciones** coloca los puntos para que se cumplan todas a la vez. Cada
+restricción es una línea de código, y da igual en qué parte del programa esté:
+
+```js
+const a = point(80, 220, { fixed: true });
+const b = point(280, 220);
+const c = point(190, 90);
+keepHorizontal(a, b);
+keepDistance(a, b, 200);
+keepDistance(b, c, 150);
+keepAngle([a, b], [a, c], -50);
+polygon([a, b, c]);
+```
+
+| Función | Qué mantiene |
+| --- | --- |
+| `keepHorizontal(a, b)` / `keepVertical(a, b)` | dos puntos a la misma altura / en la misma vertical; con un lado, `keepHorizontal(lado)` |
+| `keepCoincident(a, b)` | los dos puntos en el mismo sitio |
+| `keepDistance(a, b, d)` | distancia entre dos puntos (una circunferencia cuenta por su centro) o de un punto a un lado |
+| `keepAngle(lado1, lado2, grados)` | ángulo del primer lado al segundo (sentido horario, como `rotate`) |
+| `keepParallel(l1, l2)` / `keepPerpendicular(l1, l2)` | lados paralelos / perpendiculares |
+| `keepOnLine(p, lado)` / `keepOnCircle(p, c)` | el punto sobre la recta del lado / sobre la circunferencia |
+| `keepEqual(l1, l2)` | los dos lados miden lo mismo |
+
+Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)` o `lineThrough(p, q)`.
+
+**Cómo se ejecuta.** El programa corre dos veces:
+1. La primera recoge los puntos libres y las restricciones.
+2. El motor resuelve.
+3. La segunda dibuja con los puntos ya colocados.
+
+Por eso un bucle que mide `distance(a, b)` ve la distancia final aunque
+`keepDistance` esté más abajo. Si las restricciones cambian según dónde quedan
+los puntos (una restricción dentro de un `if` que mira una posición), se repite
+hasta cuatro veces y, si no se estabiliza, se avisa.
+
+**Puntos libres.**
+- **Libres:** los `point(x, y)` con los dos números escritos. Sus números son
+  la posición de partida.
+- **Fijos:** con `{ fixed: true }` no se mueven nunca.
+- **Calculados:** un punto que sale de otros (`midpoint(a, b)`,
+  `point(a.x, 40)`) no se puede restringir. El aviso dice que restrinjas los
+  puntos de los que sale.
+- **Literales sueltos:** un `[x, y]` escrito en una llamada tampoco. La
+  herramienta del visor le da nombre (`const p1 = point(x, y)`).
+
+**El motor** está en `src/core/solver.js`, es propio y no tiene dependencias:
+1. Busca la posición más cercana a la de partida que cumple todo, por
+   proyecciones sucesivas con mínimos cuadrados.
+2. Así un giro grande no estira los lados, y el punto que se arrastra pesa más
+   que los demás, de modo que son los otros los que se adaptan.
+3. Si no se puede cumplir todo, queda lo más cerca posible (Levenberg-Marquardt)
+   y marca en rojo las restricciones que no se cumplen.
+
+**Grados de libertad.** Se calculan con el núcleo de la jacobiana en la
+solución:
+- Un punto definido del todo se pinta en verde.
+- Al pasar por encima de un punto, el aviso dice cuántos grados de libertad le
+  quedan.
+- El grupo Restricciones del árbol dice cuántos le quedan al dibujo.
+
+**El código muestra lo que se ve.** Al soltar un arrastre, aplicar una
+restricción o cambiar un valor desde el visor o Detalles, las posiciones
+resueltas se escriben en los `point(x, y)`. Un solo Ctrl+Z deshace la
+edición y esa escritura. Mientras escribes en el editor no se toca nada.
+
+### Restricciones desde el visor
+
+- **Barra.** La sección **Restricciones** tiene un botón por relación. Pulsas,
+  por ejemplo, Perpendicular, eliges los dos lados y la línea `keep…()` se
+  escribe al momento, detrás de la última definición que usa.
+  - Si eliges algo que no vale (un punto para Paralela), lo dice y no lo coge.
+  - Sigue activa para aplicar otra; un segundo clic en el botón la apaga.
+- **Valor medido.** Distancia y ángulo se escriben con el valor que miden en ese
+  momento, así que añadir una cota no mueve nada. Luego se cambia el número.
+- **Qué se mueve.** Como en un CAD, lo que manda se queda quieto y se adapta lo
+  demás: el segundo elemento elegido, o el punto que se pone sobre una recta o una
+  circunferencia.
+- **Fijo** añade `{ fixed: true }`; otra vez, lo quita.
+- **Liberar** quita todas las restricciones de un punto.
+
+| Selección | Restricciones | Código |
+| --- | --- | --- |
+| un lado | Horizontal, Vertical | `keepHorizontal([a, b])` |
+| dos lados | Paralela, Perpendicular, Ángulo, Misma longitud | `keepParallel([a, b], [c, d])`, `keepAngle([a, b], [c, d], 30)`, `keepEqual([a, b], [c, d])` |
+| punto + lado | Sobre la recta, Distancia a la recta | `keepOnLine(p, [a, b])`, `keepDistance(p, [a, b], 40)` |
+| punto + circunferencia | Sobre la circunferencia | `keepOnCircle(p, k)` (si la circunferencia no tiene nombre, recibe uno: `const k1 = circle(…)`) |
+| dos puntos (o centros) | Coincidentes, Misma altura, Misma vertical, Distancia | `keepCoincident(a, b)`, `keepHorizontal(a, b)`, `keepDistance(a, b, 120)` |
+| un punto | Fijo, Liberar | `point(x, y, { fixed: true })` / quita sus `keep…()` |
+
+**Árbol de la escena.** Arriba del árbol, el grupo **Restricciones** lista todas
+las restricciones, con su valor, lo que relacionan, su línea y si se cumplen.
+- Al elegir una, se resaltan sus puntos y su cota en el visor.
+- **Detalles** muestra su ficha: el valor (editable), lo que relaciona, si se
+  cumple y un botón para quitarla.
+- Supr la quita.
+
+**Cotas.** Distancias y ángulos se dibujan en el visor como en un plano: una
+línea con flechas y el valor, o un arco con los grados en el cruce de los dos
+lados.
+- Con Seleccionar, un clic en el valor elige la restricción y abre un campo.
+  Intro escribe el número en el código, Esc cancela y Ctrl+Z deshace.
+- Se colocan como en un plano: las distancias, por fuera de la figura (si dos
+  cotas se pisan, una se aleja); las cortas, con las flechas por fuera. La
+  distancia de un punto a una recta va sobre la perpendicular, con la recta
+  prolongada a trazos si hace falta. El ángulo, en el vértice y entre los dos
+  lados. El botón Ángulo, si los lados se tocan, los orienta desde el vértice
+  común para medir el ángulo interior (`keepAngle([b, a], [b, c], 120)`).
+- La cota se ve en rojo si la restricción no se cumple y en gris si su valor se
+  calcula (`k * 10`).
+- Vista → Cotas (D) las oculta.
+
+**Construcciones.** Siguen disponibles `pointOn(…)` y las construcciones de la
+biblioteca (`parallel`, `perpendicular`, `circleAround`, `offset`,
+`angledLine`…). Son geometría por código, calculada en orden, útil para dibujos
+generados. Sus números también aparecen como cotas y en Detalles.
+
+**Límites.**
+- La herramienta del visor solo escribe restricciones en el nivel superior del
+  programa. Las de bucles y funciones se resuelven, pero no se editan desde el
+  visor.
+- Tampoco relaciona elementos con transformaciones distintas (`translate`,
+  `rotate`).
+- Las restricciones se miden en las coordenadas en que se escriben los puntos:
+  dentro de un `scale(2)`, una distancia de 50 se ve como 100.
+- Todavía no hay tangencias ni radios variables.
+
+## Texto
+
+`textBox(caja, texto, opciones)` reparte un texto en una caja y **devuelve sus
+medidas**, para colocar lo siguiente a partir de ellas. `measureText(...)`
+calcula lo mismo sin dibujar. `text(pos, texto, opciones)` (biblioteca
+estándar) es texto sin caja: pasa un punto como caja.
+
+- **Caja**: `[x, y, ancho, alto]` o `{x, y, w, h}`. Ancho o alto `null`:
+  automático. Un punto `[x, y]`: texto sin caja (sin saltos automáticos, la
+  `y` es la línea base).
+- **Por defecto respeta el tamaño.** Si no cabe, se dibuja entero aunque se
+  salga, el visor pone una marca roja en la esquina de la caja y la consola
+  explica por qué. El tamaño solo cambia con `fit`.
+
+| Opción | Valores (por defecto en negrita) |
+|---|---|
+| `family` | **`'sans'`** (Inter), `'serif'` (Source Serif 4), `'condensed'` (Roboto Condensed), `'mono'` (JetBrains Mono) |
+| `size`, `weight`, `style` | **16**; **400** o 700 (`'bold'`); **`'normal'`** o `'italic'` |
+| `lineHeight`, `letterSpacing`, `paragraphSpacing` | **1.2** (× tamaño); **0** y **0** (en em: se escalan con `fit`) |
+| `padding` | **0**, `[vertical, horizontal]` o `[arriba, derecha, abajo, izquierda]` |
+| `wrap` | **`'word'`** (no parte palabras; `'none'` si no hay ancho), `'anywhere'`, `'none'` (solo `\n`) |
+| `maxLines` | **`null`**; pasarse cuenta como «no cabe» |
+| `align` | **`'left'`**, `'center'`, `'right'`, `'justify'` (salvo la última línea de cada párrafo) |
+| `valign` | **`'top'`**, `'middle'`, `'bottom'`, `'baseline'` (por defecto con un punto como caja) |
+| `fit` | **`'none'`**; `'shrink'`: el mayor tamaño ≤ `size` que cabe (≥ `minSize`, por defecto `size / 2`); `'fit'`: el mayor entre `minSize` y `maxSize` (por defecto, el alto de la caja). Pasos de 0,5 px |
+| `overflow` | **`'visible'`** (se sale), `'clip'` (solo las líneas completas que caben, recortadas en la caja), `'ellipsis'` (termina en «…») |
+| `markup` | **`false`**; `true`: marcado dentro del texto (ver debajo) |
+| `icons` | **`{}`**; iconos para `{:nombre:}`: `{ nombre: (caja, info) => …, otro: { draw, width } }` (ver debajo) |
+| `warn` | **`true`**: avisar en la consola cuando no cabe |
+| `fill`, `stroke`, `strokeWidth` | relleno: el de `fill()` (negro si nunca se llamó); **sin contorno**: el texto no hereda `stroke()` |
+
+`\n` empieza un párrafo; varios espacios cuentan como uno; se corta en los
+espacios y después de `-`, `–` y `—`. `\u00a0` es un espacio que no se rompe
+y `\u00ad` un guion que solo se ve si se corta ahí. `font({...})` fija la
+tipografía para los textos siguientes y se guarda con `push()` / `pop()`.
+
+**Marcado** (`markup: true`): estilos dentro de un mismo texto, sin partirlo
+en varias cajas. Las marcas abren y cierran; `\` delante escribe una marca
+tal cual (en una cadena de JS, `"\\*"`). Sin `markup`, todo es literal.
+
+| Marcado | Resultado |
+|---|---|
+| `**texto**` | negrita (cambia a la cara negrita, con sus medidas) |
+| `*texto*` | cursiva |
+| `~~texto~~` | tachado |
+| `__texto__` | subrayado |
+| `{color\|texto}` | color, p. ej. `{#c0392b\|3 monedas}`; se puede anidar |
+| `{:nombre:}` | icono definido en `icons` |
+
+Las rayas siguen a cada tramo (un espacio solo se subraya si está dentro de
+la marca). Una marca sin cerrar llega hasta el final y se avisa. `rest`
+conserva el marcado, así lo que no cabe sigue igual en otra caja.
+
+**Iconos**: `{:moneda:}` en el texto se dibuja con la función de
+`icons.moneda`. Cuenta como una letra de 1 em de ancho (o `width` em),
+así que se mide, salta de línea con la palabra a la que va pegado y
+respeta la alineación. Después de maquetar, `textBox` llama a la función
+con su caja `{ x, y, w, h, cx, cy }` (1 em de alto, centrada a la altura
+de las mayúsculas) y `info` (`name`, `size`, `color` del texto en ese
+punto, `line`, `index`). Cada llamada va entre `push()` y `pop()` y lo que
+dibuja son objetos normales: se seleccionan y editan en el visor.
+`measureText` los mide pero no los dibuja. Un nombre sin definir se
+escribe tal cual y se avisa.
+
+```js
+const iconos = {
+  moneda: (c, info) => { fill("#e0b000"); circle([c.cx, c.cy], c.h * 0.42); },
+  espada: { width: 1.4, draw: (c, info) => { fill(info.color); rect(c, c.w, c.h * 0.2); } },
+};
+textBox([20, 20, 300, 80], "Gana 2 {:moneda:} y roba una carta", { markup: true, icons: iconos });
+```
+
+El resultado tiene `size` (final), `shrunk`, `fits`, `overflow`,
+`truncated`, `rest` (lo que no se ha dibujado, para seguir en otra caja),
+`lineCount`, `lines` (`{ text, x, y, width }`, `y` en la línea base),
+`bounds` (lo que ocupa), `box` (la caja útil) y `end` (final de la última
+línea).
+
+```js
+const titulo = textBox([20, 20, 280, null], nombre, { size: 24, weight: "bold", maxLines: 2, fit: "shrink" });
+textBox([20, titulo.bounds.y + titulo.bounds.h + 8, 280, 120], reglas, { fit: "shrink", minSize: 10 });
+```
+
+**Cómo se mide.** Las fuentes van incluidas (licencia SIL OFL, paquetes
+`@fontsource`). `scripts/build-fonts.mjs` extrae de ellas avances,
+interletraje y contornos a `src/fonts/`. El maquetador mide con esas tablas,
+no con el navegador, así el resultado es el mismo en el visor, el PNG y los
+tests, y cada letra se dibuja como un trazo de Bézier. De momento cubren
+latín básico y Latín-1 (todo el español) y la tipografía habitual («»
+“” — … €); un carácter que falte se dibuja como «?» y se avisa. Sin
+ligaduras.
+
+## Ejemplos
+
+El botón **Ejemplos** (Mayús+O) carga uno de estos: Montañas al atardecer,
+Texto, Geometría, Biblioteca estándar, Primeros pasos, Casitas, Rosetón y Noche estrellada. Sustituye el código del
+editor; Ctrl+Z vuelve al código anterior. Están en `src/examples.js`.
+
+## Funciones del usuario
+
+Las funciones nunca se modifican ni se borran por gestos del visor:
+
+- **Supr** sobre algo dibujado por una función borra la **llamada** (la más
+  externa, si hay funciones dentro de funciones), nunca la función.
+- Si un color o un vértice llega por un **parámetro**, el inspector lo sigue
+  hasta el argumento de la llamada: `montana([-40, 400], [120, 230], [300, 400], "#b5838d")`.
+  Cambiar el color «en el origen» o arrastrar la cima reescribe ese argumento y
+  solo afecta a lo que dibuja esa llamada.
+- Si la función recibe el **estilo como parámetro** y lo pasa a `close(estilo)`,
+  «Solo este objeto» escribe el estilo en la llamada (`circulo(sol, 62, { fill: … })`).
+  Si no lo recibe, lo escribe dentro de la función y afecta a todas sus
+  llamadas; el inspector avisa.
+- Un literal escrito dentro del cuerpo (como el `fill("#fffaf2")` de la nieve)
+  es el origen de todo lo que dibuja la función: el inspector avisa de a
+  cuántos objetos afecta.
+
+## Qué se puede hacer
+
+- **Seleccionar** un objeto con un clic: el inspector muestra de qué línea
+  viene, por qué funciones se llegó a él y en qué vuelta de bucle se creó.
+  Cambia su relleno, línea, grosor, discontinua, extremos, esquinas o posición de la línea **solo en este objeto** (añade
+  `{ fill: ... }` a la llamada) o **en el origen** (cambia el `fill(...)` que lo
+  define, avisando de a cuántos objetos afecta).
+- **Arrastrar puntos**: `point(80, 320)`, `[x, y]` o `{x, y}` escritos con
+  números se convierten en tiradores; al arrastrar se reescriben los números.
+  Todo el arrastre se deshace con un solo Ctrl+Z.
+- **Imán a la geometría.** Al dibujar o arrastrar un punto, el cursor se pega
+  a vértices, centros, puntos medios e intersecciones (segmento–segmento,
+  segmento–círculo, círculo–círculo) de lo ya dibujado, con una marca naranja
+  que dice a qué se ha pegado. Si el destino es un punto con nombre se escribe
+  el nombre (`segment(a, b)`, `midpoint(a, b)`) en vez de números, así lo nuevo
+  queda unido a lo anterior. Alt lo suspende mientras se pulsa; Mayús+S lo
+  apaga. Tiene prioridad sobre la rejilla.
+- **Mover la forma entera.** Arrastrar el cuerpo de una forma (no un tirador)
+  la desplaza: se reescriben todos sus puntos en el código, como un único paso
+  de deshacer. Si algún punto es calculado, se avisa de por qué no se puede.
+  En el móvil hay que seleccionarla antes, para no confundirlo con mover la
+  vista.
+- **Selección múltiple.** Mayús, Ctrl o Cmd + clic (en el visor o en el árbol)
+  añade o quita objetos; Mayús + arrastrar en el fondo selecciona con un
+  recuadro; Ctrl+A, todo. Mover, Supr y Relleno/Trazo actúan sobre todos a la
+  vez, con un solo Ctrl+Z.
+- **Mis dibujos.** Varios dibujos guardados en el navegador (se guardan solos
+  mientras se escribe). Clic en el nombre que hay junto a «Trazo», o Mayús+D:
+  nuevo, abrir otro, renombrar (F2), duplicar, borrar con confirmación y
+  «Recuperar» el último borrado, abrir un `.js` del disco (también soltándolo
+  en la ventana) y guardar el actual como `.js`. Los ejemplos se abren como un
+  dibujo aparte, sin pisar el tuyo.
+- **Deshacer.** Ctrl+Z y Ctrl+Mayús+Z (o Ctrl+Y) funcionan también desde el
+  visor, no solo en el editor.
+- **Barra de herramientas**, de izquierda a derecha: dibujos y ejemplos, ejecución;
+  edición (Seleccionar, Eliminar); **Dibujo**, con lo básico y la biblioteca
+  estándar juntos; **Estilo** (Relleno y Trazo); **Restricciones**, un botón
+  por relación; vista, exportar y, al fondo, ayuda y ajustes.
+- **Relleno y Trazo.** Abren una ventanita con el color (o ninguno) y, en
+  Trazo, el grosor, la discontinua (patrones habituales o escrita a mano, como
+  `3, 2`), los extremos, las esquinas, la posición de la línea y una vista
+  previa. Con un objeto seleccionado, cada cambio se escribe al momento en su
+  estilo propio (`polygon(…, { dash: [3, 2] })`). Sin selección, «Escribir en
+  el código» añade `stroke(…)`, `dash(…)`, `lineJoin(…)`… donde está el cursor,
+  así afectan a lo que se dibuje después. Detalles también tiene estas
+  propiedades, con la opción de cambiarlas en el origen.
+- **Formas de dibujar (desplegable).** Los botones de dibujo con una flecha al
+  lado tienen otras formas de dibujar lo mismo; el botón recuerda la última
+  elegida. Los iconos son de dos colores: la forma en el color del texto y, en
+  azul, los puntos que se marcan con los clics (luego, sus tiradores).
+
+  | Botón | Formas | Clics |
+  | --- | --- | --- |
+  | Líneas | Línea (L), Varias líneas (M), Polígono (G) | dos; uno por punto |
+  | Rectángulos | Rectángulo (B) · desde el centro · redondeado | dos esquinas · centro y esquina |
+  | Círculos | Desde el centro (O) · por tres puntos · por el diámetro · elipse | centro y borde · tres del borde · dos extremos · centro y esquina |
+  | Polígonos regulares | Polígono regular · estrella | centro y vértice (o punta) |
+  | Textos | Texto (T) · caja de texto | uno · dos esquinas |
+
+  Mientras se dibuja se ve la forma a trazos. El código es el de la biblioteca:
+  `rect`, `rectCenter` (centrado; su tirador de tamaño no mueve el centro),
+  `roundRect`, `circle`, `ellipse`, `regularPolygon`, `star`, `text`,
+  `textBox`. El círculo por tres puntos escribe los tres `point()` y
+  `circleThrough()`, de modo que se arrastran los puntos y el círculo los
+  sigue; el del diámetro usa `midpoint` y `distance`. Con **Construcción** (C),
+  rectángulos y polígonos se escriben como puntos con nombre y `segment()`, y
+  los círculos como `circleAround()` o `circleThrough()`.
+- **Punto, Línea, Varias líneas y Polígono**: hacer clic en el
+  visor inserta el código (`point`, o un trazo `begin … end()` /
+  `begin … close()`) después de la sentencia en la que está el cursor, y lo
+  creado queda seleccionado. Varias líneas y Polígono añaden un `lineTo` por
+  clic; **Intro** (o doble clic) termina y pone `end()` o `close()` (no hace
+  falta volver al primer punto), Retroceso quita el último punto y Esc cancela.
+- **Rejilla** de tamaño configurable y **Ajustar** a la rejilla al crear o
+  arrastrar puntos (Alt lo invierte mientras se pulsa).
+- **Reglas** arriba y a la izquierda (Mayús+R), en unidades del documento: se
+  adaptan al zoom, sombrean el tramo del documento y marcan el puntero.
+- **Líneas guía** escritas en el código: `guideX(x)` (vertical) y `guideY(y)`
+  (horizontal), en coordenadas del documento. Arrastrar desde una regla añade
+  la llamada (junto a las demás guías, o tras `size()`); arrastrar la guía
+  cambia su número; soltarla sobre la regla borra la línea; doble clic permite
+  escribir la posición. Todo se deshace con Ctrl+Z. Como con los puntos, solo
+  se tocan literales: `guideX(w / 2)` o las guías creadas en un bucle se ven
+  pero se cambian en el código. Con el ajuste activado, los puntos (al crearlos
+  o arrastrarlos) se pegan a ellas. No se pintan ni salen en el PNG. En Ajustes
+  se pueden ocultar, bloquear o quitar todas.
+- **Puntos visibles solo con su forma seleccionada.** La opción **Ocultos**
+  muestra la geometría oculta: puntos que no forman parte de ninguna forma.
+- **Árbol de la escena** encima de los detalles: los objetos agrupados según
+  el código que los dibujó. Cada llamada a una función tuya es un grupo
+  (`carta()`), cada bucle otro con una entrada por vuelta (`for` → `#0`,
+  `#1`…), y las llamadas de una función pasada a `forEach`, `map`… se reúnen
+  igual (`forEach(…)` → `#0`…). Un grupo con un solo objeto no ocupa un nivel:
+  el objeto lleva su nombre como etiqueta («Rectángulo `marco()`»). Lo de
+  dentro de la biblioteca (`circle`, `text`…) es un único objeto. Cada fila
+  muestra el tipo, el nombre de la variable si lo hay (`const sol = …`), un
+  extracto de los textos y la línea. Clic en un objeto: se selecciona (y al
+  seleccionar en el visor, el árbol se despliega hasta él). Clic en un grupo:
+  se resaltan todos sus objetos. Doble clic o Intro: va a la línea. Flechas
+  para moverse; → y ← despliegan y pliegan. Se puede plegar y cambiar de alto.
+- **Panel de detalles** plegable, que se abre al seleccionar, hecho entero con
+  [Tweakpane](https://tweakpane.github.io/docs/) (y su plugin *essentials* para
+  el selector de modo), con el estilo plano de la app (secciones sin tarjetas
+  ni sangrías, enlaces al código, notas a todo el ancho). El nombre del objeto
+  va en la cabecera («Detalles · circle()») y debajo hay tres secciones que
+  recuerdan si las pliegas:
+  - **Origen**: qué línea y qué llamadas crearon el objeto (botones que llevan
+    a la línea), avisos de función y de bucle e identidad del objeto.
+  - **Geometría**: un control a medida para cada tipo de forma. *Línea*
+    (extremos, y longitud y ángulo, que mueven el extremo `b`), *sucesión de
+    líneas* y *polígono* (carpeta de vértices, perímetro, área),
+    *circunferencia* (centro, radio, diámetro), *rectángulo*, *punto*… Cada punto
+    es un control 2D con selector. Los parámetros que son números escritos en
+    el código se editan aquí y el cambio va al código, como al arrastrar.
+  - **Estilo**: relleno, línea y grosor; «cambiar en» este objeto o en el
+    origen; de dónde viene cada valor (botón a su línea) y a cuántos objetos
+    afecta el cambio.
+
+  Lo que no se puede cambiar (un valor calculado como `r * 2`, una coordenada
+  de `point(c.x, 40)`, las medidas derivadas, la caja que ocupa, las
+  transformaciones) sale **en gris con un candado**: al pulsarlo se abre debajo
+  una fila «por qué» con el motivo, y el valor sigue a la vista. La carpeta *Calculado* recoge la caja y
+  los `translate`/`rotate`/`scale` que afectan al objeto (clic para ir a su
+  línea).
+- **Ayuda rápida** con los gestos y atajos (botón o tecla `?` en el visor).
+- **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
+  que genera (también si es una llamada a una función tuya, como `montana(...)`).
+- **Selector de color** en cualquier cadena de color del código.
+- **Exportar a PNG** (1×, 2×, 4×, en Ajustes).
+- **Sin `size()`** el lienzo ocupa todo el visor y el PNG se ajusta a lo
+  dibujado más un margen configurable en Ajustes (la zona se ve con un borde
+  discontinuo). **Fondo blanco** por defecto.
+- **Eliminar** la forma seleccionada con Supr: borra su sentencia del código
+  (todas las de un trazo, de `begin` a `end`/`close`; la llamada si la dibujó
+  una función). Ctrl+Z la recupera.
+- **Barra de iconos** (Phosphor, un solo color) agrupada con separadores; al
+  pasar el ratón se ve el nombre y el atajo de teclado.
+- **Apariencia**: tema oscuro, claro o del sistema, alto contraste y modo de
+  texto e iconos grandes.
+- **Móvil**: en pantallas estrechas hay pestañas abajo (Código, Dibujo,
+  Detalles). En **Código** el dibujo queda en la mitad de arriba y el código en
+  la de abajo. Tocar el código mueve el cursor sin sacar el teclado; el botón
+  redondo de teclado lo abre y lo cierra. Con el teclado abierto la app se
+  ciñe a la parte visible: el código gana sitio y la línea del cursor sigue a
+  la vista; un punto en la pestaña avisa de una selección
+  o de un error. En el visor: pellizco para zoom, dos dedos para mover, un dedo
+  arrastrando mueve la vista también con una herramienta activa, y los puntos
+  se ponen al levantar el dedo. Varias líneas y Polígono se terminan con el
+  botón **Terminar** (o doble toque), sin teclado. Radios de toque más grandes
+  y la barra de herramientas en una fila desplazable.
+- **Insertar** (N; su botón está oculto por defecto): un menú con todos los
+  componentes de la biblioteca estándar. Cada uno se escribe detrás de la línea del cursor con valores de
+  ejemplo, centrado en lo que se ve del dibujo, y queda seleccionado.
+- **Barra de herramientas configurable** (Ajustes → Barra de herramientas):
+  muestra u oculta secciones enteras o botones sueltos; se recuerda. Los atajos
+  funcionan aunque el botón esté oculto, y Ajustes siempre queda a la vista.
+- **Ventanas (escritorio)**: en el centro, **Código** y **Dibujo**, cada uno
+  con su cabecera (el dibujo indica su tamaño). A la derecha, el **lateral**
+  con los paneles abiertos apilados (**Escena** y **Detalles**) y, en el borde,
+  la **barra de actividad**: un botón por panel (Escena E, Detalles I,
+  Consola Ctrl+J), maximizar el dibujo (Mayús+F) y el menú **Disposición**.
+  La **consola** va bajo el código, con su cabecera (cuenta errores, avisos y
+  mensajes) y botón de cerrar. Todos los paneles se cierran con su ✕ y se
+  vuelven a abrir desde la barra. **Disposición** ofrece tres disposiciones
+  rápidas (*Dividido*, *Código*: sin lateral y más ancho para escribir,
+  *Diseño*: dibujo grande con los paneles) y **maximizar** el dibujo o el
+  código (también con doble clic en su cabecera o su botón; otra vez,
+  restaura) e **intercambiar** código y dibujo. Todo es redimensionable y se
+  recuerda.
+
+| Atajo | Acción | Atajo | Acción |
+|---|---|---|---|
+| Ctrl+Intro | Ejecutar | Mayús+A | Ejecutar al escribir |
+| V / P / L / M / G | Seleccionar / Punto / Línea / Varias líneas / Polígono | F | Encuadrar |
+| Supr | Eliminar la selección | Intro | Terminar varias líneas o polígono |
+| R | Rejilla | S | Ajustar a la rejilla (Alt invierte) |
+| H | Geometría oculta | Mayús+E | Exportar PNG |
+| Mayús+R | Reglas | K | Restricción (elegir después) |
+| Ctrl+J | Consola | I | Detalles |
+| E | Escena (árbol) | Mayús+F | Maximizar / restaurar el dibujo |
+| N | Insertar un componente | ? | Ayuda rápida |
+| F2 | Referencia de la API | D | Cotas de las restricciones |
+| Ctrl+, | Ajustes | Esc | Cancelar / deseleccionar |
+
+## Arquitectura
+
+```
+código ──instrument──▶ código instrumentado ──Worker/runtime──▶ TRAZA ──buildScene──▶ ESCENA
+  ▲                         (+ tabla de nodos)                (repr. intermedia)          │
+  │                                                                                       ├─▶ visor (Canvas 2D)
+  └──────────── edits.js: cambios mínimos de texto ◀── viewer / inspector ◀───────────────┤
+                                                                                          └─▶ exportadores (PNG, …)
+```
+
+| Módulo | Papel |
+|---|---|
+| `src/core/instrument.js` | Analiza con Acorn y reescribe `f(...)` como `__w(id, f)(...)`, marca los bucles y la entrada y salida de las funciones del usuario. Solo inserta texto, sin saltos de línea: las líneas no cambian. |
+| `src/core/program.js`, `src/std/` | Biblioteca estándar: se instrumenta una vez (nodos marcados `__lib`) y se une al código del usuario; sitúa sus errores en la línea del usuario. |
+| `src/core/constraints.js` | Restricciones desde el visor: qué relaciones caben y cómo se escriben (o quitan) las líneas `keep…()`. |
+| `src/core/solver.js` | Motor de restricciones: resuelve el boceto, detecta conflictos y cuenta grados de libertad. |
+| `src/core/sketch.js` | Lista de restricciones, cotas y escritura de las posiciones resueltas en los `point(x, y)`. |
+| `src/core/guidelines.js` | Líneas guía (`guideX` / `guideY`): dónde se inserta una nueva, qué literal cambia al moverla y qué sentencia se borra al quitarla. |
+| `src/core/handles.js` | Tiradores declarados (`@handle` en el JSDoc de la biblioteca): dónde se dibujan y qué argumento reescribe cada arrastre. |
+| `src/core/runtime.js` | La API mínima (`fill`, `begin`, `point`, …). No dibuja: **añade acciones a la traza** con `loc` (nodo del código), `stack` (llamadas del usuario), `iter` (vueltas de bucle) y `sc` (ámbito: función, bucle o vuelta, anidados en orden real; solo se guardan los que dibujan algo). `Math.random()` tiene semilla, así cada ejecución es idéntica. |
+| `src/core/scene.js` | Reproduce la traza → objetos con geometría local, matriz, estilo resuelto y `from`: de qué acción viene cada valor. Identidad estable `origen>…|bucle:vuelta`. |
+| `src/core/edits.js` | Traduce gestos en cambios `{start, end, text}`: mover literales, estilo local/origen, insertar sentencias. Si no se puede (valor calculado), lo explica. |
+| `src/core/text.js` | Maquetación de texto (saltos, `fit`, `overflow`, alineación) con las métricas precalculadas. Sin imports: se incrusta en el Worker. |
+| `src/core/glyphs.js`, `src/fonts.js`, `src/fonts/` | Contornos de las letras (cargados bajo demanda por cara) y métricas que se envían al Worker. Se generan con `scripts/build-fonts.mjs`. |
+| `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
+| `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras). |
+| `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
+| `src/worker.js`, `src/runner.js` | Ejecución aislada, límite de tiempo, solo la última petición. |
+| `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
+| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (el panel de detalles usa Tweakpane). |
+
+### Pensado para Lottie
+
+La escena guarda las transformaciones como valores (no aplicadas a las
+coordenadas) y todas las figuras como trazos de Bézier cúbicas: la misma
+estructura que las capas de forma de Lottie. Un
+exportador nuevo es un módulo `src/export/lottie.js` registrado en
+`src/export/index.js`.
+
+## Límites actuales
+
+- Si un valor es calculado (`begin([x * 2, 0])`, `entre(cima, der, 0.28)`),
+  no se puede editar en su origen ni arrastrar; se puede cambiar con "Solo
+  este objeto". Los parámetros se siguen hasta la llamada solo si no se
+  reasignan dentro de la función.
+- Cambiar un único objeto de los generados por un bucle no está soportado
+  (el inspector avisa de cuántos objetos afecta).
+- No hay gradientes todavía. El texto aún no tiene herramientas en el
+  visor: se escribe en el código.

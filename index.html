@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#1e1f23" />
+    <title>Trazo</title>
+    <meta
+      name="claude:search"
+      content="Editor de imágenes por código: escribes JavaScript a la izquierda con una API mínima de dibujo (trazos begin/lineTo/curveTo/end/close) y ejemplos para cargar y ves el resultado a la derecha sobre una rejilla. Seleccionar un objeto muestra la línea que lo creó y permite cambiar su color; arrastrar puntos reescribe los números del código. Barra de iconos, temas claro, oscuro y de alto contraste. Parecido a p5.js o Processing con edición gráfica bidireccional, exporta a PNG."
+    />
+  </head>
+  <body>
+    <header id="toolbar" role="toolbar" aria-label="Barra de herramientas"></header>
+
+    <main>
+      <section class="left" aria-label="Código">
+        <div class="pane-head area-head" id="code-head">
+          <span class="pane-title">Código</span>
+          <span class="pane-info" id="code-info"></span>
+          <span class="pane-actions">
+            <button type="button" class="icon-btn small max-btn" data-max="code" aria-label="Maximizar el código" data-tip="Maximizar el código" data-icon="maximize"></button>
+          </span>
+        </div>
+        <div id="editor"></div>
+        <div id="split-console" class="splitter h" role="separator" aria-orientation="horizontal" aria-label="Redimensionar la consola"></div>
+        <div id="console-pane">
+          <div class="pane-head">
+            <span class="pane-title">Consola</span>
+            <span class="pane-info" id="console-info"></span>
+            <span class="pane-actions">
+              <button type="button" id="console-close" class="icon-btn small" aria-label="Cerrar la consola" data-tip="Cerrar la consola" data-key="Ctrl+J" data-icon="close"></button>
+            </span>
+          </div>
+          <div id="console"></div>
+        </div>
+        <button id="kbd-toggle" type="button" class="icon-btn" aria-pressed="false" aria-label="Abrir el teclado" data-icon="keyboard"></button>
+      </section>
+      <div id="split" class="splitter v" role="separator" aria-orientation="vertical" aria-label="Redimensionar el editor"></div>
+      <section class="right" aria-label="Dibujo">
+        <div class="pane-head area-head" id="view-head">
+          <span class="pane-title">Dibujo</span>
+          <span class="pane-info" id="view-info"></span>
+          <span class="pane-actions">
+            <button type="button" class="icon-btn small max-btn" data-max="view" aria-label="Maximizar el dibujo" data-tip="Maximizar el dibujo" data-key="Mayús+F" data-icon="maximize"></button>
+          </span>
+        </div>
+        <div id="viewer"></div>
+        <div id="draw-bar" role="group" aria-label="Trazo en curso" hidden>
+          <span id="draw-count"></span>
+          <button id="draw-undo" type="button">Quitar último</button>
+          <button id="draw-cancel" type="button">Cancelar</button>
+          <button id="draw-finish" type="button" class="primary">Terminar</button>
+        </div>
+        <div id="cons-bar" role="group" aria-label="Restricción" hidden>
+          <span id="cons-text"></span>
+          <span id="cons-actions"></span>
+        </div>
+        <div id="quick-help" hidden>
+          <div class="qh-head"><b>Ayuda rápida</b><button id="quick-close" class="icon-btn" aria-label="Cerrar" data-icon="close"></button></div>
+          <dl>
+            <dt>Clic en una forma</dt><dd>Seleccionarla: se ven sus puntos y sus detalles</dd>
+            <dt>Arrastrar un punto</dt><dd>Cambia los números del código (azul: se puede; gris: valor calculado)</dd>
+            <dt>Reglas</dt><dd>Arrastra desde una regla para crear una línea guía (escribe <code>guideX(x)</code> / <code>guideY(y)</code>); arrástrala a la regla para quitarla, doble clic para escribir su posición · Mayús+R oculta las reglas</dd>
+            <dt>Restricciones</dt><dd>El dibujo es un boceto: keepDistance, keepAngle, keepHorizontal… en cualquier línea, y un motor coloca los puntos libres (point(x, y) con números) para cumplirlas. En la barra, un botón por relación: elige los elementos y se escribe al momento, con el valor medido. Salen en el árbol (Restricciones) y como cotas: clic en el valor para cambiarlo, Supr para quitarla. Verde: punto definido del todo; rojo: no se cumple</dd>
+            <dt>Rombo</dt><dd>Tirador de un número (radio, ancho×alto…): arrástralo y cambia ese argumento</dd>
+            <dt>H</dt><dd>Geometría oculta: puntos y guías de construcción (paralelas, cortes…)</dd>
+            <dt>Rueda · pellizco</dt><dd>Zoom (en el móvil, dos dedos también mueven la vista)</dd>
+            <dt>Arrastrar el fondo</dt><dd>Mover la vista (también Espacio + arrastrar)</dd>
+            <dt>V · P · L · M · G · B · O · T · C</dt><dd>Seleccionar · Punto · Línea · Varias líneas · Polígono · Rectángulo · Círculo · Texto · Construcción</dd>
+            <dt>Flecha junto a un botón</dt><dd>Otras formas de dibujar lo mismo: rectángulo desde el centro o redondeado, círculo por tres puntos o por el diámetro, elipse, estrella, caja de texto… El botón recuerda la última. En los iconos, los puntos azules son los clics que hay que dar. N abre el menú Insertar</dd>
+            <dt>Relleno · Trazo</dt><dd>Color, grosor, discontinua (en veces el grosor: <code>3, 2</code> es 3 dibujado y 2 vacío), extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera. Con selección se escribe en el objeto; sin ella, en el código donde está el cursor</dd>
+            <dt>Imán</dt><dd>Al dibujar o arrastrar, el cursor se pega a vértices, centros, puntos medios y cruces de lo ya dibujado (se ve una marca naranja con su nombre). Si el punto tiene nombre, se escribe el nombre. Alt lo suspende; Mayús+S lo apaga</dd>
+            <dt>Arrastrar una forma</dt><dd>La mueve entera: cambian todos sus puntos en el código (en el móvil, primero selecciónala)</dd>
+            <dt>Mayús/Ctrl + clic · Mayús + arrastrar</dt><dd>Añadir o quitar de la selección · seleccionar con un recuadro. Ctrl+A selecciona todo. Mover, borrar y Relleno/Trazo actúan sobre todos</dd>
+            <dt>Mis dibujos</dt><dd>Clic en el nombre junto a Trazo (o Mayús+D): varios dibujos guardados en el navegador, con nuevo, renombrar, duplicar, borrar (y recuperar), abrir y guardar .js. Los ejemplos se abren como dibujo aparte; soltar un .js en la ventana lo abre</dd>
+            <dt>Ctrl+Z · Ctrl+Mayús+Z</dt><dd>Deshacer y rehacer, también desde el visor</dd>
+            <dt>Botones</dt><dd>Pasa el ratón por encima para ver su nombre y su atajo</dd>
+            <dt>Línea</dt><dd>Dos clics: begin … lineTo … end()</dd>
+            <dt>Varias líneas · Polígono</dt><dd>Un clic por punto; <kbd>Intro</kbd>, doble clic o el botón Terminar ponen end() o close(). Retroceso quita el último punto</dd>
+            <dt>Supr</dt><dd>Borra lo seleccionado. Si lo dibujó una función tuya, borra la llamada; la función se conserva</dd>
+            <dt>Alt</dt><dd>Invierte «Ajustar a rejilla» mientras lo pulsas</dd>
+            <dt>Esc</dt><dd>Cancelar la herramienta o deseleccionar</dd>
+            <dt>Paneles</dt><dd>La barra del borde derecho abre y cierra Escena (E), Detalles (I) y Consola (Ctrl+J). Disposición: Dividido, Código o Diseño, intercambiar código y dibujo · Mayús+F o doble clic en una cabecera maximiza</dd>
+            <dt>Árbol de la escena</dt><dd>Los objetos agrupados por función, bucle y vuelta. Clic: seleccionar (un grupo resalta sus objetos) · doble clic o Intro: ir al código · flechas para moverse</dd>
+            <dt>Cursor en el código</dt><dd>Resalta en naranja lo que genera esa línea</dd>
+            <dt>Ctrl + Intro</dt><dd>Ejecutar</dd>
+            <dt>Ctrl + Z</dt><dd>Deshacer (también los cambios hechos desde el visor)</dd>
+          </dl>
+        </div>
+      </section>
+      <div id="split-details" class="splitter v" role="separator" aria-orientation="vertical" aria-label="Redimensionar los detalles"></div>
+      <aside id="sidebar" aria-label="Paneles">
+        <section id="tree-pane" class="side-pane" aria-label="Escena">
+          <div class="pane-head">
+            <span class="pane-title">Escena</span>
+            <span class="pane-info" id="tree-count"></span>
+            <span class="pane-actions">
+              <button type="button" id="tree-close" class="icon-btn small" aria-label="Cerrar la escena" data-tip="Cerrar la escena" data-key="E" data-icon="close"></button>
+            </span>
+          </div>
+          <div id="scene-tree"></div>
+        </section>
+        <div id="split-tree" class="splitter h" role="separator" aria-orientation="horizontal" aria-label="Redimensionar el árbol de la escena"></div>
+        <section id="details" class="side-pane" aria-label="Detalles">
+          <div class="pane-head">
+            <span class="pane-title">Detalles</span>
+            <span class="pane-info" id="details-what"></span>
+            <span class="pane-actions">
+              <button type="button" id="details-close" class="icon-btn small" aria-label="Cerrar los detalles" data-tip="Cerrar los detalles" data-key="I" data-icon="close"></button>
+            </span>
+          </div>
+          <div id="inspector"></div>
+        </section>
+      </aside>
+      <nav id="activity" aria-label="Paneles y disposición"></nav>
+    </main>
+
+    <nav id="mobile-tabs" aria-label="Paneles">
+      <button type="button" data-pane="code"><span data-icon="code"></span>Código</button>
+      <button type="button" data-pane="view"><span data-icon="image"></span>Dibujo</button>
+      <button type="button" data-pane="details"><span data-icon="details"></span>Detalles</button>
+    </nav>
+
+    <footer><span id="status">Cargando…</span><span id="hint"></span></footer>
+
+    <dialog id="help-dialog">
+      <form method="dialog" class="help-head">
+        <h2>Referencia de la API</h2>
+        <button class="icon-btn" aria-label="Cerrar" data-icon="close"></button>
+      </form>
+      <div id="help-body"></div>
+      <p class="help-tip">
+        Los puntos pueden escribirse como <code>point(x, y)</code>, <code>[x, y]</code> o <code>{x, y}</code>. Solo se pueden arrastrar los que
+        tienen números escritos tal cual. En el visor: rueda para zoom, arrastrar el fondo (o espacio + arrastrar) para mover la vista, Esc para
+        deseleccionar.
+      </p>
+    </dialog>
+
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog" class="help-head">
+        <h2 id="settings-title">Ajustes</h2>
+        <button class="icon-btn" aria-label="Cerrar" data-icon="close"></button>
+      </form>
+      <div class="settings">
+        <fieldset>
+          <legend>Apariencia</legend>
+          <div class="seg" role="radiogroup" aria-label="Tema">
+            <label><input type="radio" name="theme" value="dark" /> Oscuro</label>
+            <label><input type="radio" name="theme" value="light" /> Claro</label>
+            <label><input type="radio" name="theme" value="system" /> Según el sistema</label>
+          </div>
+          <label class="row"><input type="checkbox" id="set-contrast" /> Alto contraste</label>
+          <label class="row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
+        </fieldset>
+        <fieldset>
+          <legend>Barra de herramientas</legend>
+          <p class="note">Elige qué secciones y botones aparecen. Los atajos de teclado funcionan aunque el botón esté oculto.</p>
+          <div id="set-toolbar" class="tb-config"></div>
+          <button type="button" id="reset-toolbar" class="text-btn">Restablecer la barra</button>
+        </fieldset>
+        <fieldset>
+          <legend>Documento</legend>
+          <label class="row"
+            >Margen alrededor del contenido
+            <input type="number" id="set-margin" min="0" max="1000" step="1" /> px</label
+          >
+          <p class="note">Si el código no llama a <code>size(ancho, alto)</code>, el documento se ajusta a lo dibujado más este margen.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Rejilla</legend>
+          <label class="row"
+            >Tamaño de celda
+            <select id="set-grid-size">
+              <option value="5">5</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+            </select></label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>Reglas y líneas guía</legend>
+          <label class="row"><input type="checkbox" id="set-guides" /> Mostrar las líneas guía</label>
+          <label class="row"><input type="checkbox" id="set-lock-guides" /> Bloquear las líneas guía</label>
+          <p class="note">Arrastra desde una regla para crear una línea guía; arrástrala de vuelta a la regla para quitarla y haz doble clic para escribir su posición. Se escriben en el código como <code>guideX(x)</code> y <code>guideY(y)</code>. Con el ajuste activado, los puntos se pegan a ellas. No se pintan ni salen en el PNG.</p>
+          <button type="button" id="clear-guides" class="text-btn">Quitar las líneas guía</button>
+        </fieldset>
+        <fieldset>
+          <legend>Exportar</legend>
+          <label class="row"
+            >Escala del PNG
+            <select id="set-scale">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select></label
+          >
+        </fieldset>
+      </div>
+    </dialog>
+
+    <div id="examples-menu" role="menu" aria-label="Ejemplos" hidden></div>
+    <div id="insert-menu" role="menu" aria-label="Insertar" hidden></div>
+    <div id="layout-menu" class="menu" role="menu" aria-label="Disposición" hidden></div>
+    <div id="tip" role="tooltip" hidden><span class="tip-label"></span><kbd class="tip-key"></kbd></div>
+
+    <dialog id="export-dialog">
+      <form method="dialog" class="help-head">
+        <h2>Imagen exportada</h2>
+        <button class="icon-btn" aria-label="Cerrar" data-icon="close"></button>
+      </form>
+      <p class="help-tip">Aquí no se puede descargar directamente: haz clic derecho sobre la imagen y elige «Guardar imagen como…».</p>
+      <img alt="Imagen exportada" style="max-width: 100%; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 16px 16px" />
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

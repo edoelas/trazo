@@ -1,0 +1,1191 @@
+// Prueba de extremo a extremo con Playwright: node scripts/e2e.mjs [url]
+import { createRequire } from 'node:module';
+// Playwright puede estar instalado globalmente: require() lo encuentra también ahí
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const url = process.argv[2] || 'http://localhost:4173/';
+const shots = process.env.SHOTS || null;
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1400, height: 850 }, acceptDownloads: true });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+const ok = (cond, msg) => {
+  console.log(`${cond ? '✓' : '✗'} ${msg}`);
+  if (!cond) process.exitCode = 1;
+};
+
+await page.goto(url);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
+const code = () => page.evaluate(() => window.__trazo.editor.getValue());
+// herramientas de líneas: están en el desplegable del botón de líneas
+const chooseTool = async (id) => {
+  if (await page.$(`#toolbar #${id}`)) return page.click(`#${id}`);
+  await page.click('[data-more="slot-line"]');
+  await page.click(`[data-variant="${id}"]`);
+};
+const settle = () =>
+  page.waitForFunction(() => {
+    const t = window.__trazo;
+    return t.run && t.run.version === t.editor.getModel().getVersionId();
+  });
+
+const info = await page.evaluate(() => {
+  const r = window.__trazo.run;
+  return { items: r.scene.items.length, error: r.error, w: r.scene.width };
+});
+ok(!info.error && info.items > 10, `ejemplo ejecutado: ${info.items} objetos`);
+ok((await page.evaluate(() => window.__trazo.viewer.handles().length)) === 0, 'sin selección no se muestran puntos');
+await page.click('#opt-hidden');
+const hidden = await page.evaluate(() => window.__trazo.viewer.handles().map((h) => h.label).join(','));
+ok(hidden === 'sol', `geometría oculta muestra el punto sol (${hidden})`);
+await page.click('#opt-hidden');
+ok(await page.isVisible('#details'), 'la columna de detalles se ve a la derecha');
+const corner = await page.evaluate(() => {
+  const c = window.__trazo.viewer.canvas;
+  return [...c.getContext('2d').getImageData(c.width - 4, c.height - 4, 1, 1).data].slice(0, 3);
+});
+// el color del fondo (#ffe3b3), quizá bajo una línea de la rejilla: no el gris del visor
+ok(corner[0] > 225 && corner[1] > 200 && corner[2] > 165, `sin size() el fondo ocupa todo el visor (${corner})`);
+if (shots) await page.screenshot({ path: `${shots}/1-inicio.png` });
+
+// documento -> pantalla
+const toScreen = (x, y) =>
+  page.evaluate(([x, y]) => {
+    const v = window.__trazo.viewer;
+    const r = v.canvas.getBoundingClientRect();
+    return { x: r.left + v.view.ox + x * v.view.s, y: r.top + v.view.oy + y * v.view.s };
+  }, [x, y]);
+// texto visible del panel de detalles, incluidos los campos de Tweakpane
+const inspText = (sel = '') =>
+  page.evaluate((sel) => {
+    const root = document.querySelector('#inspector ' + sel);
+    if (!root) return '';
+    const parts = [];
+    const walk = (n) => {
+      if (n.nodeType === 3) parts.push(n.textContent);
+      else if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') parts.push(' ' + n.value + ' ');
+      else n.childNodes.forEach(walk);
+    };
+    // sin selector: también el título del objeto, que va en la cabecera de Detalles
+    if (!sel) parts.push(document.getElementById('details-what')?.textContent || '');
+    walk(root);
+    return parts.join(' ');
+  }, sel);
+// escribe en el campo de texto n de un control de Tweakpane del panel de detalles
+const tpSet = (sel, value, n = 0) =>
+  page.evaluate(([sel, value, n]) => {
+    const i = document.querySelectorAll(`#inspector ${sel} input.tp-txtv_i, #inspector ${sel} input[type="text"]`)[n];
+    i.value = value;
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [sel, value, n]);
+const tpGet = (sel, n = 0) =>
+  page.evaluate(([sel, n]) => {
+    const i = document.querySelectorAll(`#inspector ${sel} input.tp-txtv_i, #inspector ${sel} input[type="text"]`)[n];
+    return i ? { value: i.value, disabled: i.disabled } : null;
+  }, [sel, n]);
+const setColor = (prop, value) => tpSet(`[data-prop="${prop}"]`, value);
+const drag = async (from, to) => {
+  const p = await toScreen(...from);
+  const q = await toScreen(...to);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  for (let k = 1; k <= 8; k++) {
+    await page.mouse.move(p.x + ((q.x - p.x) * k) / 8, p.y + ((q.y - p.y) * k) / 8);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await settle();
+};
+
+let insp0;
+// 1) el sol: clic selecciona el círculo y se cambia su relleno solo en él
+let p = await toScreen(450, 240);
+await page.mouse.click(p.x, p.y);
+insp0 = await inspText();
+ok(/circle/.test(insp0) && /circle\(\) · línea 16/.test(insp0) && !/biblioteca estándar/.test(insp0), 'clic selecciona el sol: circle() de la línea 16, sin avisos de más');
+await setColor('fill', '#00ff00');
+await page.waitForTimeout(400);
+await settle();
+ok((await code()).includes('circle(sol, 62, { fill: "#00ff00" });'), '«Solo este objeto» escribe el estilo en la llamada circle() del usuario');
+
+// 2) una montaña dibujada por una función
+p = await toScreen(60, 360);
+await page.mouse.click(p.x, p.y);
+let insp = await inspText();
+ok(/forma/i.test(insp) && /close\(\) · línea 35/.test(insp) && /montana\(\) · línea 48/.test(insp), 'clic selecciona la montaña: close() de la línea 35 llamada desde montana() de la línea 48');
+ok(/Dibujado por la función/.test(insp), 'avisa de que la dibujó una función');
+ok((await page.evaluate(() => window.__trazo.viewer.handles().length)) === 3, 'la forma seleccionada muestra sus 3 vértices');
+
+// 3) el relleno tiene dos sitios: close() en la función (5 objetos) o el
+//    parámetro de esta llamada (1 objeto); por defecto, el que cambia menos
+insp = await inspText('[data-modes="fill"]');
+ok(
+  /cambia 5 objetos/.test(insp) && /close\(\) · línea 35/.test(insp) && /cambia 1 objeto/.test(insp) && /montana\(\) · línea 48/.test(insp),
+  `el relleno ofrece sus dos sitios con su alcance (${insp.replace(/\s+/g, ' ').trim()})`,
+);
+ok(await page.isChecked('#inspector [data-modes="fill"] [data-mode="origin"] input'), 'por defecto, el sitio que cambia menos objetos');
+await setColor('fill', '#ff0000');
+await page.waitForTimeout(400);
+await settle();
+let src = await code();
+ok(src.includes('montana([-40, 400], [120, 230], [300, 400], "#ff0000");') && src.includes('  fill(color);'), 'el color se cambia en la llamada; la función no se toca');
+
+// 4) arrastrar la cima (parámetro [x, y]) de (120, 230) a (140, 210)
+await drag([120, 230], [140, 210]);
+ok((await code()).includes('montana([-40, 400], [140, 210], [300, 400], "#ff0000");'), 'arrastrar la cima reescribe el argumento de la llamada');
+if (shots) await page.screenshot({ path: `${shots}/2-editado.png` });
+await page.evaluate(() => {
+  window.__trazo.editor.focus();
+  window.__trazo.editor.trigger('test', 'undo');
+});
+await settle();
+ok((await code()).includes('montana([-40, 400], [120, 230], [300, 400], "#ff0000");'), 'un solo deshacer revierte todo el arrastre');
+
+// 5) Supr sobre un pájaro: se borra la llamada a pajaro(), no la función
+p = await toScreen(255, 124);
+await page.mouse.click(p.x, p.y);
+ok(/trazo/i.test(await inspText()), 'clic selecciona un pájaro (trazo abierto)');
+await page.keyboard.press('Delete');
+await settle();
+src = await code();
+ok(!src.includes('pajaro(255, 124, 1.2);') && src.includes('function pajaro(x, y, s) {') && src.includes('pajaro(210, 88, 0.8);'), 'Supr borra la llamada pajaro(255, 124, 1.2) y conserva la función');
+await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+await settle();
+ok((await code()).includes('pajaro(255, 124, 1.2);'), 'Ctrl+Z recupera la llamada');
+
+// 6) objeto creado en un bucle: un rayo
+await page.click('#tool-select');
+const ray = await page.evaluate(() => {
+  const it = window.__trazo.run.scene.items.find((i) => i.kind === 'path' && i.iter.length && i.iter[0][1] === 8);
+  const [a, b] = it.segs;
+  return { x: (a.p.x + b.p.x) / 2, y: (a.p.y + b.p.y) / 2 };
+});
+p = await toScreen(ray.x, ray.y);
+await page.mouse.click(p.x, p.y);
+ok(/Esta línea crea 12 objetos/.test(await inspText()), 'rayo del bucle: avisa de que la línea crea 12 objetos');
+
+// 7) herramienta punto: clic en el visor
+await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 13, column: 1 }));
+await page.click('#tool-point');
+p = await toScreen(53, -47);
+await page.mouse.click(p.x, p.y);
+await settle();
+const lines = (await code()).split('\n');
+ok(lines[13] === 'const p1 = point(50, -50);', `herramienta punto (ajustada a la rejilla) inserta tras la línea 13: "${lines[13]}"`);
+
+// 8) herramienta polígono: begin + lineTo + close
+await chooseTool('tool-polygon');
+for (const [x, y] of [[100, -100], [140, -100], [120, -130]]) {
+  const s = await toScreen(x, y);
+  await page.mouse.click(s.x, s.y);
+}
+await page.keyboard.press('Enter');
+await settle();
+ok((await code()).includes('begin([100, -100]);\nlineTo([140, -100]);\nlineTo([120, -130]);\nclose();'), 'herramienta polígono inserta begin / lineTo / close');
+
+// 8b) herramienta línea: begin + lineTo + end
+await chooseTool('tool-line');
+for (const [x, y] of [[100, -60], [140, -60]]) {
+  const s = await toScreen(x, y);
+  await page.mouse.click(s.x, s.y);
+}
+await settle();
+ok((await code()).includes('begin([100, -60]);\nlineTo([140, -60]);\nend();'), 'herramienta línea inserta begin / lineTo / end');
+
+// 8b2) herramienta varias líneas: clics + Retroceso + Intro -> end()
+await chooseTool('tool-polyline');
+for (const [x, y] of [[200, -100], [240, -80], [280, -100], [320, -80]]) {
+  const s = await toScreen(x, y);
+  await page.mouse.click(s.x, s.y);
+}
+await page.keyboard.press('Backspace');
+await page.keyboard.press('Enter');
+await settle();
+ok((await code()).includes('begin([200, -100]);\nlineTo([240, -80]);\nlineTo([280, -100]);\nend();'), 'varias líneas: Retroceso quita el último punto e Intro pone end()');
+
+// 8c) seleccionar el polígono nuevo y arrastrar un vértice escrito como [x, y]
+await page.click('#tool-select');
+p = await toScreen(120, -108);
+await page.mouse.click(p.x, p.y);
+await drag([120, -130], [127, -149]);
+ok((await code()).includes('lineTo([130, -150]);\nclose();'), 'arrastrar un vértice [x, y] del polígono seleccionado (127,-149 → 130,-150 por la rejilla)');
+
+// 8d) Supr sobre un trazo: se borran todas sus sentencias
+await page.keyboard.press('Delete');
+await settle();
+src = await code();
+ok(!src.includes('begin([100, -100]);') && !src.includes('lineTo([130, -150]);') && src.includes('begin([100, -60]);'), 'Supr borra las cuatro líneas del polígono');
+
+// 6c) plegar y desplegar detalles
+await page.click('#toggle-details');
+const closed = !(await page.isVisible('#details'));
+await page.click('#toggle-details');
+ok(closed && (await page.isVisible('#details')), 'la columna de detalles se oculta y se muestra');
+// redimensionar la columna de detalles y la consola
+const sd = await page.locator('#split-details').boundingBox();
+await page.mouse.move(sd.x + 3, sd.y + 200);
+await page.mouse.down();
+await page.mouse.move(sd.x - 97, sd.y + 200, { steps: 4 });
+await page.mouse.up();
+const dw = (await page.locator('#details').boundingBox()).width;
+const sc = await page.locator('#split-console').boundingBox();
+await page.mouse.move(sc.x + 100, sc.y + 3);
+await page.mouse.down();
+await page.mouse.move(sc.x + 100, sc.y - 97, { steps: 4 });
+await page.mouse.up();
+const ch = (await page.locator('#console-pane').boundingBox()).height;
+ok(Math.abs(dw - 420) <= 5 && Math.abs(ch - 240) <= 5, `columna y consola redimensionables (${Math.round(dw)} px, ${Math.round(ch)} px)`);
+await page.click('#quick');
+ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
+await page.click('#quick-close');
+
+// 8d2) la referencia F2 incluye la biblioteca estándar
+await page.click('#help');
+const ref = await page.textContent('#help-body');
+ok(/Núcleo/.test(ref) && /Biblioteca estándar/.test(ref) && /circle\(c, r, \[estilo\]\)/.test(ref) && /star\(/.test(ref), 'la referencia muestra el núcleo y la biblioteca (generada del JSDoc)');
+await page.keyboard.press('Escape');
+
+// 8e) botón de ejemplos
+await page.click('#examples');
+ok(await page.isVisible('#examples-menu'), 'el botón Ejemplos abre el menú');
+await page.click('[data-example="casitas"]');
+await page.waitForTimeout(300);
+await settle();
+ok((await code()).includes('function casa(') && !(await page.isVisible('#examples-menu')), 'cargar «Casitas» sustituye el código y cierra el menú');
+ok((await page.evaluate(() => window.__trazo.run.scene.items.length)) === 28, 'el ejemplo se ejecuta (28 objetos)');
+p = await toScreen(110, 180);
+await page.mouse.click(p.x, p.y);
+await setColor('fill', '#00ff00');
+await page.waitForTimeout(400);
+await settle();
+ok((await code()).includes('casa(60, 300, 100, "#f1faee", { fill: "#00ff00" });'), 'tejado: el estilo que llega por parámetro se cambia en la llamada');
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.trigger('t', 'undo');
+  ed.trigger('t', 'undo');
+});
+await settle();
+ok((await code()).includes('casa(60, 300, 100, "#f1faee", { fill: "#e63946" });'), 'Ctrl+Z deshace el cambio de estilo');
+ok((await page.textContent('#doc-name')).trim() === 'Casitas', 'el ejemplo se abre como dibujo propio («Casitas»)');
+
+// 8f) Mis dibujos
+await page.click('#doc-name');
+ok(await page.isVisible('#docs-menu'), 'el nombre del dibujo abre Mis dibujos');
+const docNames = async () => page.$$eval('#docs-menu .dm-open b', (bs) => bs.map((b) => b.textContent));
+ok((await docNames()).length >= 2 && (await docNames()).includes('Casitas'), `la lista tiene el dibujo anterior y el ejemplo (${(await docNames()).join(', ')})`);
+const prevName = (await docNames()).find((n) => n !== 'Casitas');
+await page.click(`#docs-menu .dm-open:has(b:text-is("${prevName}"))`);
+await settle();
+ok((await code()).includes('function montana(') && !(await page.isVisible('#docs-menu')), 'volver al dibujo anterior recupera su código intacto');
+await page.keyboard.press('Shift+D');
+ok(await page.isVisible('#docs-menu'), 'Mayús+D abre Mis dibujos');
+await page.click('#docs-menu [data-act="new"]');
+await settle();
+ok((await code()) === 'size(600, 400);\n\n' && /^Dibujo/.test((await page.textContent('#doc-name')).trim()), 'Nuevo crea un dibujo vacío');
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'size(600, 400);\ncircle([300, 200], 50);\n' }]);
+});
+await settle();
+await page.click('#doc-name');
+await page.click('#docs-menu .dm-row.cur [data-act="rename"]');
+await page.fill('#docs-menu .dm-input', 'Círculo');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(100);
+ok(!(await page.isVisible('#docs-menu .dm-input')), 'Enter termina de renombrar (el campo no se reabre)');
+ok((await page.textContent('#doc-name')).trim() === 'Círculo' && (await page.title()).startsWith('Círculo'), 'renombrar cambia el nombre y el título de la pestaña');
+await page.click('#docs-menu .dm-row.cur [data-act="dup"]');
+ok((await docNames()).some((n) => /Círculo \(copia|Círculo 2|copia/.test(n)), `duplicar añade una copia (${(await docNames()).join(', ')})`);
+const nBefore = (await docNames()).length;
+await page.click('#docs-menu .dm-row.cur [data-act="del"]');
+ok((await docNames()).length === nBefore && (await page.isVisible('#docs-menu .dm-confirm')), 'borrar pide confirmación');
+await page.click('#docs-menu .dm-confirm');
+await settle();
+ok((await docNames()).length === nBefore - 1 && !(await docNames()).includes('Círculo') && (await page.isVisible('#docs-menu .dm-undo')), 'el segundo clic lo borra y ofrece recuperarlo');
+await page.click('#docs-menu [data-act="restore"]');
+ok((await docNames()).includes('Círculo'), 'Recuperar lo devuelve a la lista');
+const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('trazo.docs')).length);
+ok(stored === nBefore, `la lista se guarda en el navegador (${stored})`);
+await page.keyboard.press('Escape');
+ok(!(await page.isVisible('#docs-menu')), 'Esc cierra Mis dibujos');
+
+// 9a) eliminar con Supr una figura suelta
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'const q = point(300, 300);\nbegin([100, 100]);\nlineTo([150, 100]);\nlineTo([125, 60]);\nclose();\n' }]);
+});
+await page.waitForTimeout(500);
+await settle();
+await page.click('#fit');
+p = await toScreen(125, 90);
+await page.mouse.click(p.x, p.y);
+await page.keyboard.press('Delete');
+await settle();
+ok((await code()) === 'const q = point(300, 300);\n', 'Supr elimina la forma seleccionada del código');
+await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+await settle();
+ok((await code()).includes('lineTo([125, 60]);'), 'Ctrl+Z la recupera');
+
+// 9) error de ejecución y de sintaxis
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'size(200, 200);\nbegin([10, "x"]);' }]);
+});
+await page.waitForTimeout(500);
+await settle();
+ok(/debe ser un número/.test(await page.textContent('#status')) && /línea 2/.test(await page.textContent('#status')), 'error de ejecución con línea');
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'size(200, 200;' }]);
+});
+await page.waitForTimeout(600);
+ok(/Error de sintaxis/.test(await page.textContent('#status')), 'error de sintaxis detectado');
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'while (true) {}' }]);
+});
+await page.waitForTimeout(1500);
+ok(/bucle infinito|tardó/.test(await page.textContent('#status')), 'bucle infinito detenido');
+
+// 10) exportar PNG
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'size(300, 200);\nbackground("navy");\nbegin([100, 50]);\nlineTo([200, 150]);\nclose({ fill: "gold" });' }]);
+});
+await page.waitForTimeout(500);
+await settle();
+await page.click('#settings');
+await page.selectOption('#set-scale', '2');
+await page.keyboard.press('Escape');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+const file = await dl.path();
+const { readFileSync } = await import('node:fs');
+const buf = readFileSync(file);
+const w = buf.readUInt32BE(16);
+const h = buf.readUInt32BE(20);
+ok(buf.slice(1, 4).toString() === 'PNG' && w === 600 && h === 400, `PNG exportado a 2×: ${w}×${h}`);
+
+// 11) tamaño automático: contenido + margen
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'stroke(null);\nbegin([100, 50]);\nlineTo([300, 50]);\nlineTo([300, 150]);\nlineTo([100, 150]);\nclose();' }]);
+});
+await page.waitForTimeout(500);
+await settle();
+let b = await page.evaluate(() => window.__trazo.run.scene.bounds);
+ok(b.x === 80 && b.y === 30 && b.w === 240 && b.h === 140, `sin size(): documento = contenido + margen 20 (${JSON.stringify(b)})`);
+await page.click('#settings');
+await page.fill('#set-margin', '0');
+b = await page.evaluate(() => window.__trazo.run.scene.bounds);
+ok(b.w === 200 && b.h === 100, 'el margen se cambia en Ajustes');
+
+// 12) temas, alto contraste y tamaño grande
+await page.click('label:has(input[value="light"])');
+await page.check('#set-contrast');
+await page.check('#set-large');
+const look = await page.evaluate(() => ({
+  theme: document.documentElement.dataset.theme,
+  contrast: document.documentElement.dataset.contrast,
+  size: document.documentElement.dataset.size,
+  ico: getComputedStyle(document.querySelector('#toolbar .ico')).width,
+  monaco: document.querySelector('.monaco-editor').classList.contains('hc-light'),
+}));
+ok(look.theme === 'light' && look.contrast === 'high' && look.size === 'large' && look.ico === '28px' && look.monaco, `tema claro + alto contraste + grande (${JSON.stringify(look)})`);
+if (shots) await page.screenshot({ path: `${shots}/3-claro-contraste.png` });
+await page.click('label:has(input[value="dark"])');
+await page.uncheck('#set-contrast');
+await page.uncheck('#set-large');
+await page.keyboard.press('Escape');
+
+// 13) consola plegable, tooltip y atajos
+await page.click('#toggle-console');
+ok(!(await page.isVisible('#console')), 'la consola se oculta');
+await page.evaluate(() => document.activeElement.blur());
+await page.keyboard.press('Control+j');
+ok(await page.isVisible('#console'), 'Ctrl+J vuelve a mostrar la consola');
+await page.hover('#opt-snap');
+const tipText = await page.textContent('#tip');
+ok(/Ajustar a la rejilla/.test(tipText) && /S$/.test(tipText.trim()), `tooltip con nombre y atajo: "${tipText.trim()}"`);
+await page.mouse.move(5, 400);
+await page.keyboard.press('r');
+ok((await page.getAttribute('#opt-grid', 'aria-pressed')) === 'false', 'la tecla R oculta la rejilla');
+await page.keyboard.press('r');
+const btnText = await page.evaluate(() => [...document.querySelectorAll('#toolbar button:not(#doc-name)')].map((b) => b.textContent.trim()).join(''));
+ok(btnText === '', 'los botones no tienen texto, solo iconos');
+
+// 14) tiradores declarados y geometría de construcción
+await page.evaluate(() => window.__trazo.editor.setValue('const sol = point(200, 150);\ncircle(sol, 60);\nrect([320, 100], 80, 40);\n'));
+await settle();
+await page.click('#fit');
+await page.waitForTimeout(100);
+const dragTo = async (from, to) => {
+  const a = await toScreen(from.x, from.y);
+  const b = await toScreen(to.x, to.y);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 3 });
+  await page.mouse.move(b.x, b.y, { steps: 3 });
+  await page.mouse.up();
+  await settle();
+  await page.waitForTimeout(150);
+  await settle();
+};
+{
+  const s0 = await toScreen(200, 205);
+  await page.mouse.click(s0.x, s0.y); // dentro del círculo
+  await page.waitForTimeout(200);
+  const hs = await page.evaluate(() => window.__trazo.viewer.handles().map((h) => [h.anchorIndex, Math.round(h.x), Math.round(h.y), h.role, h.editable]));
+  ok(JSON.stringify(hs) === JSON.stringify([['h0', 200, 150, 'vertex', true], ['h1', 260, 150, 'value', true]]), `el círculo muestra centro y radio (${JSON.stringify(hs)})`);
+  ok(
+    (await page.$$eval('#inspector .tp-rotv > .tp-rotv_c > .tp-fldv > .tp-fldv_b', (hs) => hs.map((h) => h.textContent.trim()).join())) ===
+      'Circunferencia · circle(),Estilo,Medidas,Más información',
+    'los detalles empiezan por lo editable: forma, estilo y medidas; lo demás, plegado al final',
+  );
+  ok((await page.$$eval('#inspector > *', (els) => els.map((e) => e.className).join())) === 'insp-head,insp-tp', 'avisos y origen arriba; propiedades en Tweakpane');
+  ok(!!(await page.$('#inspector .insp-head .insp-origin [data-line]')), 'la línea de origen está en la cabecera');
+  const rad = await tpGet('[data-geo="h1"]');
+  ok(rad && rad.value === '60' && !rad.disabled, `Geometría muestra el radio como campo editable (${JSON.stringify(rad)})`);
+  ok((await inspText('[data-shape="circle"]')).includes('Circunferencia'), 'el círculo tiene su control de circunferencia');
+  await dragTo({ x: 260, y: 150 }, { x: 290, y: 150 });
+  ok((await code()).includes('circle(sol, 90);'), 'arrastrar el rombo del radio cambia r en el código');
+  await dragTo({ x: 200, y: 150 }, { x: 180, y: 140 });
+  ok((await code()).includes('point(180, 140)'), 'arrastrar el centro mueve el point() de sol');
+  const s1 = await toScreen(360, 120);
+  await page.mouse.click(s1.x, s1.y);
+  await page.waitForTimeout(200);
+  await dragTo({ x: 400, y: 140 }, { x: 420, y: 170 });
+  ok((await code()).includes('rect([320, 100], 100, 70);'), 'la esquina del rectángulo cambia ancho y alto');
+}
+await page.click('#examples');
+await page.click('[data-example="geometria"]');
+await settle();
+await page.click('#fit');
+await page.waitForTimeout(300);
+const rightAngle = () =>
+  page.evaluate(() => {
+    const it = window.__trazo.run.scene.items.find((i) => i.kind === 'path' && i.closed && i.segs.length === 5);
+    const [a, b, q] = it.segs.map((s) => s.p);
+    return Math.abs((a.x - b.x) * (q.x - b.x) + (a.y - b.y) * (q.y - b.y)) < 1e-6;
+  });
+ok(await rightAngle(), 'geometría: el trapecio tiene un ángulo recto en b');
+{
+  const s0 = await toScreen(180, 250);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  const hs = await page.evaluate(() => window.__trazo.viewer.handles().map((h) => [h.label, h.editable]));
+  ok(JSON.stringify(hs) === JSON.stringify([['a', true], ['b', true], [null, false], ['p', true]]), `polygon([a, b, q, p]): q calculado, los demás arrastrables (${JSON.stringify(hs)})`);
+  await dragTo({ x: 300, y: 300 }, { x: 330, y: 250 });
+  ok((await code()).includes('const b = point(330, 250);'), 'arrastrar b reescribe su point()');
+  ok(await rightAngle(), 'el ángulo recto se conserva al arrastrar');
+}
+ok((await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'guide').length)) >= 5, 'las construcciones quedan como guías en la escena');
+await page.click('#opt-hidden');
+{
+  // la paralela por p: pasa por p (100,130) en dirección de la base
+  const s0 = await toScreen(100 + (330 - 70) * 0.5, 130 + (250 - 340) * 0.5);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  const sel = await page.evaluate(() => window.__trazo.run.scene.byId.get(window.__trazo.viewer.selectedId));
+  ok(sel && sel.kind === 'guide' && sel.shape === 'line', 'con geometría oculta, un clic selecciona una guía');
+  ok(/de construcción/.test(await inspText()), 'el inspector explica que es geometría de construcción');
+  const labels = await page.evaluate(() => window.__trazo.viewer.handles().map((h) => h.label).filter(Boolean));
+  ok(!labels.includes('centro') && !labels.includes('t'), 'los nombres internos de la biblioteca no se muestran');
+  if (shots) await page.screenshot({ path: `${shots}/4-geometria.png` });
+}
+await page.click('#opt-hidden');
+
+// 15) herramienta Restricción
+await page.evaluate(() =>
+  window.__trazo.editor.setValue('size(500, 300);\nconst a = point(40, 60);\nconst b = point(260, 110);\nconst c = point(60, 200);\nconst d = point(300, 210);\nline(a, b);\nline(c, d);\npolygon([[340, 60], [460, 80], [420, 220]]);\n'),
+);
+await settle();
+await page.click('#fit');
+await page.waitForTimeout(100);
+await page.mouse.move(5, 400);
+await page.click('#cons-perpendicular');
+ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herramienta y su barra');
+{
+  let s0 = await toScreen(150, 85);
+  await page.mouse.click(s0.x, s0.y);
+  s0 = await toScreen(270, 209);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(150);
+  await settle();
+  await settle();
+  ok(/const d = point\([-\d.]+, [-\d.]+\);\nkeepPerpendicular\(\[a, b\], \[c, d\]\);/.test(await code()), `elegir la relación la escribe como keepPerpendicular (${(await code()).split('\n')[5]})`);
+  const isPerp = () =>
+    page.evaluate(() => {
+      const [l1, l2] = window.__trazo.run.scene.items.filter((i) => i.kind === 'path');
+      const v = (it) => ({ x: it.segs[1].p.x - it.segs[0].p.x, y: it.segs[1].p.y - it.segs[0].p.y });
+      const [u, w] = [v(l1), v(l2)];
+      return Math.abs(u.x * w.x + u.y * w.y) / Math.hypot(u.x, u.y) / Math.hypot(w.x, w.y) < 1e-4;
+    });
+  ok(await isPerp(), 'el motor deja los dos lados perpendiculares');
+  ok((await page.$$('#scene-tree .tr-row.cons')).length === 1, 'la restricción aparece en el árbol de la escena');
+  // arrastrar b: se mantiene
+  await page.keyboard.press('v');
+  const bPos = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[1].p);
+  const aPos = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[0].p);
+  s0 = await toScreen((aPos.x + bPos.x) / 2, (aPos.y + bPos.y) / 2);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(150);
+  const before = await code();
+  await dragTo(bPos, { x: bPos.x, y: bPos.y - 30 });
+  await settle();
+  ok((await code()) !== before && (await isPerp()), 'al arrastrar un extremo, la perpendicularidad se mantiene y el código se actualiza');
+  // vertical en un lado del polígono: los [x, y] reciben nombre
+  await page.click('#cons-vertical');
+  s0 = await toScreen(445, 160);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(150);
+  await settle();
+  await settle();
+  ok(/const p1 = point\([-\d.]+, [-\d.]+\);\nconst p2 = point\([-\d.]+, [-\d.]+\);\npolygon\(\[\[340, 60\], p1, p2\]\);\nkeepVertical\(\[p1, p2\]\);/.test(await code()), `vertical: ${(await code()).split('\n').slice(-5).join(' ')}`);
+  // Ctrl+Z deshace de una vez (también lo que el motor escribió)
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  await settle();
+  ok((await code()).includes('polygon([[340, 60], [460, 80], [420, 220]]);'), 'Ctrl+Z deshace la restricción de una vez');
+  // liberar d: quita su restricción
+  const dScreen = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[1].segs[1].p);
+  await page.click('#cons-free');
+  s0 = await toScreen(dScreen.x, dScreen.y);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(150);
+  await settle();
+  ok(!(await code()).includes('keepPerpendicular'), 'Liberar quita las restricciones de d');
+  // un botón por restricción: se eligen solo los elementos que pide
+  ok((await page.$$('#toolbar [data-group="constraints"] button')).length === 15 && !(await page.$('#toolbar #tool-constrain')), 'la barra tiene un botón por restricción');
+  await page.click('#cons-parallel');
+  ok(/Paralela/.test(await page.textContent('#cons-bar')) && /elige dos lados/.test(await page.textContent('#cons-bar')), 'Paralela pide dos lados');
+  const aP = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[0].p);
+  s0 = await toScreen(aP.x, aP.y);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(150);
+  {
+    const h = await page.textContent('#hint');
+    const n = await page.evaluate(() => window.__trazo.cons.picks.length);
+    ok(/elige un lado/.test(h) && n === 0, `un punto no vale para Paralela: lo dice y no lo coge (${h} · ${n})`);
+  }
+  await page.click('#cons-vertical');
+  ok(await page.getAttribute('#cons-vertical', 'aria-pressed') === 'true', 'el botón de la restricción queda marcado');
+  s0 = await toScreen(445, 160);
+  await page.mouse.click(s0.x, s0.y);
+  await settle();
+  ok(/keepVertical\(\[p1, p2\]\)/.test(await code()), 'el botón Vertical aplica la restricción al elegir el lado');
+  ok(await page.getAttribute('#cons-vertical', 'aria-pressed') === 'true', 'sigue en Vertical para aplicar otra');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  await settle();
+  if (shots) await page.screenshot({ path: `${shots}/5-restriccion.png` });
+  await page.keyboard.press('v');
+}
+
+// 16) reglas y líneas guía (guideX / guideY en el código)
+await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nconst a = point(40, 60);\nline(a, [260, 110]);\n'));
+await settle();
+await page.click('#fit');
+await page.waitForTimeout(100);
+{
+  const guides = () => page.evaluate(() => JSON.stringify(window.__trazo.viewer.guideLines));
+  const rect = await page.evaluate(() => {
+    const r = window.__trazo.viewer.canvas.getBoundingClientRect();
+    return { l: r.left, t: r.top, R: window.__trazo.viewer.rulerSize() };
+  });
+  ok(rect.R > 0, 'las reglas se muestran por defecto');
+  const raw = async (a, z) => {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    for (let k = 1; k <= 8; k++) {
+      await page.mouse.move(a.x + ((z.x - a.x) * k) / 8, a.y + ((z.y - a.y) * k) / 8);
+      await page.waitForTimeout(20);
+    }
+    await page.mouse.up();
+    await settle();
+  };
+  let q = await toScreen(150, 100);
+  await raw({ x: q.x, y: rect.t + rect.R / 2 }, { x: q.x, y: q.y + 2 });
+  q = await toScreen(200, 150);
+  await raw({ x: rect.l + rect.R / 2, y: q.y }, { x: q.x + 2, y: q.y });
+  ok((await code()).startsWith('size(500, 300);\nguideY(100);\nguideX(200);\nconst a'), `arrastrar desde las reglas escribe guideY / guideX tras size(): ${JSON.stringify((await code()).slice(0, 50))}`);
+  ok((await guides()) === '[{"axis":"y","v":100},{"axis":"x","v":200}]', 'el visor muestra las guías del código');
+  // un punto nuevo se pega al cruce de las guías
+  await page.keyboard.press('p');
+  q = await toScreen(203, 97);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  ok((await code()).includes('point(200, 100)'), 'los puntos nuevos se pegan a las líneas guía');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  await page.click('#tool-select');
+  // mover la guía vertical
+  q = await toScreen(200, 220);
+  await raw(q, await toScreen(250, 220));
+  ok((await code()).includes('guideX(250);') && (await guides()).includes('{"axis":"x","v":250}'), 'arrastrar una línea guía cambia su número en el código');
+  // doble clic: escribir la posición
+  q = await toScreen(250, 250);
+  await page.mouse.dblclick(q.x, q.y);
+  await page.waitForTimeout(100);
+  ok(await page.isVisible('.guide-input'), 'doble clic en una línea guía abre el campo de posición');
+  await page.fill('.guide-input', '262.5');
+  await page.keyboard.press('Enter');
+  await settle();
+  ok((await code()).includes('guideX(262.5);') && !(await page.$('.guide-input')), 'Intro escribe la posición en el código');
+  // arrastrar la horizontal a la regla superior la quita
+  q = await toScreen(420, 100);
+  await raw(q, { x: q.x, y: rect.t + rect.R / 2 });
+  ok(!(await code()).includes('guideY') && (await guides()) === '[{"axis":"x","v":262.5}]', 'soltarla sobre la regla borra su línea del código');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok((await code()).includes('guideY(100);'), 'Ctrl+Z la recupera');
+  // guía calculada: se ve, no se arrastra
+  await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nconst w = 500;\nguideX(w / 2);\nline([40, 60], [260, 110]);\n'));
+  await settle();
+  q = await toScreen(250, 220);
+  await raw(q, await toScreen(300, 220));
+  ok((await code()).includes('guideX(w / 2);') && /se calcula/.test(await page.textContent('#hint')), `una guía calculada no se arrastra: ${await page.textContent('#hint')}`);
+  // ocultar reglas
+  await page.keyboard.press('Shift+R');
+  await page.waitForTimeout(100);
+  ok((await page.evaluate(() => window.__trazo.viewer.rulerSize())) === 0 && (await page.getAttribute('#opt-rulers', 'aria-pressed')) === 'false', 'Mayús+R oculta las reglas');
+  await page.keyboard.press('Shift+R');
+  // bloquear
+  await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nguideX(250);\nguideY(80);\nline([40, 60], [260, 110]);\n'));
+  await settle();
+  await page.click('#settings');
+  await page.check('#set-lock-guides');
+  await page.keyboard.press('Escape');
+  q = await toScreen(250, 220);
+  await raw(q, await toScreen(300, 220));
+  ok((await code()).includes('guideX(250);'), 'bloqueadas no se mueven');
+  await page.click('#settings');
+  await page.uncheck('#set-lock-guides');
+  ok((await page.textContent('#clear-guides')).includes('(2)'), 'Ajustes cuenta las líneas guía');
+  await page.click('#clear-guides');
+  await page.keyboard.press('Escape');
+  await settle();
+  ok(!/guide[XY]/.test(await code()) && (await guides()) === '[]', '«Quitar las líneas guía» borra todas del código');
+  if (shots) await page.screenshot({ path: `${shots}/6-guias.png` });
+}
+
+// 17) detalles: parámetros geométricos editables y bloqueados
+await page.evaluate(() => window.__trazo.editor.setValue('size(300, 200);\nconst c = point(100, 100);\nconst r = 30;\ncircle(c, r * 2);\nconst q = point(c.x, 15);\n'));
+await settle();
+await page.click('#fit');
+await page.waitForTimeout(100);
+{
+  let s0 = await toScreen(100, 150);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  const r0 = await tpGet('[data-geo="h1"]');
+  ok(r0 && r0.disabled && (await page.$('#inspector [data-geo="h1"].insp-locked')), `un parámetro calculado (r * 2) sale bloqueado (${JSON.stringify(r0)})`);
+  await page.click('#inspector [data-geo="h1"] .insp-lock');
+  ok(/se calcula en la línea 4/.test(await inspText('.insp-why')), 'el candado explica por qué no se puede cambiar (debajo del valor)');
+  await page.click('#inspector [data-geo="h1"] .insp-lock');
+  ok(!(await page.$('#inspector .insp-why')), 'otro clic en el candado oculta el motivo');
+  await tpSet('[data-geo="h0"]', '120', 0);
+  await settle();
+  ok((await code()).includes('const c = point(120, 100);'), 'escribir x del centro cambia el point() en el código');
+  const diam = await tpGet('[data-geo="m.diam"]');
+  ok(diam && diam.value === '120' && diam.disabled, 'Medidas: diámetro calculado y bloqueado (el radio es una expresión)');
+  // punto parcialmente literal: x calculada, y editable
+  await page.click('#opt-hidden'); // q no forma parte de ninguna forma: geometría oculta
+  s0 = await toScreen(120, 15);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  await page.click('#opt-hidden');
+  const px = await tpGet('[data-geo="pos"][data-f="0"]');
+  const py = await tpGet('[data-geo="pos"][data-f="1"]');
+  ok(px && px.disabled && py && !py.disabled, `point(c.x, 15): x bloqueada, y editable (${JSON.stringify([px, py])})`);
+  await tpSet('[data-geo="pos"][data-f="1"]', '30');
+  await settle();
+  ok((await code()).includes('const q = point(c.x, 30);'), 'escribir y solo cambia el literal');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok((await code()).includes('const q = point(c.x, 15);'), 'Ctrl+Z deshace el cambio del panel');
+  // línea: longitud y ángulo editables mueven el extremo b
+  await page.evaluate(() => window.__trazo.editor.setValue('size(300, 200);\nline([20, 20], [120, 20]);\nbegin([20, 100]);\nlineTo([80, 100]);\nlineTo([80, 160]);\nend();\n'));
+  await settle();
+  s0 = await toScreen(70, 20);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  ok((await tpGet('[data-geo="m.len"]'))?.value === '100', 'línea: muestra su longitud');
+  await tpSet('[data-geo="m.ang"]', '90');
+  await settle();
+  ok((await code()).includes('line([20, 20], [20, 120]);'), `línea: escribir el ángulo gira el extremo b (${(await code()).split('\n')[1]})`);
+  await tpSet('[data-geo="m.len"]', '50');
+  await settle();
+  ok((await code()).includes('line([20, 20], [20, 70]);'), 'línea: escribir la longitud mueve b');
+  // sucesión de líneas: carpeta de vértices
+  s0 = await toScreen(80, 130);
+  await page.mouse.click(s0.x, s0.y);
+  await page.waitForTimeout(200);
+  ok(
+    (await inspText('[data-shape="polyline"]')).includes('Sucesión de líneas') &&
+      (await page.$$('#inspector [data-group="vertices"] .tp-lblv[data-geo]')).length === 3,
+    'sucesión de líneas: carpeta con sus 3 vértices',
+  );
+  await tpSet('[data-group="vertices"] [data-geo]:nth-child(2)', '90', 0);
+  await settle();
+  ok((await code()).includes('lineTo([90, 100]);'), `editar un vértice cambia su lineTo (${(await code()).split('\n')[3]})`);
+  ok((await tpGet('[data-geo="m.per"]'))?.disabled, 'la longitud total es calculada');
+  if (shots) await page.screenshot({ path: `${shots}/7-detalles.png` });
+}
+
+// 18) texto: textBox dibuja letras, el panel lo explica y el estilo va a sus opciones
+{
+  await page.evaluate(() =>
+    window.__trazo.editor.setValue('size(300, 200);\nbackground("#ffffff");\ntextBox([20, 20, 120, 30], "Un texto demasiado largo para esta caja", { size: 20 });\ntext([20, 150], "Hola", { size: 40 });\n'),
+  );
+  await settle();
+  await page.waitForFunction(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'text').length === 2);
+  const run = await page.evaluate(() => ({ logs: window.__trazo.run.logs.map((l) => l.text), items: window.__trazo.run.scene.items.filter((i) => i.kind === 'text').map((i) => ({ fits: i.fits, lines: i.lines.length })) }));
+  ok(run.items[0].fits === false && run.items[0].lines > 1 && run.logs.some((t) => /no cabe en el alto de la caja/.test(t)), 'textBox: no cabe, se sale y avisa en la consola');
+  // las letras se pintan: píxeles oscuros donde está «Hola»
+  await page.waitForTimeout(300);
+  const dark = await page.evaluate(() => {
+    const v = window.__trazo.viewer;
+    const c = v.canvas.getContext('2d');
+    let n = 0;
+    for (let x = 20; x < 110; x += 2) {
+      const px = Math.round((x * v.view.s + v.view.ox) * v.dpr);
+      const py = Math.round((138 * v.view.s + v.view.oy) * v.dpr);
+      const d = c.getImageData(px, py, 1, 1).data;
+      if (d[0] < 100 && d[1] < 100 && d[2] < 100) n++;
+    }
+    return n;
+  });
+  ok(dark > 3, `text(): las letras se dibujan (${dark} muestras oscuras)`);
+  const s1 = await toScreen(40, 140);
+  await page.mouse.click(s1.x, s1.y);
+  await page.waitForTimeout(250);
+  const t = await inspText();
+  ok(/Texto/.test(t) && /Inter · normal/.test(t) && (await tpGet('[data-geo="m.size"]'))?.value === '40', 'panel: un texto muestra fuente y tamaño');
+  await setColor('fill', '#ff0000');
+  await settle();
+  ok((await code()).includes('text([20, 150], "Hola", { size: 40, fill: "#ff0000" });'), 'panel: «este objeto» escribe el relleno en las opciones de text()');
+  // el ejemplo de texto se carga sin errores
+  await page.click('#examples');
+  await page.click('[data-example="texto"]');
+  await page.waitForFunction(() => window.__trazo.run.scene && window.__trazo.run.scene.items.filter((i) => i.kind === 'text').length > 20);
+  ok(!(await page.evaluate(() => window.__trazo.run.error)), 'el ejemplo «Texto» se ejecuta sin errores');
+  if (shots) await page.screenshot({ path: `${shots}/8-texto.png` });
+}
+
+// 19. Árbol de la escena: grupos del código, selección en los dos sentidos
+{
+  await page.evaluate(() =>
+    window.__trazo.editor.setValue('size(300, 200);\nfunction fila(y) {\n  for (let i = 0; i < 3; i++) circle([40 + i * 60, y], 20);\n}\nfila(50);\nfila(140);\nrect([0, 0], 10, 10);\n'),
+  );
+  await settle();
+  await page.waitForFunction(() => document.querySelectorAll('#scene-tree .tr-row').length === 3);
+  const rows = async () => page.$$eval('#scene-tree .tr-row', (rs) => rs.map((r) => ({ t: r.querySelector('.tr-label').textContent, lvl: r.getAttribute('aria-level'), sel: r.classList.contains('sel') })));
+  let r = await rows();
+  ok(r.map((x) => x.t).join('|') === 'forfila()|forfila()|Rectángulo' && (await page.textContent('#tree-count')) === '7', `árbol: una fila por llamada a fila() y el rectángulo (${r.map((x) => x.t).join('|')})`);
+  // clic en un objeto del visor: el árbol se despliega hasta él y lo marca
+  const p = await toScreen(160, 140);
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(250);
+  r = await rows();
+  const sel = r.filter((x) => x.sel);
+  ok(r.length === 6 && sel.length === 1 && sel[0].t.startsWith('Circunferencia') && sel[0].t.includes('#2') && sel[0].lvl === '2', 'árbol: seleccionar en el visor despliega y marca el objeto');
+  // clic en un grupo: resalta sus objetos y deja de haber selección
+  await page.locator('#scene-tree .tr-row[aria-level="1"]').nth(1).click(); // fila(140), desplegada
+  const hl = await page.evaluate(() => window.__trazo.viewer.highlight.size);
+  ok(hl === 3 && !(await page.$('#scene-tree .tr-row.sel[aria-level="2"]')), `árbol: elegir un grupo resalta sus ${hl} objetos`);
+  // teclado: ↓ selecciona el objeto siguiente
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(150);
+  ok(/circle/.test(await page.textContent('#details-what')), 'árbol: ↓ selecciona el siguiente objeto');
+  // cerrar el panel y abrirlo desde la barra de actividad
+  await page.click('#tree-close');
+  const closedTree = !(await page.isVisible('#scene-tree')) && (await page.isVisible('#details'));
+  await page.click('#toggle-tree');
+  ok(closedTree && (await page.isVisible('#scene-tree')), 'árbol: se cierra y se abre desde la barra de actividad');
+  if (shots) await page.screenshot({ path: `${shots}/9-arbol.png` });
+}
+
+// 20. Disposición: maximizar, intercambiar y disposiciones rápidas
+{
+  const box = async (sel) => page.locator(sel).boundingBox();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('Shift+F');
+  await page.waitForTimeout(200);
+  const vw = (await box('#viewer')).width;
+  ok(!(await page.isVisible('#editor')) && !(await page.isVisible('#sidebar')) && vw > 1000, `Mayús+F maximiza el dibujo (${Math.round(vw)} px)`);
+  await page.click('#view-head .max-btn');
+  await page.waitForTimeout(200);
+  ok((await page.isVisible('#editor')) && (await page.isVisible('#sidebar')), 'restaurar vuelve a la disposición');
+  await page.dblclick('#code-head .pane-title');
+  await page.waitForTimeout(200);
+  ok(!(await page.isVisible('#viewer')) && (await page.isVisible('#editor')), 'doble clic en la cabecera maximiza el código');
+  await page.dblclick('#code-head .pane-title');
+  await page.click('#act-layout');
+  await page.click('[data-layout="swap"]');
+  await page.waitForTimeout(200);
+  ok((await box('#viewer')).x < (await box('#editor')).x, 'intercambiar: el dibujo pasa a la izquierda');
+  await page.click('#act-layout');
+  await page.click('[data-layout="swap"]');
+  await page.click('#act-layout');
+  await page.click('[data-layout="code"]');
+  await page.waitForTimeout(200);
+  ok(!(await page.isVisible('#sidebar')) && (await box('#editor')).width > (await box('#viewer')).width, 'disposición «Código»: sin lateral y más sitio para el código');
+  await page.click('#act-layout');
+  ok((await page.getAttribute('[data-layout="code"]', 'aria-checked')) === 'true', 'el menú marca la disposición actual');
+  await page.click('[data-layout="split"]');
+  await page.waitForTimeout(200);
+  ok((await page.isVisible('#sidebar')) && (await page.isVisible('#scene-tree')) && (await page.isVisible('#console')), 'disposición «Dividido»: todo a la vista');
+  if (shots) await page.screenshot({ path: `${shots}/10-disposicion.png` });
+}
+
+// 21) menú Insertar y rectángulo redondeado
+{
+  await page.evaluate(() => {
+    const m = window.__trazo.editor.getModel();
+    window.__trazo.editor.setPosition({ lineNumber: m.getLineCount(), column: m.getLineMaxColumn(m.getLineCount()) });
+  });
+  ok((await page.$$('#toolbar [data-group="draw"] .tb-split')).length === 5 && !(await page.$('#insert')), 'la barra de dibujo tiene cinco botones con desplegable (sin el menú Insertar, oculto por defecto)');
+  await page.click('#toolbar .brand');
+  await page.keyboard.press('n');
+  ok(await page.isVisible('#insert-menu'), 'N abre el menú Insertar aunque su botón esté oculto');
+  ok((await page.$$('#insert-menu [data-insert]')).length >= 10, 'el menú tiene los componentes de la biblioteca');
+  const before = (await code()).split('\n').length;
+  await page.click('#insert-menu [data-insert="roundRect"]');
+  await page.waitForTimeout(400);
+  await settle();
+  const src = await code();
+  ok(/roundRect\(\[-?\d+, -?\d+\], 120, 80, 16\);/.test(src) && src.split('\n').length > before, 'insertar añade roundRect(...) al código');
+  const sel = await page.evaluate(() => {
+    const it = window.__trazo.run.scene.byId.get(window.__trazo.viewer.selectedId);
+    return it ? it.segs.filter((s) => s.type === 'C').length : -1;
+  });
+  ok(sel === 4, `el rectángulo redondeado queda seleccionado (${sel} esquinas curvas)`);
+  ok((await tpGet('[data-geo="arg3"]'))?.value === '16' || !!(await page.$('#inspector [data-geo="h2"]')), 'Detalles muestra el radio');
+  ok(!!(await page.$('#inspector [data-modes] [data-mode="local"] .insp-mode-s')) || /se escribe en roundRect\(\)/.test(await inspText('[data-group="style"]')), 'el estilo dice dónde se escribe y a cuántos afecta');
+  // al cambiar una propiedad, el panel no vuelve arriba
+  await page.evaluate(() => {
+    // bajado, pero con la casilla «sin relleno» a la vista (si no, el clic desplaza el panel)
+    const el = document.getElementById('inspector');
+    const cb = el.querySelector('[data-none="fill"]');
+    el.scrollTop = cb.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 60;
+  });
+  const top0 = await page.evaluate(() => document.getElementById('inspector').scrollTop);
+  await page.click('#inspector [data-none="fill"] .tp-ckbv_w');
+  await page.waitForTimeout(500);
+  await settle();
+  await page.waitForTimeout(200);
+  const top1 = await page.evaluate(() => document.getElementById('inspector').scrollTop);
+  ok(top0 > 0 && Math.abs(top1 - top0) < 30 && /roundRect\(\[-?\d+, -?\d+\], 120, 80, 16, \{ fill: null \}\)/.test(await code()), `marcar «sin relleno» no hace scroll arriba (${top0} → ${top1})`);
+  // todo el estilo en la propia llamada: no hay nada que elegir
+  await page.evaluate(() => {
+    const m = window.__trazo.editor.getModel();
+    const src = m.getValue().replace(/roundRect\((\[-?\d+, -?\d+\]), 120, 80, 16, \{ fill: null \}\)/, 'roundRect($1, 120, 80, 16, { fill: null, stroke: "#222222", strokeWidth: 2 })');
+    m.setValue(src);
+  });
+  await page.waitForTimeout(500);
+  await settle();
+  const t = await inspText('[data-group="style"]');
+  ok(!(await page.$('#inspector [data-modes]')) && (t.match(/se escribe en roundRect\(\) · línea \d+ · 1 objeto/g) || []).length === 6, 'si todo está en la llamada, no hay que elegir: cada propiedad dice dónde se escribe');
+}
+
+// 22) ajustes: secciones y botones de la barra
+{
+  await page.click('#settings');
+  ok((await page.$$('#set-toolbar [data-tb-group]')).length >= 7, 'Ajustes lista las secciones de la barra');
+  await page.click('#set-toolbar input[data-tb="view"]');
+  ok(!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #tool-select')), 'ocultar la sección Vista la quita de la barra');
+  ok(await page.isDisabled('#set-toolbar input[data-tb="fit"]'), 'sus botones quedan desactivados en Ajustes');
+  await page.click('#set-toolbar input[data-tb="slot-rect"]');
+  ok(!(await page.$('#toolbar #slot-rect')) && !!(await page.$('#toolbar #tool-point')), 'se puede ocultar un botón suelto');
+  ok(await page.isDisabled('#set-toolbar input[data-tb="settings"]'), 'el botón Ajustes no se puede ocultar');
+  await page.click('#set-toolbar input[data-tb="help"]');
+  ok(!!(await page.$('#toolbar #settings')) && !(await page.$('#toolbar #quick')), 'sin la sección Ayuda, Ajustes sigue en la barra');
+  await page.reload();
+  await page.waitForFunction(() => window.__trazo?.run?.scene);
+  ok(!(await page.$('#toolbar #fit')) && !(await page.$('#toolbar #slot-rect')), 'la configuración de la barra se recuerda');
+  await page.click('#settings');
+  await page.click('#reset-toolbar');
+  ok(!!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #slot-rect')) && !!(await page.$('#toolbar #quick')), 'Restablecer vuelve a la barra por defecto');
+  await page.keyboard.press('Escape');
+}
+
+// 23) distancia, ángulo y fijo desde la barra
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() =>
+    window.__trazo.editor.setValue('size(500, 300);\nconst a = point(100, 100);\nconst b = point(200, 100);\nconst c = point(200, 100);\nconst d = point(260, 180);\nline(a, b);\nline(c, d);\nconst c1 = point(100, 220);\nconst c2 = point(220, 230);\ncircle(c1, 20);\ncircle(c2, 15);\n'),
+  );
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  // distancia entre los centros de dos círculos: se escribe al elegir el segundo
+  await page.click('#cons-distance');
+  let q = await toScreen(100, 220);
+  await page.mouse.click(q.x, q.y);
+  q = await toScreen(220, 230);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  ok((await code()).includes('keepDistance(c1, c2, 120);'), 'Distancia escribe keepDistance con el valor medido');
+  // ángulo entre dos lados
+  await page.click('#cons-angle');
+  q = await toScreen(150, 100);
+  await page.mouse.click(q.x, q.y);
+  q = await toScreen(230, 140);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  await settle();
+  ok((await code()).includes('keepAngle([a, b], [c, d], 53);'), `Ángulo escribe keepAngle (${(await code()).split('\n').filter((l) => l.includes('keepAngle')).join('')})`);
+  // fijo: a deja de arrastrarse
+  const aNow = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[0].p);
+  await page.click('#cons-fixed');
+  q = await toScreen(aNow.x, aNow.y);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  ok(/const a = point\([-\d.]+, [-\d.]+, \{ fixed: true \}\);/.test(await code()), 'Fijo añade { fixed: true }');
+  await page.click('#tool-select');
+  q = await toScreen((aNow.x + 200) / 2, aNow.y);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(150);
+  const before = await code();
+  await dragTo(aNow, { x: 60, y: 60 });
+  ok((await code()) === before, 'un punto fijo no se arrastra');
+  // cotas: el ángulo y la distancia se ven en el visor; clic en el valor → se cambia en el código
+  const hits = await page.evaluate(() => window.__trazo.viewer._dimHits.map((h) => ({ k: h.k, x: h.x + h.w / 2, y: h.y + h.h / 2 })));
+  ok(hits.length === 2, `las restricciones con número se ven como cotas (${hits.length})`);
+  const cr = await page.evaluate(() => { const r = window.__trazo.viewer.canvas.getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  const angK = await page.evaluate(() => window.__trazo.viewer.dims.findIndex((d) => d.kind === 'angle'));
+  const hA = hits.find((h) => h.k === angK);
+  await page.mouse.click(cr.x + hA.x, cr.y + hA.y);
+  await page.waitForSelector('.dim-input');
+  ok(/Restricción · Ángulo/.test(await page.textContent('#details-what')), 'clic en la cota: la restricción se elige y se ve en Detalles');
+  await page.keyboard.type('60');
+  await page.keyboard.press('Enter');
+  await settle();
+  await settle();
+  ok((await code()).includes('keepAngle([a, b], [c, d], 60);'), 'editar la cota en el visor cambia el ángulo en el código');
+  const ang = await page.evaluate(() => {
+    const [l1, l2] = window.__trazo.run.scene.items.filter((i) => i.kind === 'path');
+    const t = (it) => Math.atan2(it.segs[1].p.y - it.segs[0].p.y, it.segs[1].p.x - it.segs[0].p.x);
+    return ((t(l2) - t(l1)) * 180) / Math.PI;
+  });
+  ok(Math.abs(ang - 60) < 0.01, `el motor gira el lado hasta 60° (${ang.toFixed(3)})`);
+  // Detalles: cambiar el valor y quitar la restricción
+  const inp = page.locator('#inspector [data-cons="value"] input');
+  await inp.fill('45');
+  await inp.press('Enter');
+  await settle();
+  await settle();
+  ok((await code()).includes('keepAngle([a, b], [c, d], 45);'), 'el valor también se cambia en Detalles');
+  await page.click('#inspector [data-cons="delete"] button');
+  await settle();
+  ok(!(await code()).includes('keepAngle'), 'Quitar restricción borra su línea');
+  await page.click('#opt-dims');
+  await page.waitForTimeout(150);
+  ok((await page.evaluate(() => window.__trazo.viewer._dimHits.length)) === 0, 'las cotas se pueden ocultar');
+  await page.click('#opt-dims');
+  await page.keyboard.press('Escape');
+}
+
+// Botones Relleno y Trazo: sin selección escriben en el código; con selección, el estilo propio
+{
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('strokeWidth(4);\nfill("#f2cc8f");\npolygon([[40, 40], [200, 60], [180, 200], [60, 180]]);\n'));
+  await settle();
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 2, column: 100 }));
+  await page.click('#style-stroke');
+  await page.waitForSelector('#style-pop:not([hidden])');
+  ok((await page.getAttribute('#style-stroke', 'aria-pressed')) === 'true', 'Trazo abre su ventanita');
+  await page.click('#style-pop [data-dash="dashed"]');
+  await page.click('#style-pop [data-choice="lineJoin"][data-value="bevel"]');
+  ok((await page.textContent('#style-pop .sp-code')).includes('dash([3, 2]); lineJoin("bevel");'), 'enseña el código que va a escribir');
+  await page.click('#style-pop .sp-insert');
+  await settle();
+  ok(/fill\("#f2cc8f"\);\ndash\(\[3, 2\]\);\nlineJoin\("bevel"\);\npolygon/.test(await code()), 'sin selección escribe dash() y lineJoin() donde está el cursor');
+  ok(await page.evaluate(() => { const it = window.__trazo.run.scene.items.find((i) => i.kind === 'path'); return it.style.lineJoin === 'bevel' && it.style.dash.join() === '3,2'; }), 'el polígono recibe el estilo global');
+  const pid = await page.evaluate(() => window.__trazo.run.scene.items.find((i) => i.kind === 'path').id);
+  await page.evaluate((id) => window.__trazo.select(id), pid);
+  await page.click('#style-stroke');
+  await page.waitForSelector('#style-pop:not([hidden])');
+  ok(/polygon\(\) · línea 5/.test(await page.textContent('#style-pop .sp-where')), 'con selección dice dónde se escribe');
+  ok((await page.getAttribute('#style-pop [data-dash="dashed"]', 'aria-checked')) === 'true', 'marca el patrón del objeto');
+  await page.click('#style-pop [data-choice="strokeAlign"][data-value="inside"]');
+  await settle();
+  await page.waitForTimeout(200);
+  await page.fill('#style-pop .sp-text', '4, 1, 1, 1');
+  await page.press('#style-pop .sp-text', 'Enter');
+  await settle();
+  await page.waitForTimeout(200);
+  ok((await code()).includes('polygon([[40, 40], [200, 60], [180, 200], [60, 180]], { strokeAlign: "inside", dash: [4, 1, 1, 1] });'), 'con selección escribe en su estilo propio');
+  await page.fill('#style-pop .sp-text', '3, x');
+  await page.press('#style-pop .sp-text', 'Enter');
+  await page.waitForTimeout(200);
+  ok((await code()).includes('dash: [4, 1, 1, 1]'), 'un patrón mal escrito no cambia el código');
+  await page.keyboard.press('Escape');
+  ok(await page.isHidden('#style-pop'), 'Esc cierra la ventanita');
+  ok(!!(await page.$('#inspector [data-prop="dash"]')) && !!(await page.$('#inspector [data-prop="strokeAlign"]')), 'Detalles también tiene discontinua y posición');
+  await page.click('#style-fill');
+  await page.click('#style-pop [data-none="fill"]');
+  await settle();
+  await page.waitForTimeout(200);
+  ok((await code()).includes('fill: null'), 'Relleno: «sin relleno» en el objeto seleccionado');
+  await page.keyboard.press('Escape');
+}
+
+// Imán a la geometría: los puntos con nombre y los medios se reutilizan como variables
+{
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = point(60, 60);\nconst b = point(300, 60);\nline(a, b);\ncircle([200, 200], 60);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 6, column: 1 }));
+  await chooseTool('tool-line');
+  let s = await toScreen(60, 60);
+  await page.mouse.click(s.x + 3, s.y - 2);
+  s = await toScreen(180, 60);
+  await page.mouse.move(s.x + 2, s.y + 3);
+  await page.waitForTimeout(80);
+  ok((await page.evaluate(() => window.__trazo.viewer.mouseSnap?.snap?.kind)) === 'midpoint', 'el imán marca el punto medio');
+  await page.mouse.click(s.x + 2, s.y + 3);
+  await settle();
+  ok((await code()).includes('begin(a);\nlineTo(midpoint(a, b));\nend();'), 'la línea usa la variable a y midpoint(a, b)');
+  await page.click('[data-more="slot-circle"]');
+  await page.click('[data-variant="tool-circle"]');
+  s = await toScreen(200, 200);
+  await page.mouse.click(s.x + 2, s.y + 2);
+  s = await toScreen(300, 60);
+  await page.mouse.click(s.x - 2, s.y + 1);
+  await settle();
+  ok((await code()).includes('circle([200, 200], distance([200, 200], b));'), 'un círculo hasta un punto con nombre pasa por él');
+  // con Alt no atrae
+  await chooseTool('tool-point');
+  s = await toScreen(60, 60);
+  await page.keyboard.down('Alt');
+  await page.mouse.move(s.x + 4, s.y + 4);
+  await page.waitForTimeout(80);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.mouseSnap?.snap)), 'Alt desactiva el imán');
+  await page.keyboard.up('Alt');
+  await page.click('#opt-snapgeom');
+  await page.mouse.move(s.x + 3, s.y + 3);
+  await page.waitForTimeout(80);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.mouseSnap?.snap)), 'el botón apaga el imán');
+  await page.click('#opt-snapgeom');
+  await page.keyboard.press('Escape');
+  await page.click('#tool-select');
+}
+
+// Mover la figura entera arrastrando su interior
+{
+  await page.keyboard.press('Escape');
+  await page.click('#tool-select');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([40, 40], 100, 60);\nconst a = point(200, 200);\npolygon([a, [300, 200], [250, 120]]);\npolygon([[20, 200], [80, 200], midpoint([20, 200], [50, 280])]);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  const drag = async (x0, y0, x1, y1) => {
+    const p0 = await toScreen(x0, y0);
+    const p1 = await toScreen(x1, y1);
+    await page.mouse.move(p0.x, p0.y);
+    await page.mouse.down();
+    await page.mouse.move((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, { steps: 3 });
+    await page.mouse.move(p1.x, p1.y, { steps: 3 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await settle();
+  };
+  await drag(90, 70, 120, 90);
+  ok((await code()).includes('rect([70, 60], 100, 60);'), 'arrastrar un rectángulo lo mueve (solo la esquina, no el tamaño)');
+  ok(await page.evaluate(() => window.__trazo.viewer.selectedId != null), 'la figura movida queda seleccionada');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await settle();
+  ok((await code()).includes('rect([40, 40], 100, 60);'), 'Ctrl+Z deshace todo el movimiento de una vez');
+  await drag(250, 180, 250, 160);
+  ok((await code()).includes('const a = point(200, 180);') && (await code()).includes('polygon([a, [300, 180], [250, 100]]);'), 'un polígono mueve sus vértices, también la variable');
+  await drag(50, 215, 70, 215);
+  ok((await code()).includes('polygon([[20, 200], [80, 200], midpoint('), 'si un vértice se calcula, no se mueve');
+  ok(/No se puede mover entera/.test(await page.textContent('#hint')), 'y se explica por qué');
+}
+
+// Selección múltiple: Mayús+clic, marco, Ctrl+A; mover, estilo y borrar a la vez
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([20, 20], 60, 40);\nrect([120, 20], 60, 40);\ncircle([300, 200], 30);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  const at = async (x, y, mods = []) => {
+    const p = await toScreen(x, y);
+    for (const m of mods) await page.keyboard.down(m);
+    await page.mouse.click(p.x, p.y);
+    for (const m of mods) await page.keyboard.up(m);
+    await page.waitForTimeout(120);
+  };
+  const selCount = () => page.evaluate(() => (window.__trazo.viewer.selectedId ? 1 : 0) + window.__trazo.viewer.multi.size);
+  await at(50, 40);
+  await at(150, 40, ['Shift']);
+  ok((await selCount()) === 2, 'Mayús+clic añade a la selección');
+  ok(/objetos? más seleccionad|otro objeto seleccionado/.test(await page.textContent('#inspector')), 'Detalles avisa de que hay más seleccionados');
+  ok((await page.$$('#scene-tree .tr-row.sel')).length >= 2, 'el árbol marca los dos');
+  // arrastrar uno mueve los dos
+  const p0 = await toScreen(50, 40);
+  const p1 = await toScreen(60, 60);
+  await page.mouse.move(p0.x, p0.y);
+  await page.mouse.down();
+  await page.mouse.move((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, { steps: 3 });
+  await page.mouse.move(p1.x, p1.y, { steps: 3 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  await settle();
+  let src = await code();
+  ok(src.includes('rect([30, 40], 60, 40);') && src.includes('rect([130, 40], 60, 40);') && src.includes('circle([300, 200], 30);'), 'arrastrar uno de los seleccionados los mueve todos');
+  ok((await selCount()) === 2, 'tras moverlos siguen seleccionados');
+  // estilo a todos
+  await page.click('#style-stroke');
+  await page.click('#style-pop [data-dash="dashed"]');
+  await settle();
+  await page.waitForTimeout(200);
+  src = await code();
+  ok(src.includes('rect([30, 40], 60, 40, { dash: [3, 2] });') && src.includes('rect([130, 40], 60, 40, { dash: [3, 2] });'), 'Trazo cambia todos los seleccionados');
+  await page.keyboard.press('Escape');
+  // Mayús+clic en uno seleccionado lo quita
+  await at(160, 60, ['Shift']);
+  ok((await selCount()) === 1, 'Mayús+clic en uno seleccionado lo quita');
+  // Ctrl+A y borrar
+  await page.mouse.click((await toScreen(390, 10)).x, (await toScreen(390, 10)).y);
+  await page.keyboard.press('Control+a');
+  await page.waitForTimeout(150);
+  ok((await selCount()) === 3, 'Ctrl+A selecciona todas las figuras');
+  await page.keyboard.press('Delete');
+  await settle();
+  src = await code();
+  ok(!src.includes('rect(') && !src.includes('circle('), 'Supr borra todos los seleccionados');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok((await code()).includes('circle([300, 200], 30);') && (await code()).includes('rect([130, 40]'), 'un Ctrl+Z los recupera todos');
+  // marco con Mayús
+  await page.evaluate(() => window.__trazo.select(null));
+  const m0 = await toScreen(10, 10);
+  const m1 = await toScreen(220, 120);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(m0.x, m0.y);
+  await page.mouse.down();
+  await page.mouse.move(m1.x, m1.y, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await page.waitForTimeout(150);
+  ok((await selCount()) === 2, 'Mayús + arrastrar en el fondo: marco que selecciona lo que toca');
+  await page.keyboard.press('Escape');
+  ok((await selCount()) === 0, 'Esc deselecciona todo');
+}
+
+ok(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
+await browser.close();

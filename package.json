@@ -1,0 +1,36 @@
+{
+  "name": "trazo",
+  "version": "0.1.0",
+  "description": "Editor de imágenes por código con edición gráfica bidireccional",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:mobile": "node scripts/e2e-mobile.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/core": "^2.1.1",
+    "@tweakpane/plugin-essentials": "^0.2.1",
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5",
+    "magic-string": "^1.5.0",
+    "monaco-editor": "^0.58.0",
+    "tweakpane": "^4.0.5"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/roboto-condensed": "^5.3.1",
+    "@fontsource/source-serif-4": "^5.3.2",
+    "opentype.js": "^2.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "overrides": {
+    "dompurify": "^3.5.1"
+  }
+}

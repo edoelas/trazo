@@ -1,0 +1,888 @@
+// API de dibujo que ve el usuario.
+//
+// Las funciones NO dibujan: solo validan sus argumentos y añaden una acción a la
+// traza (la representación intermedia). Cada acción guarda:
+//   - op:    nombre de la orden
+//   - data:  argumentos ya normalizados (valores, no expresiones)
+//   - opts:  estilo pasado en la propia llamada ({ fill, stroke, strokeWidth, dash, … })
+//   - loc:   id del nodo de llamada en el código (lo pone la instrumentación)
+//   - stack: ids de las llamadas a funciones del usuario por las que se llegó
+//   - iter:  [[idBucle, vuelta], ...] de los bucles activos
+//
+// Aparte de la traza se guardan las llamadas del usuario a funciones de la
+// biblioteca que declaran tiradores (@handle): sus argumentos y qué tramo de
+// la traza produjeron. Con eso el visor sitúa los tiradores (centro y radio de
+// un círculo…) y sabe qué argumento reescribir al arrastrarlos.
+//
+// Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
+
+import { solveSketch } from './solver.js';
+import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
+
+// Posición del argumento de estilo en cada orden que crea una figura
+export const SHAPE_OPTS_INDEX = {
+  end: 0,
+  close: 0,
+  textBox: 2,
+};
+
+// Tipografía: lo que acepta font() (y también las opciones de textBox)
+export const FONT_KEYS = ['family', 'size', 'weight', 'style', 'lineHeight', 'letterSpacing', 'paragraphSpacing'];
+export const FONT_DEFAULTS = { family: 'sans', size: 16, weight: 400, style: 'normal', lineHeight: 1.2, letterSpacing: 0, paragraphSpacing: 0 };
+// Opciones de maquetación de textBox
+export const TEXT_KEYS = ['padding', 'wrap', 'maxLines', 'align', 'valign', 'fit', 'minSize', 'maxSize', 'overflow', 'markup', 'icons', 'warn'];
+
+export const STYLE_KEYS = ['fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
+// Valores válidos de las propiedades de línea que se eligen de una lista
+export const LINE_CAPS = ['butt', 'round', 'square'];
+export const LINE_JOINS = ['miter', 'round', 'bevel'];
+export const STROKE_ALIGNS = ['center', 'inside', 'outside'];
+
+export class SketchError extends Error {
+  constructor(message, loc) {
+    super(message);
+    this.name = 'Error';
+    this.loc = loc;
+  }
+}
+
+const SOURCE_URL = 'trazo-sketch.js';
+
+// Generador pseudoaleatorio con semilla: cada ejecución da el mismo resultado,
+// imprescindible para que los objetos conserven su identidad entre ejecuciones.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class SketchPoint {
+  constructor(x, y, op) {
+    this.x = x;
+    this.y = y;
+    Object.defineProperty(this, '__op', { value: op, enumerable: false });
+  }
+  toString() {
+    return `point(${this.x}, ${this.y})`;
+  }
+}
+
+/** Copia de un argumento que se puede enviar desde el Worker (puntos con su ref). */
+function plainArg(v, depth = 0) {
+  if (v instanceof SketchPoint) return { x: v.x, y: v.y, ref: v.__op };
+  if (v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
+  if (depth > 3 || typeof v !== 'object') return null;
+  if (Array.isArray(v)) return v.length > 1000 ? null : v.map((x) => plainArg(x, depth + 1));
+  const out = {};
+  for (const k of Object.keys(v).slice(0, 20)) out[k] = plainArg(v[k], depth + 1);
+  return out;
+}
+
+export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed = 1, fonts = null, pointVars = null, overrides = null } = {}) {
+  const trace = [];
+  // Boceto: puntos libres (point(x, y) con números escritos; ids en pointVars),
+  // posiciones resueltas por el motor (overrides) y restricciones keep…()
+  const varIds = pointVars ? new Set(pointVars) : null;
+  const sketchVars = []; // { key, id, n, x0, y0, x, y, fixed, op }
+  const opVar = new Map(); // índice de la acción point -> clave del punto libre
+  const varCount = new Map();
+  const constraints = []; // { kind, refs, value, id, n }
+  const consCount = new Map();
+  const hcalls = []; // llamadas del usuario a funciones con tiradores
+  let userStart = Infinity; // primer id de nodo del código del usuario
+  const logs = [];
+  const callStack = []; // ids de nodos de llamada activos
+  const loopStack = []; // [{ id, n }]
+  // Ámbitos del código del usuario (para el árbol de la escena): llamadas a sus
+  // funciones, bucles y vueltas, anidados en el orden en que ocurren. Solo se
+  // guardan los que llegan a dibujar algo (se crean al registrar una acción).
+  const scopes = []; // { p: padre (-1: raíz), k: 'f' | 'l' | 'i', id, n? (vuelta), site? (llamada) }
+  const frames = []; // { k, id, n, sid }
+  let iterations = 0;
+  let rng = mulberry32(seed);
+
+  const currentLoc = () => (callStack.length ? callStack[callStack.length - 1] : null);
+  // llamada del código del usuario más interna (para situar los avisos)
+  const userCallLoc = () => {
+    for (let k = callStack.length - 1; k >= 0; k--) if (callStack[k] >= userStart) return callStack[k];
+    return currentLoc();
+  };
+  const warn = (text) => logs.push({ level: 'warn', text, loc: userCallLoc() });
+
+  function fail(message) {
+    throw new SketchError(message, currentLoc());
+  }
+
+  function record(op, data = {}, opts = null) {
+    if (trace.length >= maxOps) fail(`Demasiadas órdenes de dibujo (máximo ${maxOps})`);
+    const entry = {
+      i: trace.length,
+      op,
+      data,
+      opts,
+      loc: currentLoc(),
+      stack: callStack.slice(0, -1),
+      iter: loopStack.map((l) => [l.id, l.n]),
+      sc: scopeId(),
+    };
+    trace.push(entry);
+    return entry;
+  }
+
+  /** Ámbito más interno de la acción actual (crea los que aún no existen). */
+  function scopeId() {
+    let j = frames.length - 1;
+    while (j >= 0 && frames[j].sid === null) j--;
+    for (let k = j + 1; k < frames.length; k++) {
+      const f = frames[k];
+      f.sid = scopes.length;
+      const sc = { p: k ? frames[k - 1].sid : -1, k: f.k, id: f.id };
+      if (f.k === 'i') sc.n = f.n;
+      if (f.k === 'f') sc.site = f.site;
+      scopes.push(sc);
+    }
+    return frames.length ? frames[frames.length - 1].sid : -1;
+  }
+  /** Cierra el ámbito más interno de tipo k e id (y lo que quedara dentro). */
+  function closeFrame(k, id) {
+    let j = frames.length - 1;
+    while (j >= 0 && !(frames[j].k === k && frames[j].id === id)) j--;
+    if (j >= 0) frames.length = j;
+  }
+
+  // ---- validación -------------------------------------------------------
+
+  function num(v, name) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      fail(`${name} debe ser un número (recibido: ${describe(v)})`);
+    }
+    return v;
+  }
+
+  function color(v, name) {
+    if (typeof v !== 'string' || !v.trim()) fail(`${name} debe ser un color, p. ej. "red" o "#ff8800" (recibido: ${describe(v)})`);
+    return v.trim();
+  }
+
+  function pt(v, name) {
+    if (v instanceof SketchPoint) return { x: num(v.x, `${name}.x`), y: num(v.y, `${name}.y`), ref: v.__op };
+    if (Array.isArray(v) && v.length === 2) return { x: num(v[0], `${name}[0]`), y: num(v[1], `${name}[1]`), ref: null };
+    if (v && typeof v === 'object' && 'x' in v && 'y' in v) return { x: num(v.x, `${name}.x`), y: num(v.y, `${name}.y`), ref: null };
+    fail(`${name} debe ser un punto: point(x, y), [x, y] o {x, y} (recibido: ${describe(v)})`);
+  }
+
+  function style(v) {
+    if (v === undefined) return null;
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) fail('el estilo debe ser un objeto, p. ej. { fill: "red" }');
+    const out = {};
+    for (const k of Object.keys(v)) {
+      if (!STYLE_KEYS.includes(k)) fail(`propiedad de estilo desconocida "${k}" (válidas: ${STYLE_KEYS.join(', ')})`);
+      out[k] = styleValue(k, v[k]);
+    }
+    return out;
+  }
+
+  /** Valor ya validado de una propiedad de estilo. */
+  function styleValue(k, v) {
+    switch (k) {
+      case 'strokeWidth':
+        return num(v, 'strokeWidth');
+      case 'dash':
+        return dashArg(v, 'dash');
+      case 'lineCap':
+        return oneOf(v, LINE_CAPS, 'lineCap');
+      case 'lineJoin':
+        return oneOf(v, LINE_JOINS, 'lineJoin');
+      case 'strokeAlign':
+        return oneOf(v, STROKE_ALIGNS, 'strokeAlign');
+      default:
+        return v === null || v === 'none' ? null : color(v, k);
+    }
+  }
+
+  /**
+   * Patrón de discontinuas: longitudes en veces el grosor, alternando dibujado
+   * y vacío, que se repiten ([3, 2]: 3 dibujado, 2 vacío…). null o []: continua.
+   */
+  function dashArg(v, name) {
+    if (v === null || (Array.isArray(v) && v.length === 0)) return null;
+    if (!Array.isArray(v)) fail(`${name} debe ser una lista de longitudes, p. ej. [3, 2], o null para línea continua (recibido: ${describe(v)})`);
+    const out = v.map((x, i) => {
+      if (typeof x !== 'number' || !Number.isFinite(x) || x < 0) fail(`${name}[${i}] debe ser un número mayor o igual que 0 (recibido: ${describe(x)})`);
+      return x;
+    });
+    if (!out.some((x) => x > 0)) fail(`${name}: alguna longitud tiene que ser mayor que 0`);
+    return out;
+  }
+
+  // ---- trazo en construcción ---------------------------------------------
+
+  let openPath = null;
+  function needPath(op) {
+    if (!openPath) fail(`${op}() necesita un trazo empezado con begin(p)`);
+  }
+
+  // ---- texto -----------------------------------------------------------------
+
+  let fontState = { ...FONT_DEFAULTS };
+  const fontStack = [];
+  // último fill() (para el color que reciben los iconos del texto); undefined: nunca se llamó
+  let fillNow;
+  const fillStack = [];
+
+  function oneOf(v, list, name) {
+    if (!list.includes(v)) fail(`${name} debe ser ${list.map((x) => `'${x}'`).join(', ')} (recibido: ${describe(v)})`);
+    return v;
+  }
+
+  function positive(v, name) {
+    num(v, name);
+    if (v <= 0) fail(`${name} debe ser mayor que 0 (recibido: ${v})`);
+    return v;
+  }
+
+  function familyKey(v) {
+    if (typeof v === 'string') {
+      const s = v.trim().toLowerCase();
+      for (const [k, name] of Object.entries(TX_FAMILIES)) if (s === k || s === name.toLowerCase()) return k;
+    }
+    fail(`fuente desconocida ${describe(v)} (disponibles: ${Object.entries(TX_FAMILIES).map(([k, n]) => `'${k}' (${n})`).join(', ')})`);
+  }
+
+  /** Valida las claves tipográficas de un objeto de opciones. */
+  function fontProps(o, out = {}) {
+    if ('family' in o) out.family = familyKey(o.family);
+    if ('size' in o) out.size = positive(o.size, 'size');
+    if ('weight' in o) {
+      const w = o.weight === 'normal' ? 400 : o.weight === 'bold' ? 700 : o.weight;
+      num(w, 'weight');
+      out.weight = w;
+    }
+    if ('style' in o) out.style = oneOf(o.style, ['normal', 'italic'], 'style');
+    if ('lineHeight' in o) out.lineHeight = positive(o.lineHeight, 'lineHeight');
+    if ('letterSpacing' in o) out.letterSpacing = num(o.letterSpacing, 'letterSpacing');
+    if ('paragraphSpacing' in o) {
+      num(o.paragraphSpacing, 'paragraphSpacing');
+      if (o.paragraphSpacing < 0) fail('paragraphSpacing no puede ser negativo');
+      out.paragraphSpacing = o.paragraphSpacing;
+    }
+    return out;
+  }
+
+  function plainObject(v, what) {
+    if (v === undefined || v === null) return {};
+    if (typeof v !== 'object' || Array.isArray(v)) fail(`${what} debe ser un objeto, p. ej. { size: 24 }`);
+    return v;
+  }
+
+  /** Caja de textBox: [x, y, ancho, alto] / {x, y, w, h}, o un punto (texto sin caja). */
+  function textBoxArg(v) {
+    const dim = (d, name) => {
+      if (d === null || d === undefined) return null;
+      num(d, name);
+      if (d < 0) fail(`${name} de la caja no puede ser negativo`);
+      return d;
+    };
+    if (v instanceof SketchPoint) return { x: v.x, y: v.y, w: null, h: null, point: true };
+    if (Array.isArray(v) && v.length === 2) return { x: num(v[0], 'x'), y: num(v[1], 'y'), w: null, h: null, point: true };
+    if (Array.isArray(v) && v.length === 4) return { x: num(v[0], 'x'), y: num(v[1], 'y'), w: dim(v[2], 'el ancho'), h: dim(v[3], 'el alto'), point: false };
+    if (v && typeof v === 'object' && 'x' in v && 'y' in v) {
+      if (!('w' in v) && !('h' in v)) return { x: num(v.x, 'x'), y: num(v.y, 'y'), w: null, h: null, point: true };
+      return { x: num(v.x, 'x'), y: num(v.y, 'y'), w: dim(v.w, 'el ancho'), h: dim(v.h, 'el alto'), point: false };
+    }
+    fail(`la caja debe ser [x, y, ancho, alto], {x, y, w, h} o un punto (recibido: ${describe(v)})`);
+  }
+
+  function paddingArg(v) {
+    const ok = (n) => {
+      num(n, 'padding');
+      if (n < 0) fail('padding no puede ser negativo');
+      return n;
+    };
+    if (typeof v === 'number') return [ok(v), ok(v), ok(v), ok(v)];
+    if (Array.isArray(v) && v.length === 2) return [ok(v[0]), ok(v[1]), ok(v[0]), ok(v[1])];
+    if (Array.isArray(v) && v.length === 4) return v.map(ok);
+    fail(`padding debe ser un número, [vertical, horizontal] o [arriba, derecha, abajo, izquierda] (recibido: ${describe(v)})`);
+  }
+
+  /** Opciones completas de un textBox: tipografía, maquetación y estilo. */
+  function textOptions(box, raw) {
+    const o = plainObject(raw, 'las opciones');
+    const valid = [...FONT_KEYS, ...TEXT_KEYS, ...STYLE_KEYS];
+    for (const k of Object.keys(o)) if (!valid.includes(k)) fail(`opción desconocida "${k}" (válidas: ${valid.join(', ')})`);
+    const f = { ...fontState, ...fontProps(o) };
+    const st = {};
+    for (const k of STYLE_KEYS) if (k in o) st[k] = styleValue(k, o[k]);
+    const r = {
+      face: `${f.family}-${f.weight >= 550 ? 700 : 400}-${f.style}`,
+      family: f.family,
+      weight: f.weight >= 550 ? 700 : 400,
+      fontStyle: f.style,
+      size: f.size,
+      lineHeight: f.lineHeight,
+      letterSpacing: f.letterSpacing,
+      paragraphSpacing: f.paragraphSpacing,
+      padding: 'padding' in o ? paddingArg(o.padding) : [0, 0, 0, 0],
+      wrap: 'wrap' in o ? oneOf(o.wrap, TX_WRAP, 'wrap') : box.w == null ? 'none' : 'word',
+      maxLines: null,
+      align: 'align' in o ? oneOf(o.align, TX_ALIGN, 'align') : 'left',
+      valign: 'valign' in o ? oneOf(o.valign, TX_VALIGN, 'valign') : box.point ? 'baseline' : 'top',
+      fit: 'fit' in o ? oneOf(o.fit, TX_FIT, 'fit') : 'none',
+      overflow: 'overflow' in o ? oneOf(o.overflow, TX_OVERFLOW, 'overflow') : 'visible',
+      warn: 'warn' in o ? !!o.warn : true,
+      markup: false,
+    };
+    if ('markup' in o) {
+      if (typeof o.markup !== 'boolean') fail(`markup debe ser true o false (recibido: ${describe(o.markup)})`);
+      r.markup = o.markup;
+    }
+    // icons: { nombre: (caja, info) => …, otro: { draw, width } } (width en em)
+    r.iconWidths = {};
+    r.iconDraw = {};
+    if ('icons' in o && o.icons != null) {
+      const ic = plainObject(o.icons, 'icons');
+      for (const [name, v] of Object.entries(ic)) {
+        if (!/^[\w-]+$/.test(name)) fail(`nombre de icono no válido «${name}»: usa letras, números, _ o -`);
+        let draw = v;
+        let width = 1;
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          draw = v.draw;
+          if ('width' in v) width = positive(v.width, `icons.${name}.width`);
+        }
+        if (typeof draw !== 'function') fail(`icons.${name} debe ser una función (caja, info) => … o { draw, width } (recibido: ${describe(v)})`);
+        r.iconWidths[name] = width;
+        r.iconDraw[name] = draw;
+      }
+      if (Object.keys(ic).length && !r.markup) fail('icons necesita markup: true para usar {:nombre:} en el texto');
+    }
+    if ('maxLines' in o && o.maxLines !== null) {
+      num(o.maxLines, 'maxLines');
+      if (o.maxLines < 1 || !Number.isInteger(o.maxLines)) fail(`maxLines debe ser un número entero mayor que 0 (recibido: ${o.maxLines})`);
+      r.maxLines = o.maxLines;
+    }
+    r.minSize = 'minSize' in o ? positive(o.minSize, 'minSize') : r.size / 2;
+    if (r.fit === 'fit') {
+      if (box.w == null || box.h == null) fail("fit: 'fit' necesita una caja con ancho y alto");
+      r.maxSize = 'maxSize' in o ? positive(o.maxSize, 'maxSize') : Math.max(r.minSize, box.h - r.padding[0] - r.padding[2]);
+    } else r.maxSize = 'maxSize' in o ? positive(o.maxSize, 'maxSize') : r.size;
+    if (r.minSize > r.maxSize && r.fit === 'fit') fail(`minSize (${r.minSize}) no puede ser mayor que maxSize (${r.maxSize})`);
+    return { o: r, style: Object.keys(st).length ? st : null };
+  }
+
+  function textContent(v) {
+    if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+    if (typeof v !== 'string') fail(`el texto debe ser una cadena, p. ej. "Hola" (recibido: ${describe(v)})`);
+    return v;
+  }
+
+  function needFonts() {
+    if (!fonts) fail('las fuentes no están cargadas');
+  }
+
+  /** Lo que ve el código del usuario (copias: modificarlo no afecta al dibujo). */
+  function textResult(L) {
+    const r2 = (v) => Math.round(v * 1000) / 1000;
+    return {
+      size: L.size,
+      shrunk: L.shrunk,
+      fits: L.fits,
+      overflow: L.overflow,
+      truncated: L.truncated,
+      rest: L.rest,
+      lineCount: L.lineCount,
+      lines: L.lines.map((l) => ({ text: l.text, x: r2(l.x), y: r2(l.y), width: r2(l.width) })),
+      bounds: { x: r2(L.bounds.x), y: r2(L.bounds.y), w: r2(L.bounds.w), h: r2(L.bounds.h) },
+      box: { x: r2(L.box.x), y: r2(L.box.y), w: r2(L.box.w), h: r2(L.box.h) },
+      end: [r2(L.end[0]), r2(L.end[1])],
+    };
+  }
+
+  function textWarnings(L, o, box, content, fn) {
+    const miss = txMissing(fonts, L.plain);
+    if (miss.length) warn(`${fn}(): la fuente no tiene ${miss.map((c) => `«${c}»`).join(' ')}: se dibuja «?»`);
+    if (L.why.unknownIcons.length) {
+      const known = Object.keys(o.iconWidths);
+      warn(`${fn}(): ${L.why.unknownIcons.length === 1 ? 'icono desconocido' : 'iconos desconocidos'} ${L.why.unknownIcons.map((n) => `«${n}»`).join(' ')}: se escribe tal cual (${known.length ? `definidos: ${known.join(', ')}` : 'no hay ninguno definido en icons'})`);
+    }
+    if (L.why.open.length) warn(`${fn}(): marcado sin cerrar: ${L.why.open.map((m) => `«${m}»`).join(' ')} llega hasta el final del texto`);
+    if (!o.warn || L.fits) return;
+    const why = [];
+    if (L.why.wide) why.push('hay una palabra más ancha que la caja');
+    if (L.why.many) why.push(`necesita más de ${o.maxLines} ${o.maxLines === 1 ? 'línea' : 'líneas'} (maxLines)`);
+    if (L.why.tall) why.push(`no cabe en el alto de la caja (${box.h - o.padding[0] - o.padding[2]})`);
+    const head = L.why.fitFailed ? `el texto no cabe ni con el tamaño mínimo (minSize: ${o.minSize})` : 'el texto no cabe';
+    const tail = L.overflow ? 'se sale de la caja' : L.truncated ? (o.overflow === 'ellipsis' ? 'se ha cortado con «…»' : 'se ha recortado') : '';
+    warn(`${fn}(): ${head}: ${why.join(' y ')}${tail ? ` (${tail})` : ''}`);
+  }
+
+  /** Dibuja los iconos de un textBox ya maquetado: cada uno entre push() y pop(). */
+  function drawIcons(L, o, st, lines) {
+    const base = st && 'fill' in st ? st.fill : fillNow === undefined ? '#000000' : fillNow;
+    const h = L.size;
+    // caja de 1 em centrada entre el ascendente y el descendente: queda a la altura de las mayúsculas
+    const top = (L.ascent - L.descent) / 2 + h / 2;
+    const r2 = (v) => Math.round(v * 1000) / 1000;
+    let index = 0;
+    lines.forEach((l, li) => {
+      for (const ic of l.icons) {
+        const c = L.styles[ic.s].c;
+        const info = { name: ic.name, size: L.size, color: c == null ? base : c, line: li, index: index++ };
+        api.push();
+        try {
+          const x = r2(l.x + ic.x);
+          const y = r2(l.y - top);
+          const w = r2(ic.w);
+          o.iconDraw[ic.name]({ x, y, w, h: r2(h), cx: r2(x + w / 2), cy: r2(y + h / 2) }, info);
+        } finally {
+          api.pop();
+        }
+      }
+    });
+  }
+
+  // ---- API pública --------------------------------------------------------
+
+  // ---- restricciones (el dibujo entero es un boceto) ------------------------
+
+  const FREE = 'un point(x, y) con números escritos';
+  function cPoint(v, fn, name) {
+    if (v && typeof v === 'object' && v.kind === 'circle') v = v.c; // circunferencia: su centro
+    if (v instanceof SketchPoint) {
+      if (opVar.has(v.__op)) return { type: 'p', key: opVar.get(v.__op) };
+      fail(`${fn}(): ${name} se calcula a partir de otros puntos; restringe los puntos de los que sale (los libres son ${FREE})`);
+    }
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number') fail(`${fn}(): ${name} es un [x, y] suelto; dale nombre: const p = point(x, y)`);
+    fail(`${fn}(): ${name} debe ser un punto: ${FREE} (recibido: ${describe(v)})`);
+  }
+  const isLineArg = (v) => v && typeof v === 'object' && ((Array.isArray(v) && v.length === 2 && typeof v[0] === 'object') || (!Array.isArray(v) && 'a' in v && 'b' in v && v.kind !== 'circle'));
+  function cLine(v, fn, name) {
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'object') return { type: 'l', a: cPoint(v[0], fn, `${name}[0]`).key, b: cPoint(v[1], fn, `${name}[1]`).key };
+    if (v && typeof v === 'object' && 'a' in v && 'b' in v) return { type: 'l', a: cPoint(v.a, fn, `${name}.a`).key, b: cPoint(v.b, fn, `${name}.b`).key };
+    fail(`${fn}(): ${name} debe ser un lado: [p, q], line(p, q) o lineThrough(p, q) (recibido: ${describe(v)})`);
+  }
+  function keep(kind, refs, value = null) {
+    const id = currentLoc();
+    const n = consCount.get(id) || 0;
+    consCount.set(id, n + 1);
+    constraints.push({ kind, refs, value, id, n });
+  }
+
+  const api = {
+    // Restricciones: no dibujan; el motor mueve los puntos libres para cumplirlas
+    keepCoincident(a, b) {
+      keep('coincident', [cPoint(a, 'keepCoincident', 'a'), cPoint(b, 'keepCoincident', 'b')]);
+    },
+    keepHorizontal(a, b) {
+      if (b === undefined) keep('horizontal', [cLine(a, 'keepHorizontal', 'el lado')]);
+      else keep('horizontal', [cPoint(a, 'keepHorizontal', 'a'), cPoint(b, 'keepHorizontal', 'b')]);
+    },
+    keepVertical(a, b) {
+      if (b === undefined) keep('vertical', [cLine(a, 'keepVertical', 'el lado')]);
+      else keep('vertical', [cPoint(a, 'keepVertical', 'a'), cPoint(b, 'keepVertical', 'b')]);
+    },
+    keepDistance(a, b, d) {
+      num(d, 'keepDistance(): la distancia');
+      if (d < 0) fail('keepDistance(): la distancia no puede ser negativa');
+      if (isLineArg(a) && !isLineArg(b)) [a, b] = [b, a];
+      if (isLineArg(b)) keep('distance', [cPoint(a, 'keepDistance', 'el punto'), cLine(b, 'keepDistance', 'el lado')], d);
+      else keep('distance', [cPoint(a, 'keepDistance', 'a'), cPoint(b, 'keepDistance', 'b')], d);
+    },
+    keepAngle(l1, l2, grados) {
+      num(grados, 'keepAngle(): el ángulo');
+      keep('angle', [cLine(l1, 'keepAngle', 'el primer lado'), cLine(l2, 'keepAngle', 'el segundo lado')], grados);
+    },
+    keepParallel(l1, l2) {
+      keep('parallel', [cLine(l1, 'keepParallel', 'el primer lado'), cLine(l2, 'keepParallel', 'el segundo lado')]);
+    },
+    keepPerpendicular(l1, l2) {
+      keep('perpendicular', [cLine(l1, 'keepPerpendicular', 'el primer lado'), cLine(l2, 'keepPerpendicular', 'el segundo lado')]);
+    },
+    keepOnLine(p, l) {
+      keep('onLine', [cPoint(p, 'keepOnLine', 'el punto'), cLine(l, 'keepOnLine', 'el lado')]);
+    },
+    keepOnCircle(p, c) {
+      if (!c || typeof c !== 'object' || c.kind !== 'circle') fail(`keepOnCircle(): el segundo argumento debe ser una circunferencia: circle(c, r) (recibido: ${describe(c)})`);
+      keep('onCircle', [cPoint(p, 'keepOnCircle', 'el punto'), { type: 'c', c: cPoint(c.c, 'keepOnCircle', 'el centro').key, r: num(c.r, 'keepOnCircle(): el radio') }]);
+    },
+    keepEqual(l1, l2) {
+      keep('equal', [cLine(l1, 'keepEqual', 'el primer lado'), cLine(l2, 'keepEqual', 'el segundo lado')]);
+    },
+    // Documento
+    size(w, h) {
+      record('size', { w: num(w, 'ancho'), h: num(h, 'alto') });
+    },
+    background(c) {
+      record('background', { color: color(c, 'color') });
+    },
+    // Líneas guía del visor (coordenadas del documento; no se pintan)
+    guideX(x) {
+      record('guideline', { axis: 'x', v: num(x, 'x') });
+    },
+    guideY(y) {
+      record('guideline', { axis: 'y', v: num(y, 'y') });
+    },
+
+    // Estado de estilo (null: sin relleno / sin línea)
+    fill(c) {
+      fillNow = c === null ? null : color(c, 'color');
+      record('fill', { color: fillNow });
+    },
+    stroke(c) {
+      record('stroke', { color: c === null ? null : color(c, 'color') });
+    },
+    strokeWidth(w) {
+      record('strokeWidth', { width: num(w, 'grosor') });
+    },
+    // Línea: discontinuas, extremos, esquinas y posición respecto al borde
+    dash(list) {
+      record('dash', { value: dashArg(list, 'dash()') });
+    },
+    lineCap(v) {
+      record('lineCap', { value: oneOf(v, LINE_CAPS, 'lineCap()') });
+    },
+    lineJoin(v) {
+      record('lineJoin', { value: oneOf(v, LINE_JOINS, 'lineJoin()') });
+    },
+    strokeAlign(v) {
+      record('strokeAlign', { value: oneOf(v, STROKE_ALIGNS, 'strokeAlign()') });
+    },
+    push() {
+      fontStack.push({ ...fontState });
+      fillStack.push(fillNow);
+      record('push');
+    },
+    pop() {
+      if (fontStack.length) fontState = fontStack.pop();
+      if (fillStack.length) fillNow = fillStack.pop();
+      record('pop');
+    },
+
+    // Texto
+    font(o) {
+      const p = fontProps(plainObject(o, 'font()'));
+      for (const k of Object.keys(plainObject(o, 'font()'))) {
+        if (!FONT_KEYS.includes(k)) fail(`propiedad de font() desconocida "${k}" (válidas: ${FONT_KEYS.join(', ')})`);
+      }
+      fontState = { ...fontState, ...p };
+      record('font', p);
+    },
+    textBox(box, content, opts) {
+      needFonts();
+      const b = textBoxArg(box);
+      const text = textContent(content);
+      const { o, style: st } = textOptions(b, opts);
+      const L = txLayout(fonts, b, text, o);
+      textWarnings(L, o, b, text, 'textBox');
+      const entry = record(
+        'textBox',
+        {
+          box: { x: b.x, y: b.y, w: b.w, h: b.h },
+          point: b.point,
+          content: text.length > 2000 ? text.slice(0, 2000) : text,
+          face: o.face,
+          family: o.family,
+          weight: o.weight,
+          fontStyle: o.fontStyle,
+          size: L.size,
+          requested: o.size,
+          minSize: o.minSize,
+          fit: o.fit,
+          overflowMode: o.overflow,
+          align: o.align,
+          valign: o.valign,
+          ls: L.letterSpacing,
+          markup: o.markup,
+          // estilos de los tramos (con marcado): cara, rayas y color
+          styles: L.styles.map((st, k) => ({ face: L.faceKeys[k], u: st.u, s: st.s, c: st.c })),
+          // cada línea con la posición de cada letra (la misma medida que la maquetación)
+          lines: L.lines.map((l) => ({ x: l.x, y: l.y, ...txPaint(fonts, L, l) })),
+          ascent: L.ascent,
+          descent: L.descent,
+          bounds: L.bounds,
+          cbox: L.box,
+          clip: o.overflow === 'clip' && b.w != null && b.h != null ? { x: b.x, y: b.y, w: b.w, h: b.h } : null,
+          fits: L.fits,
+          overflow: L.overflow,
+          truncated: L.truncated,
+        },
+        st,
+      );
+      drawIcons(L, o, st, entry.data.lines);
+      return textResult(L);
+    },
+    measureText(box, content, opts) {
+      needFonts();
+      const b = textBoxArg(box);
+      const { o } = textOptions(b, opts);
+      return textResult(txLayout(fonts, b, textContent(content), o));
+    },
+    translate(x, y) {
+      record('translate', { x: num(x, 'x'), y: num(y, 'y') });
+    },
+    rotate(deg) {
+      record('rotate', { deg: num(deg, 'ángulo') });
+    },
+    scale(sx, sy = sx) {
+      record('scale', { x: num(sx, 'sx'), y: num(sy, 'sy') });
+    },
+
+    // Construcción
+    point(x, y, opts) {
+      // { fixed: true }: no se arrastra ni se mueve con restricciones
+      if (opts !== undefined && (opts === null || typeof opts !== 'object' || Object.keys(opts).some((k) => k !== 'fixed') || (opts.fixed !== undefined && typeof opts.fixed !== 'boolean'))) {
+        fail(`point(x, y, opciones): la única opción es { fixed: true } (recibido: ${describe(opts)})`);
+      }
+      num(x, 'x');
+      num(y, 'y');
+      const id = currentLoc();
+      let key = null;
+      let n = 0;
+      if (varIds && varIds.has(id)) {
+        n = varCount.get(id) || 0;
+        varCount.set(id, n + 1);
+        key = `${id}:${n}`;
+      }
+      const ov = key && overrides && !(opts && opts.fixed) ? overrides[key] : null;
+      const X = ov ? ov[0] : x;
+      const Y = ov ? ov[1] : y;
+      const e = record('point', { x: X, y: Y, ...(opts && opts.fixed ? { fixed: true } : {}) });
+      if (key) {
+        sketchVars.push({ key, id, n, x0: x, y0: y, x: X, y: Y, fixed: !!(opts && opts.fixed), op: e.i });
+        opVar.set(e.i, key);
+      }
+      return new SketchPoint(X, Y, e.i);
+    },
+
+    // Trazos: la única figura. begin(p) … lineTo / curveTo … end() (abierto)
+    // o close() (cerrado). Círculos, rectángulos, etc. se construyen con esto.
+    begin(p) {
+      if (openPath) fail('ya hay un trazo empezado: termínalo con end() o close() antes de empezar otro');
+      const p0 = pt(p, 'inicio');
+      openPath = true;
+      record('begin', { p: p0 });
+    },
+    lineTo(p) {
+      needPath('lineTo');
+      record('lineTo', { p: pt(p, 'p') });
+    },
+    curveTo(c1, c2, p) {
+      needPath('curveTo');
+      record('curveTo', { c1: pt(c1, 'c1'), c2: pt(c2, 'c2'), p: pt(p, 'p') });
+    },
+    end(opts) {
+      needPath('end');
+      openPath = null;
+      record('end', {}, style(opts));
+    },
+    close(opts) {
+      needPath('close');
+      openPath = null;
+      record('close', {}, style(opts));
+    },
+
+  };
+
+  const console = {
+    log: (...a) => logs.push({ level: 'log', text: a.map(describe).join(' '), loc: currentLoc() }),
+    info: (...a) => logs.push({ level: 'log', text: a.map(describe).join(' '), loc: currentLoc() }),
+    warn: (...a) => logs.push({ level: 'warn', text: a.map(describe).join(' '), loc: currentLoc() }),
+    error: (...a) => logs.push({ level: 'error', text: a.map(describe).join(' '), loc: currentLoc() }),
+  };
+
+  // ---- ganchos de la instrumentación -------------------------------------
+
+  const hooks = {
+    __w(id, f) {
+      if (typeof f !== 'function') return f; // que falle con el error normal de JS
+      return function (...args) {
+        // llamada escrita por el usuario a una función de la biblioteca con tiradores
+        const h =
+          f.__trazo && id >= userStart && hcalls.length < 20000
+            ? { id, fn: f.__trazo, args: args.map((a) => plainArg(a)), stack: callStack.slice(), from: trace.length, to: trace.length }
+            : null;
+        if (h) hcalls.push(h);
+        callStack.push(id);
+        try {
+          const r = f.apply(this, args);
+          if (h) h.to = trace.length;
+          return r;
+        } catch (e) {
+          // pila de llamadas en el punto más profundo del error (para situarlo
+          // en el código del usuario aunque ocurra dentro de la biblioteca)
+          if (e && typeof e === 'object' && !e.__stack) {
+            try {
+              Object.defineProperty(e, '__stack', { value: callStack.slice(), enumerable: false });
+            } catch {}
+          }
+          throw e;
+        } finally {
+          callStack.pop();
+        }
+      };
+    },
+    __le(id) {
+      loopStack.push({ id, n: -1 });
+      if (id >= userStart) frames.push({ k: 'l', id, sid: null });
+    },
+    __lx(id) {
+      loopStack.pop();
+      if (id >= userStart) closeFrame('l', id);
+    },
+    // entrada y salida de una función del usuario (k: su número en la tabla fns)
+    __fe(k) {
+      // site: la llamada desde la que se entró (la del usuario, o la de la API que la llama)
+      frames.push({ k: 'f', id: k, site: callStack.length ? callStack[callStack.length - 1] : null, sid: null });
+    },
+    __fx(k) {
+      closeFrame('f', k);
+    },
+    // geometría de construcción (solo la biblioteca): no se pinta, se ve en el visor
+    __g(shape, a, b) {
+      if (shape === 'circle') record('guide', { shape, c: pt(a, 'c'), r: num(b, 'r') });
+      else record('guide', { shape, a: pt(a, 'a'), b: pt(b, 'b') });
+    },
+    // marca las funciones de la biblioteca que declaran tiradores
+    __tag(fns) {
+      for (const [name, f] of Object.entries(fns)) {
+        if (typeof f === 'function') Object.defineProperty(f, '__trazo', { value: name });
+      }
+    },
+    __it(id) {
+      if (++iterations > maxIterations) fail('Demasiadas vueltas de bucle (¿bucle infinito?)');
+      const top = loopStack[loopStack.length - 1];
+      if (top && top.id === id) top.n++;
+      if (id >= userStart) {
+        let f = frames[frames.length - 1];
+        if (f && f.k === 'i' && f.id === id) frames.pop();
+        f = frames[frames.length - 1];
+        if (f && f.k === 'l' && f.id === id) frames.push({ k: 'i', id, n: top ? top.n : 0, sid: null });
+      }
+    },
+  };
+
+  const scope = { ...hooks, ...api, console, Math: Object.assign(Object.create(Math), { random: () => rng() }) };
+  const names = Object.keys(scope);
+
+  /**
+   * Ejecuta código ya instrumentado. Nunca lanza: devuelve { trace, logs, error }.
+   *
+   * `code` es el código instrumentado (se evalúa con eval) o, donde eval no está
+   * permitido, la función externa ya creada a partir de wrapperSource().
+   * `lineOffset`: líneas que hay antes de la primera línea del usuario.
+   * `lib`: código instrumentado de la biblioteca estándar (solo con eval).
+   * `userStart`: primer id de nodo del usuario (para registrar sus llamadas con tiradores).
+   */
+  function run(code, { lineOffset = 0, lib = '', userStart: us = Infinity } = {}) {
+    userStart = us;
+    if (typeof code !== 'function') lineOffset += libLines(lib);
+    let error = null;
+    try {
+      const outer = typeof code === 'function' ? code : (0, eval)(wrapperSource(names, code, lib) + `\n//# sourceURL=${SOURCE_URL}`);
+      outer(scope)();
+      if (openPath) {
+        throw new SketchError('hay un trazo sin terminar: falta end() o close()', null);
+      }
+    } catch (e) {
+      error = serializeError(e, currentLoc(), lineOffset);
+    }
+    return { trace, logs, error, hcalls, scopes, vars: sketchVars, constraints };
+  }
+
+  return { api, run, trace, logs, names, hcalls };
+}
+
+/** Estructura de las restricciones de una pasada (para ver si cambia entre pasadas). */
+function sketchSignature(res) {
+  return JSON.stringify(res.constraints.map((c) => [c.kind, c.refs, c.value, c.id, c.n]));
+}
+
+/**
+ * Ejecuta el dibujo como un boceto: una primera pasada recoge los puntos libres
+ * y las restricciones; el motor las resuelve; una segunda pasada dibuja con los
+ * puntos resueltos. Si las restricciones dependen de las posiciones y cambian,
+ * se repite (hasta 4 pasadas). Sin restricciones, una sola pasada.
+ * Devuelve lo mismo que run() más `sketch`: { vars, constraints (con
+ * residual y ok), dof, total, passes, unstable } o null.
+ */
+export function runSketch(rtOpts, code, runOpts = {}) {
+  let res = createRuntime(rtOpts).run(code, runOpts);
+  if (res.error || !res.constraints.length) return { ...res, sketch: null };
+  let sig = sketchSignature(res);
+  let passes = 1;
+  let sol = null;
+  let unstable = false;
+  for (;;) {
+    sol = solveSketch(res.vars, res.constraints, { pin: runOpts.pin || [] });
+    const next = createRuntime({ ...rtOpts, overrides: sol.positions }).run(code, runOpts);
+    passes++;
+    if (next.error) return { ...next, sketch: null };
+    const s2 = sketchSignature(next);
+    res = next;
+    if (s2 === sig) break;
+    if (passes >= 4) {
+      unstable = true;
+      break;
+    }
+    sig = s2;
+  }
+  return {
+    ...res,
+    sketch: {
+      vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
+      constraints: res.constraints.map((c, k) => ({ ...c, residual: sol.residuals[k] ?? 0, ok: unstable ? false : sol.ok[k] ?? true })),
+      total: sol.total,
+      passes,
+      unstable,
+    },
+  };
+}
+
+/**
+ * Envuelve el código del usuario en una función que recibe la API. Toda la
+ * cabecera va en la misma línea que la primera línea del usuario, así sus
+ * números de línea no se mueven.
+ */
+/**
+ * Envuelve el código: la biblioteca queda en el ámbito exterior y el código
+ * del usuario en una función interior, así el usuario puede redefinir
+ * cualquier función de la biblioteca sin romperla.
+ */
+export function wrapperSource(names, code, lib = '') {
+  return `(function(__rt){const {${names.join(',')}}=__rt;` + (lib ? lib + '\n' : '') + `return function(){` + code + `\n}})`;
+}
+
+/** Líneas que la biblioteca añade antes del código del usuario. */
+export function libLines(lib) {
+  return lib ? lib.split('\n').length : 0;
+}
+
+function serializeError(e, fallbackLoc, lineOffset = 0) {
+  const err = {
+    name: (e && e.name) || 'Error',
+    message: (e && e.message) || String(e),
+    loc: e instanceof SketchError ? e.loc ?? fallbackLoc : fallbackLoc,
+    line: null,
+    stack: (e && e.__stack) || null,
+  };
+  const stack = (e && e.stack) || '';
+  const m = stack.match(/(?:trazo-sketch\.js|blob:\S+?):(\d+):(\d+)/);
+  if (m && Number(m[1]) > lineOffset) err.line = Number(m[1]) - lineOffset;
+  return err;
+}
+
+export function describe(v) {
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (v === undefined) return 'undefined';
+  if (typeof v === 'function') return 'función';
+  if (v instanceof SketchPoint) return v.toString();
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
+}
