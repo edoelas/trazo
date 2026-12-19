@@ -349,7 +349,8 @@ generados. Sus números también aparecen como cotas y en Detalles.
   `rotate`).
 - Las restricciones se miden en las coordenadas en que se escriben los puntos:
   dentro de un `scale(2)`, una distancia de 50 se ve como 100.
-- Todavía no hay tangencias ni radios variables.
+- Todavía no hay radios variables: la tangencia mueve los centros y los lados,
+  no el radio.
 
 ## Texto
 

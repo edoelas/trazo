@@ -1,0 +1,509 @@
+# Trazo: diseño y decisiones
+
+Este documento dice **cómo debe funcionar Trazo y por qué**. Es la referencia
+para cualquier cambio: si una idea nueva choca con algo de aquí, se discute y
+se actualiza este documento **antes** de implementarla. El `README.md` explica
+qué hace la herramienta hoy; este archivo explica las reglas que no deben
+romperse y el rumbo que seguimos.
+
+Cada decisión lleva su estado:
+- **[Vigente]**: así funciona hoy y debe seguir así.
+- **[Decidido]**: acordado, pero todavía no implementado (o solo en parte).
+- **[Abierto]**: hay una propuesta, pero falta decidir.
+
+---
+
+## 1. Qué es Trazo
+
+Un editor de imágenes estáticas **por código**. A la izquierda, JavaScript en
+un editor (Monaco) que usa una API de dibujo; a la derecha, el resultado. Lo
+que se hace en el visor (arrastrar, dibujar, restringir, cambiar un color)
+**reescribe el código**. El usuario puede trabajar solo con código, solo con
+el visor o con los dos a la vez, y pasar de uno a otro en cualquier momento.
+
+Trazo mezcla dos mundos:
+- **Programación**: variables, funciones, bucles, condiciones, azar con semilla.
+- **Boceto de CAD**: puntos, lados y circunferencias relacionados por
+  restricciones que resuelve un motor.
+
+El usuario usa lo que prefiera, cuando prefiera y mezclado. Cualquier decisión
+de diseño tiene que funcionar con los dos mundos a la vez, sin bloquear
+ninguno de los dos en el futuro.
+
+---
+
+## 2. Principios (no se rompen)
+
+1. **El código manda.** [Vigente] El código es la única fuente de verdad. El
+   visor, el inspector y el motor de restricciones solo producen **ediciones
+   mínimas de texto** sobre ese código. No hay estado oculto: si se borra una
+   línea, desaparece todo lo que dependía de ella. Lo que se ve es siempre lo
+   que el código produce al ejecutarse.
+
+2. **Ediciones mínimas y honestas.** [Vigente] Un gesto cambia solo los
+   caracteres necesarios (un número, un argumento, una sentencia) y conserva el
+   formato del usuario. Un gesto se deshace con un solo Ctrl+Z. Si un gesto no
+   se puede traducir en una edición (el valor es calculado, está en un bucle,
+   en la biblioteca…), **no se adivina**: se explica por qué y se dice dónde
+   cambiarlo.
+
+3. **Núcleo mínimo, todo lo demás en Trazo.** [Vigente] El núcleo tiene pocas
+   órdenes (documento, estilo, transformaciones, `point`, trazos, texto). Todo
+   lo de uso frecuente (rectángulos, círculos, construcciones, colores…) es la
+   **biblioteca estándar**, escrita en el propio Trazo encima del núcleo. Una
+   función nueva de la biblioteca no debe obligar a cambiar la escena, el
+   pintado ni los exportadores.
+
+4. **Pocas piezas, con forma fija.** [Decidido] Todo lo nuevo encaja en una de
+   estas piezas:
+   - **Número del código**: un literal numérico escrito en el código, con su
+     posición. Es lo único que el motor puede cambiar.
+   - **Geometría**: puntos y aristas (segmentos, arcos, circunferencias,
+     curvas). Es lo que se elige y se restringe.
+   - **Trazo**: un recorrido abierto o cerrado sobre aristas, con estilo. Es lo
+     que se pinta.
+   - **Restricción**: una función de error sobre elementos de geometría.
+
+   Una figura, restricción u operación nueva se añade sin tocar el resto de la
+   app. Si algo no encaja en estas piezas, hay que pararse a revisar el diseño
+   en lugar de añadir un caso especial.
+
+5. **Las restricciones también son código.** [Vigente] `keepDistance(a, b, 80)`
+   es una llamada normal. Dentro de un bucle se aplica en cada vuelta; dentro
+   de un `if`, solo si se cumple; dentro de una función, en cada llamada. No hay
+   reglas especiales para mezclar programación y restricciones.
+
+6. **Determinismo.** [Vigente] La misma entrada da siempre el mismo dibujo:
+   `Math.random()` con semilla y métricas de las fuentes propias (no las del
+   navegador). El visor, el PNG y los tests ven exactamente lo mismo.
+
+7. **Código asequible.** [Vigente] La app debe poder mantenerla una persona.
+   Se prefiere un mecanismo general y sencillo a muchos casos particulares. Las
+   dependencias se añaden solo si ahorran mucho (por ejemplo: Acorn, Monaco,
+   Tweakpane). El motor de restricciones es propio y sin dependencias.
+
+---
+
+## 3. Cómo se ejecuta
+
+[Vigente]
+
+```
+código ─instrument─▶ código instrumentado ─Worker/runtime─▶ TRAZA ─buildScene─▶ ESCENA ─▶ visor / exportadores
+  ▲                                                                                │
+  └──────────────────── edits.js: cambios mínimos de texto ◀── visor / inspector ◀─┘
+```
+
+- **Instrumentar** (`src/core/instrument.js`): Acorn analiza el código y cada
+  llamada `f(...)` pasa a `__w(id, f)(...)`. También se marcan los bucles y la
+  entrada y salida de las funciones del usuario. Solo se inserta texto, sin
+  saltos de línea, así que las líneas no cambian.
+- **Ejecutar** (`src/worker.js`, `src/core/runtime.js`): en un Worker aislado,
+  con límite de tiempo. La API **no dibuja**: añade acciones a la **traza**,
+  cada una con su origen en el código (`loc`), la pila de llamadas, la vuelta
+  de bucle y el ámbito.
+- **Escena** (`src/core/scene.js`): reproduce la traza y obtiene objetos con su
+  geometría, su matriz, su estilo y **de qué acción sale cada valor**. Cada
+  objeto tiene una identidad estable (`origen>…|bucle:vuelta`).
+- **Editar** (`src/core/edits.js` y compañía): traduce gestos a cambios
+  `{start, end, text}` sobre el código.
+- **Restricciones**: el programa se ejecuta dos veces. La primera recoge los
+  puntos libres y las restricciones, el motor resuelve, y la segunda dibuja con
+  las posiciones resueltas. Si las restricciones dependen de las posiciones (un
+  `if` que mira una coordenada), se repite hasta 4 veces y se avisa si no se
+  estabiliza.
+
+La parte que depende de JavaScript está concentrada en `instrument.js`,
+`program.js` y la escritura de ediciones. La traza, la escena, el motor, el
+visor y los exportadores no saben en qué lenguaje está escrito el dibujo. Hay
+que **mantenerlo así** (ver §11).
+
+---
+
+## 4. Modelo geométrico
+
+### 4.1 Geometría y aspecto son capas distintas
+
+[Decidido] En un CAD no hay «formas con color»: todo son puntos, líneas y
+curvas. Trazo, en cambio, hace imágenes, así que necesita rellenos, colores y
+orden de pintado. Para tener las dos cosas, se separan dos capas:
+
+- **Geometría**: puntos y aristas (segmentos, arcos, circunferencias, curvas de
+  Bézier), como en un CAD. Es lo que se elige, se acota y se restringe. **No
+  tiene color.**
+- **Aspecto**: **trazos** (recorridos abiertos o cerrados sobre esa geometría)
+  con su estilo (relleno, línea, discontinua…) y su orden de pintado. Es lo que
+  se ve y se exporta.
+
+El núcleo ya va en esta dirección: la única figura del núcleo es el trazo
+(`begin … lineTo/curveTo … end/close`), y un «rectángulo» es solo una función
+de la biblioteca que crea geometría y un trazo cerrado. **El núcleo no conoce
+«formas»** (rectángulo, polígono, estrella); solo la biblioteca las conoce.
+
+Las restricciones solo ven la geometría; el pintado solo ve los trazos.
+
+### 4.2 Parámetros, geometría y dibujo (opción C)
+
+[Decidido] Cada función que dibuja tiene tres niveles:
+
+1. **Parámetros**: lo que recibe. `rect(p, ancho, alto)` recibe `p`, `ancho`
+   y `alto`. No tienen por qué corresponder a elementos geométricos.
+2. **Geometría**: los puntos y las aristas que salen de los parámetros. En
+   `rect`: 4 esquinas y 4 lados. En `circle`: un centro y una circunferencia.
+3. **Trazo**: lo que se pinta.
+
+Reglas:
+- **La geometría se registra sola** a partir de las primitivas de dibujo
+  (`begin`, `lineTo`, `curveTo`, arcos…). Una función de la biblioteca o del
+  usuario construida con ellas expone su geometría sin declarar nada.
+- **Todos los puntos y aristas de una figura se pueden elegir** para
+  restringir o acotar, no solo sus tiradores.
+- **Los parámetros traen sus propias relaciones.** Un `rect` siempre tiene
+  los lados horizontales y verticales (4 grados de libertad: x, y, ancho,
+  alto). Si se le pide un lado inclinado, la restricción no se puede cumplir y
+  se marca en rojo. No se añaden restricciones ocultas.
+- **Las figuras devuelven un objeto con su geometría**, para poder usarlas en
+  el código. [Abierto] Nombres genéricos, igual en todas las figuras:
+  `r1.points[i]` y `r1.sides[i]` (propuesto).
+
+Descartado: **descomponer las figuras en puntos y restricciones** (opción B,
+ver §10).
+
+### 4.3 Qué puede mover el motor
+
+- [Vigente] Hoy: los `point(x, y)` con los dos números escritos.
+- [Decidido] Objetivo: **cualquier número escrito en el código** que llega a
+  una figura (el `ancho` de `rect`, el radio de `circle`…). El motor lo trata
+  como incógnita y, al resolver, lo reescribe en su sitio.
+- Un número calculado (`rect(p, w * 2, h)`) no es libre. Se avisa igual que con
+  los puntos calculados, diciendo de qué depende.
+- Las incógnitas son **números del código, no copias de una figura**. En
+  `for (…) circle([i * 20, 0], 5)` el `5` es un único número: si se acota el
+  radio de una de las circunferencias, cambian todas. Es lo correcto, porque
+  en el código solo hay un 5, y se explica en el aviso.
+- Para saber qué número mueve qué punto, se usa el mismo método numérico del
+  motor (perturbar y volver a evaluar), así vale para cualquier figura, con
+  senos, cosenos o lo que sea. Por rendimiento, solo se analizan los números de
+  las figuras que participan en alguna restricción. El método puede cambiar más
+  adelante sin afectar al resto, porque queda dentro del motor.
+
+### 4.4 Geometría de construcción
+
+Es geometría sin aspecto: existe, se ve en el visor (fina y discontinua, solo
+como ayuda), se puede elegir y restringir, y el motor puede moverla, pero no se
+pinta, no se exporta y no cuenta para el tamaño del documento.
+
+- [Vigente] Hoy hay **funciones de construcción**: `segment`, `lineThrough`,
+  `ray`, `circleAround`, `circleThrough` y las construcciones con regla y
+  compás (`parallel`, `perpendicular`, `intersect`…), que se registran en la
+  traza como guías (`kind: 'guide'`). La herramienta **Construcción (C)** del
+  visor escribe estas funciones en lugar de las que pintan. **Pasar a
+  construcción / a trazo** (Detalles) cambia `line` ↔ `segment` y
+  `circle` ↔ `circleAround`.
+- [Decidido] Ser de construcción pasa a ser **una propiedad de cualquier
+  figura**, no un tipo de función. Así se puede convertir cualquier figura
+  (también `rect`, `polygon`, `star`, una función del usuario…), y la usan
+  también las booleanas. Las funciones de construcción actuales se conservan:
+  `segment(a, b)` es la geometría de una línea sin aspecto.
+- [Abierto] Cómo se escribe en el código. Propuesta: una clave del estilo,
+  `rect(p, 100, 50, { construction: true })`. Como todas las funciones de la
+  biblioteca pasan el estilo a `end`/`close`, funciona en todas sin tocarlas,
+  y también en las funciones del usuario que reciben el estilo. Alternativa:
+  `construction(figura)`.
+
+### 4.5 Operaciones booleanas
+
+[Decidido, sin implementar]
+- Una booleana (`union`, `subtract`, `intersect`…) es **una función más**: recibe
+  figuras y devuelve una figura nueva cuyo trazo se calcula.
+- **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
+  geometría sigue ahí, se puede elegir y restringir, y el motor puede moverla.
+  El resultado se recalcula en cada ejecución.
+- **Las restricciones apuntan a las entradas**, que tienen un nombre fijo en el
+  código. Así se evita el problema clásico de los CAD de que las referencias
+  cambien cuando cambia el resultado.
+- Los vértices del resultado que nacen del cruce de dos aristas se identifican
+  por ese par («cruce del lado 2 de `a` con el lado 0 de `b`»). Ese nombre es
+  estable y su posición depende de números del código, así que se pueden usar
+  también en restricciones. Si el cruce desaparece, la restricción se marca
+  como rota; **nunca se reengancha sola** a otro vértice.
+- Librería de booleanas: se decide al implementarlo. Debe admitir curvas, o
+  si no aproximarlas, y conservar las aristas de origen.
+
+---
+
+## 5. Restricciones
+
+[Vigente]
+- **Motor propio** (`src/core/solver.js`): busca la posición más cercana a la
+  de partida que cumple todo (proyecciones sucesivas con mínimos cuadrados y
+  Levenberg-Marquardt si no hay solución). El punto que se arrastra pesa más:
+  se adaptan los demás. Si no se puede cumplir todo, queda lo más cerca posible
+  y las que fallan se marcan en rojo.
+- **Grados de libertad**: a partir del núcleo de la jacobiana. Un punto
+  definido del todo se pinta en verde.
+- **Cada restricción es una función de error** con su inicialización. Añadir
+  una restricción es añadir su función de error, su entrada en `CONSTRAINTS` /
+  `CONSTRAINT_TOOLS` (qué elementos admite y cómo se escribe), su etiqueta,
+  icono y marca en `sketch.js`, y sus tests.
+- **Cotas de referencia**: si una cota ya está fijada por lo demás, se escribe
+  `measureDistance` / `measureAngle`: mide, pero no impone. Se detecta
+  comparando el error con y sin la cota.
+- **Qué se mueve al aplicar una restricción**: lo que manda se queda quieto y
+  se adapta el segundo elemento elegido, como en un CAD.
+- **Al añadir una cota no se mueve nada**: se escribe con el valor que mide en
+  ese momento.
+- **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
+  colocan sin taparse entre sí.
+- El visor solo escribe restricciones en el nivel superior del programa. Las
+  que están en bucles y funciones se resuelven, pero se editan en el código.
+- [Aplazado] **Restricciones implícitas** al dibujar (horizontal al dibujar
+  casi horizontal, coincidente al pegar a un punto…): para más adelante.
+
+---
+
+## 6. Visor e inspector
+
+[Vigente]
+- **La biblioteca y las funciones del usuario nunca se editan desde el visor.**
+  Se edita la llamada: sus argumentos, o la llamada entera (Supr la borra).
+  Un valor que llega por parámetro se sigue hasta el argumento de la llamada.
+- **Tiradores declarados** con `@handle` en el JSDoc de la biblioteca
+  (`src/core/handles.js`). Al arrastrarlos se reescribe el argumento. Si es
+  calculado, se ve en gris con un candado y la explicación.
+- **Estilo en el objeto o en el origen**: se ofrece dónde escribir el cambio y
+  a cuántos objetos afecta; por defecto, donde cambia menos.
+- **Lo que no se puede editar se explica** (gris, candado y «por qué»), nunca
+  se esconde sin más.
+- **Imán**: a vértices, centros, puntos medios y cortes. Si el destino es un
+  punto con nombre, se escribe el nombre y no los números, para que lo nuevo
+  quede unido a lo anterior.
+
+---
+
+## 7. Interfaz
+
+[Vigente]
+- **Espacio de trabajo**: una cabecera común con las pestañas de los dibujos
+  (estilo editor de código) y un selector **Código | Ambos | Dibujo**. Nunca se
+  ocultan a la vez código y dibujo.
+- **Lateral derecho** con paneles apilados (Escena, Detalles, Consola) y una
+  barra de actividad para abrirlos y cerrarlos.
+- **Barra de herramientas** agrupada: ejecución, edición, dibujo, estilo,
+  restricciones, vista, exportar, y al fondo, ayuda y ajustes. Es configurable.
+- **Iconos** de Phosphor, de un solo color, con un estilo común para los
+  botones pulsados.
+- **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
+  y tamaño grande.
+- **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
+  teclado salvo que se pida.
+- Todo gesto tiene atajo de teclado, y la ayuda rápida (`?`) los lista.
+
+---
+
+## 8. Idioma y convenciones
+
+[Vigente]
+- **Interfaz, mensajes, documentación, comentarios del código y mensajes de
+  commit, en español.**
+- **Nombres de la API en inglés**, como en Processing o p5.js (`rect`,
+  `keepDistance`, `circleAround`), y **parámetros documentados en español**
+  (`ancho`, `alto`, `estilo`).
+- En la biblioteca, cada función que dibuja recibe el **estilo como último
+  parámetro opcional** y lo pasa tal cual a `end`/`close`. Los vértices se
+  pasan tal cual a `begin`/`lineTo`, para que se puedan arrastrar. Se documenta
+  con JSDoc, del que salen el autocompletado y la referencia (F2).
+- `STD_VERSION` (`src/std/index.js`) numera la biblioteca: un cambio de
+  comportamiento va en una versión nueva.
+- El HTML construido como texto pasa siempre por `escapeHtml`.
+
+---
+
+## 9. Cómo se añaden cosas
+
+- **Una figura**: una función en `src/std/` construida con las primitivas,
+  con JSDoc (`@param`, `@handle`) y estilo opcional al final. Sin tocar la
+  escena, el visor ni los exportadores.
+- **Una restricción**: ver §5.
+- **Una herramienta del visor**: una entrada en la barra (`main.js`), su
+  traducción a código en `edits.js`/`constraints.js`, y tests e2e.
+- **Un exportador**: un módulo en `src/export/` registrado en su índice.
+- **Siempre**: tests (vitest para el núcleo, `scripts/e2e.mjs` y
+  `scripts/e2e-mobile.mjs` para la interfaz), `npm run build` sin errores, y
+  el `README.md` (y este documento, si cambia una decisión) al día.
+
+---
+
+## 10. Decisiones descartadas y por qué
+
+- **Descomponer las figuras en puntos y restricciones (opción B).**
+  `rect()` sería cuatro puntos con `keepHorizontal`/`keepVertical`.
+  Descartado porque:
+  - los puntos internos no están en el código del usuario, así que el
+    resultado del motor no tiene dónde escribirse (haría falta una inversa por
+    figura o expandir el código);
+  - duplica el tamaño del problema y llena el motor de restricciones que el
+    usuario no ve, y que pueden salir en rojo sin que pueda tocarlas;
+  - no sirve para figuras que no son puntos (radio, elipse, polígono regular);
+  - rompe con las booleanas, cuyos vértices son cortes calculados.
+
+  Lo que tenía de bueno (las funciones del usuario tienen geometría sin hacer
+  nada) se consigue con la geometría automática de §4.2. Dibujar con `point()`
+  y `keep…()` sigue siendo posible, y las restricciones funcionan igual sobre
+  los dos estilos.
+- **Botones de maximizar y minimizar paneles y franjas laterales**:
+  sustituidos por el selector Código | Ambos | Dibujo, que es más simple.
+
+---
+
+## 11. Rumbo
+
+[Decidido] Fases del modelo geométrico (§4):
+
+1. **Geometría automática**: las funciones de dibujo devuelven su geometría,
+   y se pueden elegir todos los puntos y lados de cualquier figura.
+2. **Números del código como incógnitas**, reescritos en su sitio. Por
+   ejemplo, acotar la altura de un `rect`.
+3. **Construcción como propiedad de cualquier figura** (§4.4).
+4. **Booleanas** que conservan sus entradas como construcción (§4.5).
+
+[Futuro, sin decidir] **Otros lenguajes** (por ejemplo, Python): la traza, la
+escena, el motor, el visor y los exportadores ya no dependen del lenguaje. Para
+no cerrar esa puerta, el código que depende de JavaScript (analizar, instrumentar,
+localizar literales, escribir ediciones) debe seguir concentrado en pocos
+módulos.
+
+---
+
+## 12. Cómo se trabaja
+
+Estas normas valen para cualquiera que toque el proyecto, persona o IA. Las
+dirigidas sobre todo a asistentes de IA están en §12.6, pero todas se aplican.
+
+### 12.1 Flujo de una tarea
+
+1. **Entender.** Leer lo que pide la tarea, este documento y el código
+   afectado. No suponer cómo funciona algo: comprobarlo en el código o en los
+   tests.
+2. **Proponer si toca el diseño.** Si el cambio afecta a una decisión de este
+   documento, añade un concepto nuevo, cambia la API pública o es grande,
+   primero se presenta una propuesta: opciones, pros y contras, y una
+   recomendación. No se implementa hasta que se acuerde.
+3. **Implementar en pasos pequeños**, cada uno con sus tests.
+4. **Comprobar** (§12.3) y mirar el resultado en el navegador cuando el cambio
+   se ve.
+5. **Documentar en el mismo cambio**: `README.md` si cambia lo que hace la
+   herramienta, este documento si cambia una decisión, el JSDoc y
+   `src/api.d.js` si cambia la API, la ayuda rápida y los textos de ayuda si
+   cambian atajos o herramientas.
+6. **Hacer commit** (§12.4), solo cuando se haya pedido.
+
+### 12.2 Tests
+
+Hay tres niveles. Todo cambio de comportamiento lleva tests nuevos o
+actualizados en el nivel que corresponda.
+
+- **Unitarios** (vitest, `test/*.test.js`, `npm test`): el núcleo, sin DOM:
+  ejecución, escena, ediciones, restricciones, motor, texto, árbol,
+  documentos… Un archivo por área (`constraints.test.js`, `sketch.test.js`,
+  `geometry.test.js`, `text.test.js`…). Prueban comportamiento observable (el
+  código que se escribe, la escena que sale, el valor que se resuelve), no
+  detalles internos. Es el nivel preferido: si algo se puede probar aquí, se
+  prueba aquí.
+- **De extremo a extremo, escritorio** (`scripts/e2e.mjs`, Playwright y
+  Chromium a 1400×850): gestos reales en la interfaz (clics, arrastres,
+  atajos) y su efecto en el código. Cada herramienta o gesto nuevo del visor
+  añade su comprobación en la sección que le toca.
+- **De extremo a extremo, móvil** (`scripts/e2e-mobile.mjs`, teléfono emulado
+  y táctil): lo que cambie en la disposición o los gestos del móvil.
+
+Reglas:
+- **Cada error corregido lleva un test** que falla sin la corrección.
+- Un test que falla **no se borra, no se salta y no se debilita** para que
+  pase. Si de verdad estaba mal, se explica en el commit por qué cambia.
+- Los tests son deterministas: nada de tiempos reales ni azar sin semilla.
+- Los e2e no pueden dejar errores en la consola del navegador (ya lo
+  comprueban).
+
+### 12.3 Comprobaciones antes de dar algo por terminado
+
+```bash
+npm test                                         # unitarios: todos en verde
+npm run build                                    # sin errores (el aviso del tamaño del bloque de Monaco es conocido)
+npx vite preview --port 4173 --strictPort &      # sirve la versión compilada
+npm run e2e                                      # escritorio: 0 fallos
+npm run e2e:mobile                               # móvil: 0 fallos
+```
+
+- Los unitarios y el build, siempre. Los e2e, siempre que el cambio toque la
+  interfaz, y antes de cualquier push.
+- Si algo falla y no se arregla, se dice claramente, con la salida. Nunca se
+  da por bueno algo sin haberlo comprobado.
+
+### 12.4 Commits
+
+- **Un commit por cambio lógico**: una función, una corrección, una mejora.
+  No se mezclan cambios no relacionados (por ejemplo, una función nueva con un
+  arreglo de estilo de otra parte). Si una tarea incluye varias cosas, va en
+  varios commits.
+- **Cada commit funciona solo**: compila y pasa los tests. Así se puede volver
+  a cualquier punto o revertir un cambio sin arrastrar otros.
+- El commit incluye sus tests y su documentación.
+- **Formato del mensaje**, en español:
+
+  ```
+  Resumen corto en infinitivo o como nombre de la función
+
+  Qué cambia y por qué, para quien lo lea dentro de un año: el problema, la
+  solución y lo que no es evidente. Líneas de unos 72 caracteres.
+  - Si hay varias partes, en viñetas.
+
+  Co-Authored-By: … (si lo ha hecho o ayudado una IA)
+  ```
+
+  - La primera línea: como mucho unos 70 caracteres, con mayúscula inicial y
+    sin punto final. Dice qué cambia, no cómo («Elegir restricciones con un
+    clic en el dibujo», «Corregir la cota de dos lados paralelos»).
+  - El cuerpo explica el porqué y lo que afecta al usuario. No repite el
+    diff.
+- **Commit y push solo cuando se pide.** Cada push a `main` publica la web
+  (GitHub Pages), así que solo se sube lo que ha pasado §12.3.
+- No se reescribe historia ya subida (nada de `push --force` a `main`).
+- No se suben secretos, datos personales ni archivos generados (`dist/`,
+  `node_modules/`).
+
+### 12.5 Código
+
+- Seguir el estilo del archivo que se toca: nombres, comentarios en español,
+  estructura. Sin herramientas de formato nuevas.
+- Cambios mínimos y centrados en la tarea. Nada de refactorizaciones de paso,
+  ni de renombrar o mover cosas que no hacen falta. Si se ve algo mejorable
+  fuera de la tarea, se anota o se propone aparte.
+- Preferir un mecanismo general a un caso especial (§2.4). Si para una
+  función nueva hay que tocar muchos módulos, es señal de que falta una
+  abstracción: se propone antes de seguir.
+- Una dependencia nueva solo con acuerdo previo, y diciendo qué ahorra.
+- Los mensajes de error y avisos para el usuario dicen qué pasa y qué puede
+  hacer, en español sencillo.
+
+### 12.6 Trabajo con asistentes de IA
+
+- **Leer este documento al empezar** y seguirlo. Si una petición lo
+  contradice, decirlo antes de implementar y proponer cómo actualizarlo.
+- **No inventar**: ni funciones, ni archivos, ni resultados de tests.
+  Verificar en el código antes de afirmar cómo funciona algo, y ejecutar las
+  comprobaciones antes de decir que algo funciona.
+- **Informar con exactitud**: qué se ha hecho, qué se ha comprobado y cómo,
+  qué ha fallado y qué queda pendiente. Si algo no se ha probado, decirlo.
+- **Preguntar cuando la decisión es del usuario** (diseño, aspecto,
+  comportamiento ambiguo). No preguntar lo que se puede averiguar leyendo el
+  código.
+- **Tareas grandes por partes**: dividir en pasos que se puedan comprobar y
+  hacer commit por separado, en lugar de un cambio enorme al final.
+- **Acciones con efectos fuera del repositorio** (push, publicar, borrar
+  ramas, cerrar procesos que no se han abierto): solo cuando se piden.
+- **Mantener la documentación como memoria del proyecto**: lo que se decide
+  en una conversación y afecta al diseño se escribe aquí, para que no se
+  pierda entre sesiones.
+- **Comprobar lo visual mirándolo**: en cambios de interfaz, hacer capturas
+  (escritorio y móvil) y revisarlas, no solo pasar los tests.
