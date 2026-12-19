@@ -35,6 +35,10 @@ interface Ray { readonly kind: 'ray'; readonly a: PointLike; readonly b: PointLi
 type LineLike = Segment | Line | Ray;
 /** Circunferencia de centro c y radio r (geometría). */
 interface Circle { readonly kind: 'circle'; readonly c: PointLike; readonly r: number }
+/** Lado de una figura, del punto a al b: recto ('segment') o curvo ('curve'). Los rectos sirven como lado en las restricciones y en las construcciones. */
+interface FigureSide { readonly kind: 'segment' | 'curve'; readonly a: Point; readonly b: Point }
+/** Lo que se dibuja con un trazo: sus puntos (el inicio y el final de cada tramo, en orden) y sus lados (del punto i al i + 1, y en uno cerrado, del último al primero). Sirven para restricciones y cotas: keepDistance(r.points[0], r.points[3], 80), keepHorizontal(r.sides[0]). */
+interface Figure { readonly kind: 'figure'; readonly closed: boolean; readonly points: Point[]; readonly sides: FigureSide[] }
 
 /** Caja de un texto: [x, y, ancho, alto] o {x, y, w, h}. Ancho o alto null: automático. Un punto: texto sin caja. */
 type TextBoxLike = [number, number, number | null, number | null] | { x: number; y: number; w?: number | null; h?: number | null } | PointLike;
@@ -173,8 +177,8 @@ declare function scale(sx: number, sy?: number): void;
 /** Crea un punto con nombre. Si x e y son números escritos tal cual, se puede arrastrar en el visor. Es un punto libre: el motor de restricciones lo mueve para cumplir las keep…() (sus números son la posición de partida). Con { fixed: true } queda fijo: no se arrastra ni lo mueven las restricciones. */
 declare function point(x: number, y: number, options?: { fixed?: boolean }): Point;
 
-/** Un lado para las restricciones: [p, q], line(p, q), segment(p, q) o lineThrough(p, q). */
-type Side = [Point, Point] | LineLike;
+/** Un lado para las restricciones: [p, q], line(p, q), segment(p, q), lineThrough(p, q) o el lado recto de una figura (r.sides[i]). */
+type Side = [Point, Point] | LineLike | FigureSide;
 // Restricciones: el dibujo entero es un boceto. No dibujan nada; antes de dibujar, el motor
 // mueve los puntos libres (point(x, y) con números escritos) para que se cumplan todas.
 // Da igual en qué línea estén. Los números de point() son la posición de partida.
@@ -228,10 +232,10 @@ declare function begin(p: PointLike): void;
 declare function lineTo(p: PointLike): void;
 /** Tramo curvo (Bézier cúbica) hasta p con puntos de control c1 y c2. */
 declare function curveTo(c1: PointLike, c2: PointLike, p: PointLike): void;
-/** Termina el trazo abierto: una línea (no se rellena). */
-declare function end(style?: Style): void;
-/** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). */
-declare function close(style?: Style): void;
+/** Termina el trazo abierto: una línea (no se rellena). Devuelve la figura (sus puntos y sus lados). */
+declare function end(style?: Style): Figure;
+/** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). Devuelve la figura (sus puntos y sus lados). */
+declare function close(style?: Style): Figure;
 `;
 
 // ---- biblioteca estándar: a partir del JSDoc ---------------------------------

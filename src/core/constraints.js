@@ -19,6 +19,7 @@ import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
 import { solveSketch } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
+import { figureShape } from './figure.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
@@ -160,6 +161,16 @@ function callName(callNode, run) {
   return d && d.init === callNode ? callNode.__name : null;
 }
 
+/** Nombre corto para una figura sin nombre (const r1 = rect(…)). */
+const FIG_PREFIX = { rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's' };
+
+/**
+ * Puntos, lados y circunferencias que se pueden elegir. La geometría de cada
+ * trazo (figure.js: sus puntos y sus lados) se puede elegir entera, no solo sus
+ * tiradores: las cuatro esquinas y los cuatro lados de un rect. Cada punto dice
+ * cómo se escribe en el código (src): su nombre, un [x, y] escrito, o, si lo
+ * calcula una figura de la biblioteca, r.points[i] (src.type 'geom').
+ */
 export function candidates(run, { guides = false } = {}) {
   const key = guides ? '__candsG' : '__cands';
   if (run[key]) return run[key];
@@ -167,7 +178,8 @@ export function candidates(run, { guides = false } = {}) {
   const points = [];
   const edges = [];
   const circles = [];
-  const edge = (item, a, b, shape, entity = null, node = null) => a && b && edges.push({ item, a, b, shape, entity, node });
+  const edge = (item, a, b, shape, entity = null, node = null, side = null) => a && b && edges.push({ item, a, b, shape, entity, node, side });
+  const near = (p, q) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
   for (const item of scene.items) {
     if (item.kind === 'background') continue;
     if (item.kind === 'guide' && !guides) continue;
@@ -184,68 +196,78 @@ export function candidates(run, { guides = false } = {}) {
       points.push(pointDesc(item, item, src, item.anchors[0]?.ref));
       continue;
     }
+    // tiradores de punto de la biblioteca: así se escriben los puntos que llegan
+    // por parámetro (la esquina p de rect, los vértices de polygon, el centro…)
+    const hp = [];
     if (spec && callNode) {
-      // formas de la biblioteca: sus tiradores de punto
       const hs = itemHandles(item, scene);
       spec.handles.forEach((h, i) => {
-        if (h.kind === 'point' && !LINE_FNS[hc.fn]) {
-          // un punto de la figura: el centro de un círculo, la esquina de un rectángulo…
+        if (h.kind === 'point') {
           const x = hs.find((q) => q.key === `h${i}`);
-          if (x) points.push(pointDesc(item, x, srcOf(callNode.arguments[h.idx[0]], run), x.ref));
-          return;
-        }
-        if (h.kind === 'points') {
+          if (x) hp.push(pointDesc(item, x, srcOf(callNode.arguments[h.idx[0]], run), x.ref));
+        } else if (h.kind === 'points') {
           const listNode = callNode.arguments[h.idx[0]];
-          const elems = hs.filter((x) => x.key.startsWith(`h${i}.`));
-          const ps = elems.map((x) => {
+          for (const x of hs.filter((q) => q.key.startsWith(`h${i}.`))) {
             const j = Number(x.key.split('.')[1]);
             const node = listNode && listNode.type === 'ArrayExpression' ? listNode.elements[j] : null;
-            return pointDesc(item, x, srcOf(node, run), x.ref);
-          });
-          points.push(...ps);
-          for (let k = 0; k + 1 < ps.length; k++) edge(item, ps[k], ps[k + 1], 'segment', null, callNode);
-          if (item.closed && ps.length > 2) edge(item, ps[ps.length - 1], ps[0], 'segment', null, callNode);
+            hp.push(pointDesc(item, x, srcOf(node, run), x.ref));
+          }
         }
       });
-      if (hc.fn === 'circle' || hc.fn === 'circleAround') {
-        // circunferencia de la biblioteca: centro (h0) y radio (h1 está en el borde)
-        const c = points.find((q) => q.item === item);
-        const rim = hs.find((x) => x.key === 'h1');
-        if (c && rim) {
-          const rd = apply(item.matrix, rim);
-          circles.push({ item, c, r: Math.hypot(rim.x - c.x, rim.y - c.y), rDoc: Math.hypot(rd.x - c.doc.x, rd.y - c.doc.y), node: callNode, entity: callName(callNode, run) });
-        }
-      }
-      if (LINE_FNS[hc.fn]) {
-        const pa = hs.find((x) => x.key === 'h0');
-        const pb = hs.find((x) => x.key === 'h1');
-        if (pa && pb) {
-          const a = pointDesc(item, pa, srcOf(callNode.arguments[0], run), pa.ref);
-          const b = pointDesc(item, pb, srcOf(callNode.arguments[1], run), pb.ref);
-          points.push(a, b);
-          edge(item, a, b, LINE_FNS[hc.fn], callName(callNode, run));
-        }
+    }
+    const isCircle = hc && (hc.fn === 'circle' || hc.fn === 'circleAround');
+    if (isCircle) {
+      // circunferencia: su centro y su borde (los puntos de sus curvas no cuentan)
+      const c = hp[0];
+      const rim = itemHandles(item, scene).find((x) => x.key === 'h1');
+      if (c) points.push(c);
+      if (c && rim) {
+        const rd = apply(item.matrix, rim);
+        circles.push({ item, c, r: Math.hypot(rim.x - c.x, rim.y - c.y), rDoc: Math.hypot(rd.x - c.doc.x, rd.y - c.doc.y), node: callNode, entity: callName(callNode, run) });
       }
       continue;
     }
-    if (item.kind === 'path' && !item.lib) {
-      // trazo escrito a mano: begin(p) / lineTo(p)
-      const verts = [];
-      let k = 0;
-      item.segs.forEach((s) => {
-        if (s.type === 'Z') return;
-        const anchors = s.type === 'C' ? item.anchors.slice(k, k + 3) : item.anchors.slice(k, k + 1);
-        k += anchors.length;
-        const a = anchors[anchors.length - 1];
-        const op = run.trace[a.op];
-        const call = op && run.calls.get(op.loc);
-        const node = call && !call.__fn ? call.arguments[a.arg[0]] : null;
-        verts.push({ seg: s.type, p: pointDesc(item, a, srcOf(node, run), a.ref) });
-      });
-      verts.forEach((v) => points.push(v.p));
-      for (let i = 1; i < verts.length; i++) if (verts[i].seg === 'L') edge(item, verts[i - 1].p, verts[i].p, 'segment');
-      if (item.closed && verts.length > 2) edge(item, verts[verts.length - 1].p, verts[0].p, 'segment');
+    if (item.kind === 'guide') {
+      // construcción: sus tiradores de punto; segment, lineThrough y ray, también el lado
+      points.push(...hp);
+      if (hc && LINE_FNS[hc.fn] && hp.length >= 2) edge(item, hp[0], hp[1], LINE_FNS[hc.fn], callName(callNode, run));
+      continue;
     }
+    if (item.kind !== 'path') continue;
+    if (item.lib && !callNode) continue;
+    // geometría del trazo: el inicio y el final de cada tramo, y los lados rectos
+    const verts = [];
+    const types = [];
+    let k = 0;
+    for (const s of item.segs) {
+      if (s.type === 'Z') continue;
+      const anchors = s.type === 'C' ? item.anchors.slice(k, k + 3) : item.anchors.slice(k, k + 1);
+      k += anchors.length;
+      verts.push(anchors[anchors.length - 1]);
+      types.push(s.type);
+    }
+    const { n, sides } = figureShape(verts, types, item.closed);
+    const P = verts.slice(0, n).map((a, i) => {
+      if (item.lib) {
+        // llega por parámetro (un tirador en el mismo sitio) o lo calcula la figura
+        const h = hp.find((q) => near(q, a));
+        if (h) return h;
+        const src = { type: 'geom', call: callNode, index: i, fn: hc.fn };
+        return { ...pointDesc(item, a, src, a.ref), gkey: `g${item.from.create}.${i}` };
+      }
+      // trazo escrito a mano: el argumento de su begin / lineTo / curveTo
+      const op = run.trace[a.op];
+      const call = op && run.calls.get(op.loc);
+      const node = call && !call.__fn ? call.arguments[a.arg[0]] : null;
+      return pointDesc(item, a, srcOf(node, run), a.ref);
+    });
+    points.push(...P);
+    // los tiradores que no son puntos del trazo: el centro de un polígono regular…
+    for (const h of hp) if (!P.includes(h)) points.push(h);
+    const entity = hc && LINE_FNS[hc.fn] ? callName(callNode, run) : null;
+    sides.forEach((s, i) => {
+      if (!s.curve) edge(item, P[s.a], P[s.b], 'segment', entity, item.lib && !LINE_FNS[hc.fn] ? callNode : null, item.lib ? i : null);
+    });
   }
   run[key] = { points, edges, circles };
   return run[key];
@@ -317,12 +339,20 @@ export function pickLabel(pick, run) {
   const hc = it.handleCall != null ? run.scene.hcalls[it.handleCall] : null;
   if (it.kind === 'guide') return { segment: 'segmento', line: 'recta', ray: 'semirrecta' }[it.shape] || 'guía';
   if (hc && LINE_FNS[hc.fn]) return `${hc.fn}(${pointLabel(pick.e.a)}, ${pointLabel(pick.e.b)})`;
+  if (hc && pick.e.side != null) {
+    const name = callName(pick.e.node, run);
+    return name ? `lado ${name}.sides[${pick.e.side}]` : `lado ${pick.e.side + 1} de ${hc.fn}()`;
+  }
   return hc ? `lado de ${hc.fn}()` : 'lado del trazo';
 }
 
 /** Cómo se llama un punto para el usuario. */
 function pointLabel(p) {
   if (p.src.type === 'name') return p.src.name;
+  if (p.src.type === 'geom') {
+    const name = p.src.call && p.src.call.__name;
+    return name ? `${name}.points[${p.src.index}]` : `punto ${p.src.index + 1} de ${p.src.fn}()`;
+  }
   if (p.src.node) return `[${formatNumber(p.x)}, ${formatNumber(p.y)}] (línea ${lineOf(p.src.node)})`;
   return `(${formatNumber(p.x)}, ${formatNumber(p.y)})`;
 }
@@ -517,9 +547,15 @@ export function planConstraint(kind, picks, run) {
     default:
       throw new EditNotPossible(`«${CONSTRAINTS[kind]?.label ?? kind}» no se puede aplicar a esto`);
   }
-  // una cota que sobra (el dibujo ya la define) se escribe como cota de referencia:
-  // solo mide, no manda
-  if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
+  // un punto que calcula una figura no se mueve todavía (docs/DISENO.md §4.3): si
+  // la restricción mueve un punto del que sale esa figura, no se podría cumplir
+  if (figureConflict(picks, run)) {
+    if (!DIMENSIONS.has(kind)) throw new EditNotPossible(`Todavía no se puede: ${FIGURE_LIMIT}`);
+    text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
+    desc = `${desc}, como cota de referencia: ${FIGURE_LIMIT}`;
+  } else if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
+    // una cota que sobra (el dibujo ya la define) se escribe como cota de
+    // referencia: solo mide, no manda
     text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
     desc = `${desc}, como cota de referencia: el dibujo ya estaba definido`;
   }
@@ -527,6 +563,51 @@ export function planConstraint(kind, picks, run) {
 }
 
 const DIMENSIONS = new Set(['distance', 'distanceLine', 'distanceLines', 'angle']);
+
+const FIGURE_LIMIT = 'el motor aún no cambia los números de las figuras (ancho, alto, radio…), y este punto lo calcula la figura a partir de otro que se movería';
+
+/** Acciones (ref) de los point() que recibe la llamada a la biblioteca que dibuja la figura. */
+function figureDeps(item, run) {
+  const hc = item.handleCall != null ? run.scene.hcalls[item.handleCall] : null;
+  const out = new Set();
+  const visit = (v, d) => {
+    if (!v || typeof v !== 'object') return;
+    if (v.ref != null && 'x' in v) out.add(v.ref);
+    if (d < 3) for (const x of Array.isArray(v) ? v : Object.values(v)) visit(x, d + 1);
+  };
+  if (hc) visit(hc.args, 0);
+  return out;
+}
+
+/**
+ * ¿La restricción usa un punto calculado por una figura y, a la vez, mueve un
+ * punto del que sale esa figura? Se mueven los puntos libres que usa alguna
+ * restricción (las que hay y esta). Un [x, y] escrito de la misma figura cuenta:
+ * al restringirlo recibe nombre y pasa a ser libre.
+ */
+function figureConflict(picks, run) {
+  const pts = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'edge' ? [p.e.a, p.e.b] : [p.c.c]));
+  const geoms = pts.filter((p) => p.src.type === 'geom');
+  if (!geoms.length) return false;
+  const sk = run.sketch;
+  const moving = new Set();
+  if (sk) {
+    for (const c of sk.constraints) {
+      if (c.driven) continue;
+      for (const k of constraintKeys(c)) {
+        const v = sk.vars.find((x) => x.key === k);
+        if (v && !v.fixed) moving.add(v.op);
+      }
+    }
+  }
+  const fixedPick = (p) => p.src.type === 'name' && isFixedCall(p.src.decl.init);
+  const movers = pts.filter((p) => p.src.type !== 'geom' && !fixedPick(p));
+  for (const p of movers) if (p.ref != null) moving.add(p.ref);
+  return geoms.some((g) => {
+    const deps = figureDeps(g.item, run);
+    return [...deps].some((op) => moving.has(op)) || movers.some((p) => p.item === g.item);
+  });
+}
 
 /**
  * ¿La cota no añade nada? Lo está si no quita ningún grado de libertad al dibujo
@@ -538,10 +619,10 @@ function overdefines(kind, picks, run) {
   const pts = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'edge' ? [p.e.a, p.e.b] : []));
   const sk = run.sketch;
   if (!sk) {
-    // sin restricciones: solo sobra si todos sus puntos son fijos
-    return pts.every((p) => p.src.type === 'name' && isFixedCall(p.src.decl.init));
+    // sin restricciones: solo sobra si todos sus puntos son fijos (o los calcula una figura)
+    return pts.every((p) => p.gkey || (p.src.type === 'name' && isFixedCall(p.src.decl.init)));
   }
-  const keyOf = (p) => (p.ref == null ? null : sk.vars.find((v) => v.op === p.ref)?.key ?? null);
+  const keyOf = (p) => p.gkey ?? (p.ref == null ? null : sk.vars.find((v) => v.op === p.ref)?.key ?? null);
   if (pts.some((p) => keyOf(p) == null)) return false; // un punto aún sin nombre: es libre del todo
   const P = (p) => ({ type: 'p', key: keyOf(p) });
   const L = (e) => ({ type: 'l', a: keyOf(e.a), b: keyOf(e.b) });
@@ -550,7 +631,8 @@ function overdefines(kind, picks, run) {
   if (kind === 'distance') refs = [P(A.p), P(B.p)];
   else if (kind === 'distanceLine') refs = A.type === 'point' ? [P(A.p), L(B.e)] : [P(B.p), L(A.e)];
   else refs = [L(A.e), L(B.e)];
-  const vars = sk.vars.map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed }));
+  const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed }));
+  for (const p of pts) if (p.gkey && !vars.some((v) => v.key === p.gkey)) vars.push({ key: p.gkey, x: p.x, y: p.y, fixed: true });
   const pos = new Map(vars.map((v) => [v.key, v]));
   const at = (k) => pos.get(k);
   // el valor que tiene ahora (se cumple: el motor no mueve nada)
@@ -645,6 +727,7 @@ class KeepWriter {
   ref(p) {
     const s = p.src;
     const run = this.run;
+    if (s.type === 'geom') return `${this.figure(s.call, s.fn)}.points[${s.index}]`;
     if (s.type === 'name') {
       const init = s.decl.init;
       if (!isLiteralPointCall(init) && !isFixedCall(init)) throw new EditNotPossible(`${s.name} se calcula a partir de otros puntos: restringe los puntos de los que sale (los libres son point(x, y) con números)`);
@@ -692,7 +775,36 @@ class KeepWriter {
     this._need(stmt);
     return name;
   }
+  /**
+   * La figura como expresión: su nombre, o se le da uno (const r1 = rect(…)).
+   * Solo si la llamada es una sentencia propia del nivel principal.
+   */
+  figure(node, fn) {
+    const run = this.run;
+    const name = callName(node, run);
+    if (name) {
+      this._need(info(run).decls.get(name).stmt);
+      return name;
+    }
+    this.named = this.named || new Map();
+    if (this.named.has(node)) return this.named.get(node);
+    const stmt = node && topStatement(node, run);
+    if (!stmt || stmt.type !== 'ExpressionStatement' || stmt.expression !== node || inFunction(node, run) || inLoop(node, run)) {
+      throw new EditNotPossible(`Esa figura no tiene nombre: escribe const r = ${fn}(…) en el nivel principal del código y usa r.points[i] o r.sides[i]`);
+    }
+    const nm = nextName(run.code + this.taken, FIG_PREFIX[fn] || 'f');
+    this.taken += ` ${nm}`;
+    this.named.set(node, nm);
+    this.edits.push({ start: node.start, end: node.start, text: `const ${nm} = ` });
+    this._need(stmt);
+    return nm;
+  }
   side(e) {
+    // lado de una figura con algún punto calculado: r1.sides[i]
+    if (e.node && e.side != null && (e.a.src.type === 'geom' || e.b.src.type === 'geom') && !e.entity) {
+      const hc = e.item.handleCall != null ? this.run.scene.hcalls[e.item.handleCall] : null;
+      return `${this.figure(e.node, hc ? hc.fn : 'f')}.sides[${e.side}]`;
+    }
     const a = this.ref(e.a);
     const b = this.ref(e.b);
     // la restricción va después de la figura que tiene el lado, no entre sus vértices

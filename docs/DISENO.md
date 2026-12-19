@@ -153,25 +153,36 @@ Las restricciones solo ven la geometría; el pintado solo ve los trazos.
 3. **Trazo**: lo que se pinta.
 
 Reglas:
-- **La geometría se registra sola** a partir de las primitivas de dibujo
+- [Vigente] **La geometría se registra sola** a partir de las primitivas de dibujo
   (`begin`, `lineTo`, `curveTo`, arcos…). Una función de la biblioteca o del
   usuario construida con ellas expone su geometría sin declarar nada.
-- **Todos los puntos y aristas de una figura se pueden elegir** para
+- [Vigente] **Todos los puntos y aristas de una figura se pueden elegir** para
   restringir o acotar, no solo sus tiradores.
 - **Los parámetros traen sus propias relaciones.** Un `rect` siempre tiene
   los lados horizontales y verticales (4 grados de libertad: x, y, ancho,
   alto). Si se le pide un lado inclinado, la restricción no se puede cumplir y
   se marca en rojo. No se añaden restricciones ocultas.
-- **Las figuras devuelven un objeto con su geometría**, para poder usarlas en
-  el código. [Abierto] Nombres genéricos, igual en todas las figuras:
-  `r1.points[i]` y `r1.sides[i]` (propuesto).
+- [Vigente] **Las figuras devuelven su geometría**: `end()` y `close()`
+  devuelven `{ kind: 'figure', closed, points, sides }` y las funciones de la
+  biblioteca devuelven eso. Nombres genéricos, iguales en todas las figuras:
+  `r1.points[i]` y `r1.sides[i]`. La regla de qué puntos y lados tiene un trazo
+  está en un solo sitio (`src/core/figure.js`), y la usan la ejecución y el
+  visor, para que los índices coincidan siempre.
+- [Vigente] Un punto que se pasó como `point()` sigue siendo ese punto dentro
+  de la figura (`polygon([a, b, c]).points[0]` es `a`). Los demás son puntos
+  calculados.
 
 Descartado: **descomponer las figuras en puntos y restricciones** (opción B,
 ver §10).
 
 ### 4.3 Qué puede mover el motor
 
-- [Vigente] Hoy: los `point(x, y)` con los dos números escritos.
+- [Vigente] Hoy: los `point(x, y)` con los dos números escritos. Los puntos que
+  calcula una figura entran en el motor como fijos. Si una restricción usa uno
+  de ellos y la figura sale de un punto libre que mueven las restricciones, no
+  se resuelve: se marca en rojo con el motivo, para que no mueva nada a medias.
+  Desde el visor, esas cotas se escriben de referencia y las demás restricciones
+  no se escriben.
 - [Decidido] Objetivo: **cualquier número escrito en el código** que llega a
   una figura (el `ancho` de `rect`, el radio de `circle`…). El motor lo trata
   como incógnita y, al resolver, lo reescribe en su sitio.
@@ -360,8 +371,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 
 [Decidido] Fases del modelo geométrico (§4):
 
-1. **Geometría automática**: las funciones de dibujo devuelven su geometría,
-   y se pueden elegir todos los puntos y lados de cualquier figura.
+1. **Geometría automática** (hecha): las funciones de dibujo devuelven su
+   geometría, y se pueden elegir todos los puntos y lados de cualquier figura.
 2. **Números del código como incógnitas**, reescritos en su sitio. Por
    ejemplo, acotar la altura de un `rect`.
 3. **Construcción como propiedad de cualquier figura** (§4.4).

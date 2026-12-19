@@ -47,6 +47,17 @@ begin([0, 0]); curveTo([30, -60], [70, -60], [100, 0]); end({ stroke: "teal" });
 
 `end()` y `close()` aceptan un estilo propio `{ fill, stroke, strokeWidth, dash, lineCap, lineJoin, strokeAlign }`.
 
+También **devuelven la figura**: `{ kind: 'figure', closed, points, sides }`.
+- `points`: el inicio y el final de cada tramo, en orden. Si un trazo cerrado
+  acaba donde empezó, el último no se repite.
+- `sides`: del punto `i` al `i + 1` (y en uno cerrado, del último al primero),
+  cada uno `{ kind: 'segment' | 'curve', a, b }`.
+- Un punto que se pasó como `point()` sigue siendo ese punto; los demás se
+  calculan.
+
+Sirven para restricciones, cotas y construcciones: `keepHorizontal(t.sides[0])`,
+`intersect(r.sides[1], k)`.
+
 ### Líneas
 
 Además del color y el grosor, la línea tiene cuatro propiedades. Cada una
@@ -119,7 +130,8 @@ Cómo funciona:
 - **Convenciones** de cada función que dibuja: el estilo es el último
   parámetro, opcional, y se pasa tal cual a `close(estilo)` / `end(estilo)`;
   los vértices se pasan tal cual a `begin`/`lineTo` para que se puedan
-  arrastrar; se documenta con JSDoc, del que se generan el autocompletado y la
+  arrastrar; devuelve lo que devuelve `close()` / `end()` (su figura: `rect`,
+  `polygon`, `star`…; `circle` devuelve su circunferencia); se documenta con JSDoc, del que se generan el autocompletado y la
   referencia F2.
 - **Tiradores declarados.** Cada función dice en su JSDoc qué argumentos se
   manipulan en el visor (`src/core/handles.js` interpreta las etiquetas):
@@ -219,7 +231,9 @@ polygon([a, b, c]);
 | `keepSymmetric(p, q, eje)` | p y q simétricos respecto a la recta del lado `eje` |
 | `measureDistance(a, b)` / `measureAngle(l1, l2)` | **cotas de referencia**: muestran la medida (entre paréntesis) sin imponerla; no mueven nada |
 
-Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)` o `lineThrough(p, q)`.
+Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)`, `lineThrough(p, q)` o el lado
+recto de una figura (`r.sides[1]`). Un punto también puede ser un punto de una
+figura (`r.points[2]`).
 
 **Cómo se ejecuta.** El programa corre dos veces:
 1. La primera recoge los puntos libres y las restricciones.
@@ -288,6 +302,17 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
 - **Qué se mueve.** Como en un CAD, lo que manda se queda quieto y se adapta lo
   demás: el segundo elemento elegido, o el punto que se pone sobre una recta o una
   circunferencia.
+- **Toda la figura se puede elegir**, no solo sus tiradores: las cuatro
+  esquinas y los cuatro lados de un `rect`, los vértices y lados de un polígono
+  regular o de una estrella, los extremos de los ejes de una elipse…
+  - Si el punto llega por parámetro (la esquina `p` de `rect`, los vértices de
+    `polygon`), se escribe ese punto.
+  - Si lo calcula la figura, se escribe `r1.points[i]` o `r1.sides[i]`, y la
+    figura recibe nombre si no lo tiene: `const r1 = rect(…)`.
+  - Por ahora, el motor no mueve los puntos que calcula una figura: cuentan
+    como fijos. Por eso la altura de un `rect` se acota como cota de referencia
+    (`measureDistance(r1.points[1], r1.points[2])`), y un punto libre sí se
+    puede poner sobre el lado de un `rect`.
 - **Fijo** añade `{ fixed: true }`; otra vez, lo quita.
 - **Liberar** quita todas las restricciones de un punto.
 
@@ -351,6 +376,11 @@ generados. Sus números también aparecen como cotas y en Detalles.
   dentro de un `scale(2)`, una distancia de 50 se ve como 100.
 - Todavía no hay radios variables: la tangencia mueve los centros y los lados,
   no el radio.
+- El motor aún no cambia los números de las figuras (ancho, alto, radio…) ni
+  mueve los puntos que calculan. Una restricción que usa uno de esos puntos y
+  a la vez mueve un punto del que sale la figura no se resuelve: sale en rojo y
+  explica por qué. Desde el visor, la cota se escribe de referencia y las demás
+  restricciones no se escriben.
 
 ## Texto
 

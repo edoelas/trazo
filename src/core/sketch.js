@@ -47,13 +47,16 @@ const KEEP_ICON = {
 // argumento numérico (el valor) de cada restricción en su llamada
 const VALUE_ARG = { distance: 2, angle: 2 };
 
-/** Posición en el documento de cada punto libre: { key: { x, y, op, item } }. */
+/**
+ * Posición en el documento de cada punto del boceto: los libres (point) y los
+ * que calculan las figuras (la esquina de un rect): { key: { x, y, op, item, v } }.
+ */
 function sketchPoints(run) {
   const out = new Map();
   if (!run.sketch) return out;
   const items = new Map();
-  for (const it of run.scene?.items || []) if (it.kind === 'point' && it.from) items.set(it.from.create, it);
-  for (const v of run.sketch.vars) {
+  for (const it of run.scene?.items || []) if ((it.kind === 'point' || it.kind === 'path') && it.from) items.set(it.from.create, it);
+  for (const v of [...run.sketch.vars, ...(run.sketch.consts || [])]) {
     const it = items.get(v.op);
     const p = it ? apply(it.matrix, { x: v.x, y: v.y }) : { x: v.x, y: v.y };
     out.set(v.key, { ...p, op: v.op, item: it || null, v });
@@ -85,8 +88,16 @@ export function writeBackEdits(run) {
   return edits;
 }
 
-/** Nombre con el que se muestra un punto libre: su constante, o (x, y). */
+/** Nombre con el que se muestra un punto: su constante, r.points[i], o (x, y). */
 function pointName(run, key) {
+  const g = run.sketch?.consts?.find((x) => x.key === key);
+  if (g) {
+    // punto calculado de una figura: r1.points[2], o «punto 3 de rect()»
+    const node = run.calls.get(g.loc);
+    if (node && node.__name) return `${node.__name}.points[${g.i}]`;
+    const fn = node && node.callee && node.callee.type === 'Identifier' ? node.callee.name : null;
+    return fn ? `punto ${g.i + 1} de ${fn}()` : `(${formatNumber(g.x, 0)}, ${formatNumber(g.y, 0)})`;
+  }
   const v = run.sketch?.vars.find((x) => x.key === key);
   if (!v) return '?';
   const node = run.calls.get(v.id);
@@ -166,6 +177,7 @@ export function constraintList(run) {
       value = measure(c, pts);
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
+    if (c.pending) reason = c.pending;
     if (DRIVING_FN[c.kind] && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
       const args = node.arguments;
       drivenEdit = c.driven
@@ -287,7 +299,8 @@ function shapeCenter(run, ops) {
       continue;
     }
     const an = (item.anchors || []).filter((a) => a.role !== 'control');
-    if (an.some((a) => ops.has(a.ref))) an.forEach((a) => add(apply(item.matrix, a)));
+    // ops: los puntos libres (por su ref) o la figura de un punto calculado (por su close)
+    if (an.some((a) => ops.has(a.ref)) || (item.from && ops.has(item.from.create))) an.forEach((a) => add(apply(item.matrix, a)));
   }
   return n ? { x: sx / n, y: sy / n } : null;
 }

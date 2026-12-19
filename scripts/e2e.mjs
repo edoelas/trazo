@@ -1369,5 +1369,34 @@ await page.waitForTimeout(100);
   ok((await selCount()) === 0, 'Esc deselecciona todo');
 }
 
+// geometría de las figuras: se eligen todas las esquinas y lados de un rect
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([100, 80], 160, 90);\nconst p = point(300, 120);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  // altura del rect: dos esquinas que calcula la figura → cota de referencia
+  await page.click('#cons-distance');
+  let q = await toScreen(260, 80);
+  await page.mouse.click(q.x, q.y);
+  q = await toScreen(260, 170);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  const c1 = await code();
+  ok(c1.includes('const r1 = rect([100, 80], 160, 90);') && c1.includes('measureDistance(r1.points[1], r1.points[2]);'), 'la altura de un rect se acota con sus esquinas (cota de referencia)');
+  ok((await page.evaluate(() => window.__trazo.viewer.dims.map((d) => d.text))).includes('(90)'), 'la cota muestra la altura (90)');
+  // un punto libre sobre el lado derecho del rect
+  await page.click('#cons-coincident');
+  q = await toScreen(300, 120);
+  await page.mouse.click(q.x, q.y);
+  q = await toScreen(260, 140);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  await settle();
+  ok((await code()).includes('keepOnLine(p, r1.sides[1]);') && /const p = point\(260, 120\);/.test(await code()), 'un punto se pone sobre el lado de un rect');
+  await page.click('#tool-select');
+}
+
 ok(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();

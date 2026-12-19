@@ -17,6 +17,7 @@
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
 import { solveSketch } from './solver.js';
+import { figureShape } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
 // Posición del argumento de estilo en cada orden que crea una figura
@@ -72,6 +73,22 @@ class SketchPoint {
   }
 }
 
+/**
+ * Punto de una figura que se calcula (la esquina de un rect, el vértice de un
+ * polígono regular). Es geometría: se puede usar en restricciones y cotas, pero
+ * el motor todavía no puede moverlo (docs/DISENO.md §4.3): cuenta como fijo.
+ */
+class GeomPoint {
+  constructor(x, y, key) {
+    this.x = x;
+    this.y = y;
+    Object.defineProperty(this, '__key', { value: key, enumerable: false });
+  }
+  toString() {
+    return `[${this.x}, ${this.y}]`;
+  }
+}
+
 /** Copia de un argumento que se puede enviar desde el Worker (puntos con su ref). */
 function plainArg(v, depth = 0) {
   if (v instanceof SketchPoint) return { x: v.x, y: v.y, ref: v.__op };
@@ -94,6 +111,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   const constraints = []; // { kind, refs, value, id, n }
   const consCount = new Map();
   const hcalls = []; // llamadas del usuario a funciones con tiradores
+  const libArgs = []; // argumentos de las llamadas a funciones con tiradores en curso
+  // puntos calculados de las figuras que usan las restricciones: { key, x, y, fixed, op, i, loc, deps }
+  const geomConsts = new Map();
   let userStart = Infinity; // primer id de nodo del código del usuario
   const logs = [];
   const callStack = []; // ids de nodos de llamada activos
@@ -223,6 +243,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   // ---- trazo en construcción ---------------------------------------------
 
   let openPath = null;
+  let pathRaw = null; // lo que se pasó a begin / lineTo / curveTo, para la figura
+  let pathTypes = null;
   function needPath(op) {
     if (!openPath) fail(`${op}() necesita un trazo empezado con begin(p)`);
   }
@@ -449,9 +471,62 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
 
   // ---- restricciones (el dibujo entero es un boceto) ------------------------
 
+  /**
+   * La figura del trazo que acaba de terminar: { kind: 'figure', closed, points,
+   * sides }. Los puntos que se pasaron como point() siguen siendo esos puntos
+   * (libres, si lo eran); los demás son GeomPoint, con la clave g<acción>.<i>:
+   * la acción end/close que crea la figura (la misma que usa la escena) y el
+   * número de punto.
+   */
+  function figure(entry, closed) {
+    const raw = pathRaw;
+    const { n, sides } = figureShape(raw.map((r) => r[1]), pathTypes, closed);
+    pathRaw = null;
+    pathTypes = null;
+    const loc = userCallLoc();
+    const deps = figureDeps(raw);
+    const points = raw.slice(0, n).map(([v, q], i) => {
+      if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
+      const g = new GeomPoint(q.x, q.y, `g${entry.i}.${i}`);
+      Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps }, enumerable: false });
+      return g;
+    });
+    return {
+      kind: 'figure',
+      closed,
+      points,
+      sides: sides.map((sd) => ({ kind: sd.curve ? 'curve' : 'segment', a: points[sd.a], b: points[sd.b] })),
+    };
+  }
+
+  /**
+   * Puntos libres de los que sale la figura: los point() del trazo y los de los
+   * argumentos de la llamada a la biblioteca que la dibuja (el centro de un
+   * regularPolygon…). Mientras el motor no mueva figuras, una restricción no
+   * puede usar a la vez un punto calculado de la figura y uno de estos.
+   */
+  function figureDeps(raw) {
+    const out = new Set();
+    const visit = (v, depth) => {
+      if (v instanceof SketchPoint) {
+        if (opVar.has(v.__op)) out.add(opVar.get(v.__op));
+      } else if (v && typeof v === 'object' && depth < 3) {
+        for (const x of Array.isArray(v) ? v : Object.values(v)) visit(x, depth + 1);
+      }
+    };
+    raw.forEach(([v]) => visit(v, 0));
+    if (libArgs.length) visit(libArgs[libArgs.length - 1], 0);
+    return [...out];
+  }
+
   const FREE = 'un point(x, y) con números escritos';
   function cPoint(v, fn, name) {
     if (v && typeof v === 'object' && v.kind === 'circle') v = v.c; // circunferencia: su centro
+    if (v instanceof GeomPoint && v.__fig) {
+      // punto calculado de una figura: entra en el motor como fijo
+      if (!geomConsts.has(v.__key)) geomConsts.set(v.__key, { key: v.__key, x: v.x, y: v.y, fixed: true, ...v.__fig });
+      return { type: 'p', key: v.__key };
+    }
     if (v instanceof SketchPoint) {
       if (opVar.has(v.__op)) return { type: 'p', key: opVar.get(v.__op) };
       fail(`${fn}(): ${name} se calcula a partir de otros puntos; restringe los puntos de los que sale (los libres son ${FREE})`);
@@ -461,6 +536,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   }
   const isLineArg = (v) => v && typeof v === 'object' && ((Array.isArray(v) && v.length === 2 && typeof v[0] === 'object') || (!Array.isArray(v) && 'a' in v && 'b' in v && v.kind !== 'circle'));
   function cLine(v, fn, name) {
+    if (v && typeof v === 'object' && v.kind === 'curve') fail(`${fn}(): ${name} es un tramo curvo; las restricciones de lados solo valen para tramos rectos`);
     if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'object') return { type: 'l', a: cPoint(v[0], fn, `${name}[0]`).key, b: cPoint(v[1], fn, `${name}[1]`).key };
     if (v && typeof v === 'object' && 'a' in v && 'b' in v) return { type: 'l', a: cPoint(v.a, fn, `${name}.a`).key, b: cPoint(v.b, fn, `${name}.b`).key };
     fail(`${fn}(): ${name} debe ser un lado: [p, q], line(p, q) o lineThrough(p, q) (recibido: ${describe(v)})`);
@@ -703,25 +779,34 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (openPath) fail('ya hay un trazo empezado: termínalo con end() o close() antes de empezar otro');
       const p0 = pt(p, 'inicio');
       openPath = true;
+      pathRaw = [[p, p0]];
+      pathTypes = ['M'];
       record('begin', { p: p0 });
     },
     lineTo(p) {
       needPath('lineTo');
-      record('lineTo', { p: pt(p, 'p') });
+      const q = pt(p, 'p');
+      pathRaw.push([p, q]);
+      pathTypes.push('L');
+      record('lineTo', { p: q });
     },
     curveTo(c1, c2, p) {
       needPath('curveTo');
-      record('curveTo', { c1: pt(c1, 'c1'), c2: pt(c2, 'c2'), p: pt(p, 'p') });
+      const q = pt(p, 'p');
+      pathRaw.push([p, q]);
+      pathTypes.push('C');
+      record('curveTo', { c1: pt(c1, 'c1'), c2: pt(c2, 'c2'), p: q });
     },
+    // end() y close() devuelven la figura: sus puntos y sus lados (figure.js)
     end(opts) {
       needPath('end');
       openPath = null;
-      record('end', {}, style(opts));
+      return figure(record('end', {}, style(opts)), false);
     },
     close(opts) {
       needPath('close');
       openPath = null;
-      record('close', {}, style(opts));
+      return figure(record('close', {}, style(opts)), true);
     },
 
   };
@@ -744,7 +829,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           f.__trazo && id >= userStart && hcalls.length < 20000
             ? { id, fn: f.__trazo, args: args.map((a) => plainArg(a)), stack: callStack.slice(), from: trace.length, to: trace.length }
             : null;
-        if (h) hcalls.push(h);
+        if (h) {
+          hcalls.push(h);
+          libArgs.push(args);
+        }
         callStack.push(id);
         try {
           const r = f.apply(this, args);
@@ -761,6 +849,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           throw e;
         } finally {
           callStack.pop();
+          if (h) libArgs.pop();
         }
       };
     },
@@ -829,10 +918,35 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     } catch (e) {
       error = serializeError(e, currentLoc(), lineOffset);
     }
-    return { trace, logs, error, hcalls, scopes, vars: sketchVars, constraints };
+    return { trace, logs, error, hcalls, scopes, vars: sketchVars, consts: [...geomConsts.values()], constraints };
   }
 
   return { api, run, trace, logs, names, hcalls };
+}
+
+/** Claves de los puntos que usa una restricción. */
+const refKeys = (c) => c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
+
+/**
+ * Por qué una restricción no se puede resolver todavía, o null. Pasa cuando usa
+ * un punto calculado de una figura que sale de un punto libre que las
+ * restricciones mueven: al moverlo, la figura se movería con él, y el motor aún
+ * no sabe tratar los puntos calculados como algo que cambia
+ * (docs/DISENO.md §4.3).
+ */
+const movingCache = new WeakMap();
+function pendingWhy(c, res) {
+  const consts = refKeys(c).map((k) => res.consts.find((g) => g.key === k)).filter(Boolean);
+  if (!consts.length) return null;
+  let moving = movingCache.get(res);
+  if (!moving) {
+    const free = new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key));
+    moving = new Set(res.constraints.filter((x) => !x.driven).flatMap(refKeys).filter((k) => free.has(k)));
+    movingCache.set(res, moving);
+  }
+  const g = consts.find((x) => x.deps.some((d) => moving.has(d)));
+  if (!g) return null;
+  return 'Usa un punto que la figura calcula a partir de un punto que se mueve con las restricciones. Todavía no se puede cumplir: el motor aún no cambia los números de las figuras (ancho, alto, radio…) ni sigue a los puntos calculados. Mientras tanto, usa una cota de referencia.';
 }
 
 /** Estructura de las restricciones de una pasada (para ver si cambia entre pasadas). */
@@ -855,10 +969,12 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   let passes = 1;
   let sol = null;
   let unstable = false;
-  // las cotas de referencia no entran en el motor: solo miden
-  const active = (r) => r.constraints.filter((c) => !c.driven);
+  // las cotas de referencia no entran en el motor: solo miden; las que usan un
+  // punto calculado de una figura junto con un punto libre del que sale la
+  // figura, tampoco (el motor aún no mueve figuras: docs/DISENO.md §4.3)
+  const active = (r) => r.constraints.filter((c) => !c.driven && !pendingWhy(c, r));
   for (;;) {
-    sol = solveSketch(res.vars, active(res), { pin: runOpts.pin || [] });
+    sol = solveSketch([...res.vars, ...res.consts], active(res), { pin: runOpts.pin || [] });
     if (!active(res).length) break; // solo cotas de referencia: nada que mover
     const next = createRuntime({ ...rtOpts, overrides: sol.positions }).run(code, runOpts);
     passes++;
@@ -876,10 +992,13 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     ...res,
     sketch: {
       vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
+      consts: res.consts,
       constraints: (() => {
         let k = 0;
         return res.constraints.map((c) => {
           if (c.driven) return { ...c, residual: 0, ok: true };
+          const why = pendingWhy(c, res);
+          if (why) return { ...c, residual: 0, ok: false, pending: why };
           const i = k++;
           return { ...c, residual: sol.residuals[i] ?? 0, ok: unstable ? false : sol.ok[i] ?? true };
         });

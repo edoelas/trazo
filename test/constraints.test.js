@@ -327,3 +327,74 @@ describe('restricciones nuevas y cotas de referencia', () => {
     expect(applyEdits(code, d.drivenEdit())).toContain('keepDistance(a, b, 120);');
   });
 });
+
+describe('geometría de las figuras (fase 1)', () => {
+  const at = (r, name) => {
+    const v = r.sketch.vars.find((x) => r.calls.get(x.id).__name === name);
+    return { x: v.x, y: v.y };
+  };
+
+  it('las figuras devuelven sus puntos y sus lados', () => {
+    const r = exec('const r = rect([10, 20], 100, 50);\nconsole.log(r.points.length, r.sides.length, r.points[2].x, r.points[2].y, r.sides[1].kind);\nconst e = ellipse([0, 0], 30, 20);\nconsole.log(e.points.length, e.sides.length, e.sides[0].kind);\nconst t = (begin([0, 0]), lineTo([10, 0]), end());\nconsole.log(t.points.length, t.sides.length, t.closed);');
+    expect(r.error).toBeNull();
+    expect(r.logs.map((l) => l.text)).toEqual(['4 4 110 70 "segment"', '4 4 "curve"', '2 1 false']);
+  });
+
+  it('se eligen todas las esquinas y todos los lados de un rect, no solo su tirador', () => {
+    const r = exec('rect([0, 0], 100, 50);');
+    const c = candidates(r);
+    expect(c.points).toHaveLength(4);
+    expect(c.edges).toHaveLength(4);
+    expect(pick(r, 0, 0).p.src.type).toBe('literal'); // la esquina p: el [x, y] escrito
+    expect(pick(r, 100, 50).p.src).toMatchObject({ type: 'geom', index: 2 });
+    expect(pick(r, 100, 25)).toMatchObject({ type: 'edge' });
+    expect(pick(r, 100, 25).e.side).toBe(1);
+  });
+
+  it('polígono regular y estrella: sus vértices, sus lados y el centro', () => {
+    const r = exec('regularPolygon([100, 100], 6, 50);');
+    const c = candidates(r);
+    expect(c.points).toHaveLength(7);
+    expect(c.edges).toHaveLength(6);
+    expect(pick(r, 100, 100).p.src.type).toBe('literal'); // el centro
+    expect(pick(r, 100, 50).p.src).toMatchObject({ type: 'geom', index: 0 });
+  });
+
+  it('la altura de un rect se acota como cota de referencia (el motor aún no cambia alto)', () => {
+    const r = exec('rect([0, 0], 100, 50);');
+    const { code, r2 } = applyFirst(r, 'distance', [pick(r, 100, 0), pick(r, 100, 50)]);
+    expect(code).toBe('const r1 = rect([0, 0], 100, 50);\nmeasureDistance(r1.points[1], r1.points[2]);');
+    const [d] = constraintList(r2);
+    expect(d).toMatchObject({ driven: true, value: 50, ok: true });
+    expect(d.names).toBe('r1.points[1] · r1.points[2]');
+  });
+
+  it('un lado de un rect sirve de referencia para un punto libre', () => {
+    const r = exec('const r = rect([0, 0], 100, 50);\nconst p = point(130, 20);');
+    const { code, r2 } = applyFirst(r, 'online', [pick(r, 130, 20), pick(r, 100, 30)]);
+    expect(code).toContain('keepOnLine(p, r.sides[1]);');
+    expect(at(r2, 'p').x).toBeCloseTo(100, 3);
+    expect(constraintList(r2)[0].ok).toBe(true);
+  });
+
+  it('si la figura sale de un punto que se movería, se explica que aún no se puede', () => {
+    const r = exec('const p = point(0, 0);\nrect(p, 100, 50);');
+    // cota entre la esquina p (libre) y otra esquina: solo mide
+    const { code } = applyFirst(r, 'distance', [pick(r, 0, 0), pick(r, 100, 50)]);
+    expect(code).toContain('measureDistance(p, r1.points[2]);');
+    // una restricción sin número no se escribe
+    expect(() => planConstraint('online', [pick(r, 0, 0), pick(r, 100, 25)], r)).toThrow(/Todavía no se puede/);
+    // escrita a mano: no se resuelve, sale en rojo con el motivo
+    const w = exec('const p = point(0, 0);\nconst r = rect(p, 100, 50);\nkeepDistance(p, r.points[2], 200);');
+    expect(w.error).toBeNull();
+    const [c] = constraintList(w);
+    expect(c.ok).toBe(false);
+    expect(c.reason).toMatch(/aún no cambia los números de las figuras/);
+    expect(at(w, 'p')).toEqual({ x: 0, y: 0 }); // no se ha movido nada
+  });
+
+  it('un lado curvo no vale como lado de una restricción', () => {
+    const r = exec('const e = ellipse([0, 0], 30, 20);\nkeepHorizontal(e.sides[0]);');
+    expect(r.error.message).toMatch(/tramo curvo/);
+  });
+});

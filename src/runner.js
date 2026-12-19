@@ -17,6 +17,7 @@ import { createRuntime, wrapperSource, libLines } from './core/runtime.js';
 import solverSource from './core/solver.js?raw';
 import runtimeSource from './core/runtime.js?raw';
 import textSource from './core/text.js?raw';
+import figureSource from './core/figure.js?raw';
 import EvalWorker from './worker.js?worker';
 import { workerFonts, loadOutlines } from './fonts.js';
 
@@ -24,7 +25,7 @@ const TIMEOUT_MS = 3000;
 // El Worker de blob: no puede importar módulos, así que lleva el código del
 // maquetador y del runtime pegados, sin import/export.
 const classic = (src) => src.replace(/^import [^;]*;$/gm, '').replace(/^export\s+/gm, '');
-const RUNTIME_CLASSIC = classic(textSource) + '\n' + classic(solverSource) + '\n' + classic(runtimeSource);
+const RUNTIME_CLASSIC = [textSource, solverSource, figureSource, runtimeSource].map(classic).join('\n');
 const NAMES = createRuntime().names;
 
 function blobWorkerSource(code, lib, userStart) {

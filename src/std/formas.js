@@ -7,7 +7,7 @@
  * @param {PointLike} a inicio
  * @param {PointLike} b final
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
- * @returns {Segment} el segmento, para usarlo en construcciones
+ * @returns {Segment & Figure} el segmento, para usarlo en construcciones y restricciones
  * @handle a
  * @handle b
  */
@@ -16,34 +16,36 @@ function line(a, b, estilo) {
   _punto(b, 'line', 'b');
   begin(a);
   lineTo(b);
-  end(estilo);
-  return { kind: 'segment', a, b };
+  const f = end(estilo);
+  return { kind: 'segment', a, b, points: f.points, sides: f.sides };
 }
 
 /**
  * Línea abierta que pasa por varios puntos.
  * @param {PointLike[]} puntos
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle puntos
  */
 function polyline(puntos, estilo) {
   _lista(puntos, 'polyline', 'puntos', 2);
   begin(puntos[0]);
   for (let i = 1; i < puntos.length; i++) lineTo(puntos[i]);
-  end(estilo);
+  return end(estilo);
 }
 
 /**
  * Polígono cerrado que pasa por varios puntos.
  * @param {PointLike[]} puntos
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle puntos
  */
 function polygon(puntos, estilo) {
   _lista(puntos, 'polygon', 'puntos', 3);
   begin(puntos[0]);
   for (let i = 1; i < puntos.length; i++) lineTo(puntos[i]);
-  close(estilo);
+  return close(estilo);
 }
 
 /**
@@ -52,6 +54,7 @@ function polygon(puntos, estilo) {
  * @param {number} ancho
  * @param {number} alto
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle p
  * @handle ancho,alto size p
  */
@@ -63,7 +66,7 @@ function rect(p, ancho, alto, estilo) {
   lineTo([q.x + ancho, q.y]);
   lineTo([q.x + ancho, q.y + alto]);
   lineTo([q.x, q.y + alto]);
-  close(estilo);
+  return close(estilo);
 }
 
 /**
@@ -72,6 +75,7 @@ function rect(p, ancho, alto, estilo) {
  * @param {number} ancho
  * @param {number} alto
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle c
  * @handle ancho,alto halfsize c
  */
@@ -79,7 +83,7 @@ function rectCenter(c, ancho, alto, estilo) {
   const q = _punto(c, 'rectCenter', 'c');
   _numero(ancho, 'rectCenter', 'ancho');
   _numero(alto, 'rectCenter', 'alto');
-  rect([q.x - ancho / 2, q.y - alto / 2], ancho, alto, estilo);
+  return rect([q.x - ancho / 2, q.y - alto / 2], ancho, alto, estilo);
 }
 
 /**
@@ -92,6 +96,7 @@ function rectCenter(c, ancho, alto, estilo) {
  * @param {number} alto
  * @param {number|number[]} radio radio de las esquinas, o [ai, ad, bd, bi]
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle p
  * @handle ancho,alto size p
  * @handle radio dx p
@@ -134,7 +139,7 @@ function roundRect(p, ancho, alto, radio, estilo) {
     lineTo([x0, y0 + sy * a]);
     curveTo([x0, y0 + sy * a * k], [x0 + sx * a * k, y0], [x0 + sx * a, y0]);
   }
-  close(estilo);
+  return close(estilo);
 }
 
 /**
@@ -143,6 +148,7 @@ function roundRect(p, ancho, alto, radio, estilo) {
  * @param {number} rx radio horizontal
  * @param {number} ry radio vertical
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle c
  * @handle rx dx c
  * @handle ry dy c
@@ -158,7 +164,7 @@ function ellipse(c, rx, ry, estilo) {
   curveTo([x - kx, y + ry], [x - rx, y + ky], [x - rx, y]);
   curveTo([x - rx, y - ky], [x - kx, y - ry], [x, y - ry]);
   curveTo([x + kx, y - ry], [x + rx, y - ky], [x + rx, y]);
-  close(estilo);
+  return close(estilo);
 }
 
 /**
@@ -183,6 +189,7 @@ function circle(c, r, estilo) {
  * @param {number} lados número de lados (3 o más)
  * @param {number} r radio (distancia del centro a cada vértice)
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle c
  * @handle r radius c -90
  */
@@ -196,7 +203,7 @@ function regularPolygon(c, lados, r, estilo) {
     if (i === 0) begin(p);
     else lineTo(p);
   }
-  close(estilo);
+  return close(estilo);
 }
 
 /**
@@ -206,6 +213,7 @@ function regularPolygon(c, lados, r, estilo) {
  * @param {number} rExterior radio de las puntas
  * @param {number} rInterior radio de los entrantes
  * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Figure} la figura: sus puntos (points) y sus lados (sides), para restricciones y construcciones
  * @handle c
  * @handle rExterior radius c -90
  * @handle rInterior radius c -90+180/puntas
@@ -222,5 +230,5 @@ function star(c, puntas, rExterior, rInterior, estilo) {
     if (i === 0) begin(p);
     else lineTo(p);
   }
-  close(estilo);
+  return close(estilo);
 }
