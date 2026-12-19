@@ -256,13 +256,28 @@ const ch = (await page.locator('#console-pane').boundingBox()).height;
 ok(Math.abs(dw - 420) <= 5 && Math.abs(ch - 240) <= 5, `columna y consola redimensionables (${Math.round(dw)} px, ${Math.round(ch)} px)`);
 await page.click('#quick');
 ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
+ok((await page.$$('#quick-help .help-sec h3')).length >= 4, 'la ayuda rápida va por temas');
 await page.click('#quick-close');
+ok(!(await page.isVisible('#quick-help')), 'y se cierra');
 
-// 8d2) la referencia F2 incluye la biblioteca estándar
+// 8d2) la referencia F2: panel flotante con el núcleo (restricciones incluidas) y la biblioteca, y un buscador
+await page.click('#quick');
 await page.click('#help');
+ok((await page.isVisible('#help-ref')) && !(await page.isVisible('#quick-help')), 'la referencia se abre en el sitio de la ayuda rápida (una cada vez)');
 const ref = await page.textContent('#help-body');
 ok(/Núcleo/.test(ref) && /Biblioteca estándar/.test(ref) && /circle\(c, r, \[estilo\]\)/.test(ref) && /star\(/.test(ref), 'la referencia muestra el núcleo y la biblioteca (generada del JSDoc)');
+ok(/keepDistance\(a, b, distancia\)/.test(ref) && /measureAngle\(/.test(ref), 'la referencia incluye las restricciones');
+ok(!(await page.$('dialog[open]')), 'no es un diálogo: no bloquea el resto');
+await page.fill('#ref-search', 'distancia');
+const visibles = await page.$$eval('#help-body .ref-fn:not([hidden]) .ref-sig b', (bs) => bs.map((b) => b.textContent));
+ok(visibles.includes('keepDistance') && visibles.includes('distance') && !visibles.includes('circle'), `el buscador filtra (${visibles.join(', ')})`);
+ok(/de \d+/.test(await page.textContent('#ref-count')), 'y dice cuántas coinciden');
+await page.fill('#ref-search', 'zzzz');
+ok(await page.isVisible('#ref-empty'), 'sin coincidencias lo dice');
+await page.fill('#ref-search', '');
+await page.focus('#ref-search');
 await page.keyboard.press('Escape');
+ok(!(await page.isVisible('#help-ref')), 'Esc en el buscador cierra la referencia');
 
 // 8e) «+» de las pestañas: vacío o un ejemplo
 const tabNames = async () => page.$$eval('#doc-tabs .doc-tab', (ts) => ts.map((t) => t.querySelector('.dt-name, .dt-input')?.textContent ?? t.querySelector('input')?.value));

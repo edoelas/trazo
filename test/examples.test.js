@@ -16,7 +16,7 @@ describe('ejemplos', () => {
   }
 });
 
-import { API_DTS, STD_NAMES } from '../src/api.d.js';
+import { API_DTS, REFERENCE, signature, coreGroups } from '../src/api.d.js';
 
 describe('documentación de la biblioteca (JSDoc)', () => {
   it('genera declaraciones para el autocompletado', () => {
@@ -25,7 +25,25 @@ describe('documentación de la biblioteca (JSDoc)', () => {
     expect(API_DTS).not.toContain('declare function _punto');
   });
   it('genera la referencia por módulos', () => {
-    const formas = STD_NAMES.find(([t]) => t === 'Formas')[1];
-    expect(formas).toContain('circle(c, r, [estilo])  — Círculo de centro c y radio r.  ⟡ c (punto) · r (radio)');
+    const formas = REFERENCE[1].groups.find((g) => g.title === 'Formas').entries;
+    const circle = formas.find((e) => e.name === 'circle');
+    expect(signature(circle)).toBe('circle(c, r, [estilo])');
+    expect(circle.description).toBe('Círculo de centro c y radio r.');
+    expect(circle.handles).toBe('c (punto) · r (radio)');
+  });
+  it('la referencia del núcleo sale de las declaraciones: no se olvida ninguna función', () => {
+    const declared = [...API_DTS.matchAll(/^declare function (\w+)/gm)].map((m) => m[1]);
+    const listed = REFERENCE.flatMap((p) => p.groups.flatMap((g) => g.entries.map((e) => e.name)));
+    expect(declared.filter((n) => !listed.includes(n))).toEqual([]);
+    const cons = REFERENCE[0].groups.find((g) => g.title === 'Restricciones');
+    expect(cons.note).toMatch(/boceto/);
+    expect(cons.entries.map(signature)).toContain('keepDistance(a, b, distancia)');
+    expect(REFERENCE.flatMap((p) => p.groups).every((g) => g.entries.length)).toBe(true);
+  });
+  it('lee grupos, notas, descripciones y ejemplos de las declaraciones', () => {
+    const dts = '/** No es de ninguna. */\ninterface P {}\n// ## Uno\n// Nota\n// que sigue.\n/**\n * Hace algo.\n * @example f(1)\n */\ndeclare function f(a: number, b?: { x?: number, y: number }): void;';
+    expect(coreGroups(dts)).toEqual([
+      { title: 'Uno', note: 'Nota que sigue.', entries: [{ name: 'f', params: [{ name: 'a', optional: false }, { name: 'b', optional: true }], description: 'Hace algo.', examples: ['f(1)'], handles: '' }] },
+    ]);
   });
 });

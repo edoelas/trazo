@@ -697,42 +697,156 @@ main.no-side > #split-details {
   color: var(--muted);
 }
 
-/* ---- ayuda rápida ------------------------------------------------------------------- */
+/* ---- paneles flotantes: ayuda rápida y referencia de la API ---------------------------
+   Misma cabecera que los paneles del lateral; flotan sobre el dibujo, a la derecha,
+   sin tapar el código ni bloquear la edición. */
 
-#quick-help {
+main {
+  position: relative;
+}
+.float-panel {
   position: absolute;
-  left: 12px;
-  top: 12px;
-  width: min(30em, calc(100% - 24px));
-  max-height: calc(100% - 24px);
-  overflow: auto;
+  z-index: 20;
+  top: calc(var(--head-h) + 8px);
+  right: calc(var(--act-w) + 8px);
+  width: min(30em, calc(100% - var(--act-w) - 16px));
+  max-height: calc(100% - var(--head-h) - 16px);
+  display: flex;
+  flex-direction: column;
   background: var(--panel);
   border: var(--border-w) solid var(--line);
   border-radius: 10px;
-  padding: 10px 14px;
   box-shadow: var(--shadow);
+  overflow: hidden;
 }
-#quick-help[hidden] {
+.float-panel.wide {
+  width: min(38em, calc(100% - var(--act-w) - 16px));
+  /* alto fijo: no salta al filtrar */
+  height: calc(100% - var(--head-h) - 16px);
+}
+.float-panel[hidden] {
   display: none;
 }
-.qh-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
+.fp-tools {
+  padding: 8px 12px;
+  border-bottom: var(--border-w) solid var(--line);
 }
-#quick-help dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
+.fp-tools input[type='search'] {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--field);
+  color: var(--text);
+  border: var(--border-w) solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+}
+.fp-tools input[type='search']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.fp-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 16px;
+  line-height: 1.5;
+}
+.fp-note {
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.float-panel code,
+.float-panel pre,
+.float-panel kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+.float-panel code {
+  color: var(--code);
+}
+.float-panel kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border: var(--border-w) solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* títulos de sección: como los de Detalles */
+.help-sec h3,
+.ref-group h3 {
+  margin: 18px 0 2px;
+  color: var(--muted);
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ayuda rápida: el gesto encima, la explicación debajo */
+.help-list {
   margin: 0;
 }
-#quick-help dt {
+.help-list dt {
+  margin-top: 10px;
+  font-weight: 600;
+}
+.help-list dd {
+  margin: 2px 0 0;
+}
+
+/* referencia */
+.ref-part > h2 {
+  margin: 20px 0 0;
+  padding-bottom: 4px;
+  border-bottom: var(--border-w) solid var(--line);
+  font-size: 1.1em;
+}
+.ref-note {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.ref-fn {
+  padding: 8px 0;
+  border-bottom: var(--border-w) solid var(--line);
+}
+.ref-fn:last-child {
+  border-bottom: none;
+}
+.ref-fn p {
+  margin: 2px 0 0;
+}
+.ref-sig {
+  font-size: 1em;
+  color: var(--text) !important;
+}
+.ref-sig b {
   color: var(--accent);
-  white-space: nowrap;
+  font-weight: 600;
 }
-#quick-help dd {
-  margin: 0;
+.ref-sig .opt {
+  color: var(--muted);
+}
+.ref-ex {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--field);
+  white-space: pre-wrap;
+}
+.ref-handles {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+/* al buscar, sin notas: solo lo que coincide */
+#help-body.filtered .ref-note {
+  display: none;
 }
 
 /* ---- menús emergentes: «+» y opciones de las pestañas, disposición ------------------- */
@@ -953,16 +1067,6 @@ dialog::backdrop {
   margin: 0;
   font-size: 1.3em;
 }
-#help-body h3 {
-  margin: 12px 0 4px;
-  font-size: 1em;
-  color: var(--accent);
-}
-#help-body ul {
-  margin: 0;
-  padding-left: 18px;
-  columns: 2;
-}
 .help-tip,
 .note {
   color: var(--muted);
@@ -1023,19 +1127,6 @@ dialog::backdrop {
 }
 
 
-.help-part {
-  margin: 18px 0 4px;
-  font-size: 1.05em;
-  border-bottom: var(--border-w) solid var(--line);
-  padding-bottom: 4px;
-}
-.help-part:first-child {
-  margin-top: 0;
-}
-.help-note {
-  color: var(--muted);
-  margin: 4px 0 0;
-}
 
 /* ---- barra del trazo en curso (Terminar / Quitar último / Cancelar) ------------------ */
 
@@ -1280,14 +1371,11 @@ dialog::backdrop {
     white-space: nowrap;
   }
 
-  #quick-help {
+  .float-panel,
+  .float-panel.wide {
     left: 8px;
     right: 8px;
-    top: 8px;
     width: auto;
-  }
-  #quick-help dl {
-    grid-template-columns: 1fr;
   }
   #new-menu {
     left: 8px !important;

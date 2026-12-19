@@ -132,8 +132,9 @@ interface TextLayout {
   readonly end: [number, number];
 }
 
+// ## Documento
 /** Tamaño del documento en píxeles. Sin size(), el documento se ajusta al dibujo. */
-declare function size(width: number, height: number): void;
+declare function size(ancho: number, alto: number): void;
 /** Rellena todo el documento con un color. */
 declare function background(color: Color): void;
 /** Línea guía vertical del visor en x (coordenadas del documento). No se pinta ni sale en el PNG. */
@@ -141,12 +142,14 @@ declare function guideX(x: number): void;
 /** Línea guía horizontal del visor en y (coordenadas del documento). No se pinta ni sale en el PNG. */
 declare function guideY(y: number): void;
 
+// ## Estilo
+// Afecta a los trazos que vienen después. null: ninguno.
 /** Color de relleno para los trazos siguientes (null: sin relleno). */
 declare function fill(color: Color | null): void;
 /** Color de línea para los trazos siguientes (null: sin línea). */
 declare function stroke(color: Color | null): void;
 /** Grosor de línea para los trazos siguientes. */
-declare function strokeWidth(width: number): void;
+declare function strokeWidth(grosor: number): void;
 /**
  * Línea discontinua para los trazos siguientes: longitudes en veces el grosor,
  * alternando dibujado y vacío, que se repiten. null o []: continua.
@@ -155,14 +158,15 @@ declare function strokeWidth(width: number): void;
  * @example dash([0, 2])      // puntos (con lineCap 'round')
  * @example dash([6, 2, 0, 2]) // raya y punto
  */
-declare function dash(pattern: Dash): void;
+declare function dash(patron: Dash): void;
 /** Extremos de las líneas abiertas siguientes: 'butt' recto, 'round' redondeado, 'square' cuadrado. */
-declare function lineCap(cap: LineCap): void;
+declare function lineCap(extremos: LineCap): void;
 /** Esquinas de los trazos siguientes: 'miter' en pico, 'round' redondeadas, 'bevel' cortadas. */
-declare function lineJoin(join: LineJoin): void;
+declare function lineJoin(esquinas: LineJoin): void;
 /** Posición de la línea en las figuras cerradas siguientes: 'center' sobre el borde, 'inside' por dentro, 'outside' por fuera. */
-declare function strokeAlign(align: StrokeAlign): void;
+declare function strokeAlign(posicion: StrokeAlign): void;
 
+// ## Estado y transformación
 /** Guarda el estado (estilo y transformación). */
 declare function push(): void;
 /** Recupera el último estado guardado con push(). */
@@ -170,16 +174,31 @@ declare function pop(): void;
 /** Desplaza el sistema de coordenadas. */
 declare function translate(x: number, y: number): void;
 /** Gira el sistema de coordenadas (grados, sentido horario). */
-declare function rotate(degrees: number): void;
+declare function rotate(grados: number): void;
 /** Escala el sistema de coordenadas. */
 declare function scale(sx: number, sy?: number): void;
 
+// ## Trazos
+// La única figura: todo lo que se dibuja es un trazo.
+/** Empieza un trazo en p. Termínalo con end() (abierto) o close() (cerrado). */
+declare function begin(p: PointLike): void;
+/** Tramo recto hasta p. */
+declare function lineTo(p: PointLike): void;
+/** Tramo curvo (Bézier cúbica) hasta p con puntos de control c1 y c2. */
+declare function curveTo(c1: PointLike, c2: PointLike, p: PointLike): void;
+/** Termina el trazo abierto: una línea (no se rellena). Devuelve la figura (sus puntos y sus lados). */
+declare function end(estilo?: Style): Figure;
+/** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). Devuelve la figura (sus puntos y sus lados). */
+declare function close(estilo?: Style): Figure;
+
+// ## Puntos
 /** Crea un punto con nombre. Si x e y son números escritos tal cual, se puede arrastrar en el visor. Es un punto libre: el motor de restricciones lo mueve para cumplir las keep…() (sus números son la posición de partida). Con { fixed: true } queda fijo: no se arrastra ni lo mueven las restricciones. */
-declare function point(x: number, y: number, options?: { fixed?: boolean }): Point;
+declare function point(x: number, y: number, opciones?: { fixed?: boolean }): Point;
 
 /** Un lado para las restricciones: [p, q], line(p, q), segment(p, q), lineThrough(p, q) o el lado recto de una figura (r.sides[i]). */
 type Side = [Point, Point] | LineLike | FigureSide;
-// Restricciones: el dibujo entero es un boceto. No dibujan nada; antes de dibujar, el motor
+// ## Restricciones
+// El dibujo entero es un boceto. No dibujan nada: antes de dibujar, el motor
 // mueve los puntos libres (point(x, y) con números escritos) para que se cumplan todas.
 // Da igual en qué línea estén. Los números de point() son la posición de partida.
 /** Los dos puntos coinciden. */
@@ -189,53 +208,44 @@ declare function keepHorizontal(a: Point | Side, b?: Point): void;
 /** Misma vertical: dos puntos, o los extremos de un lado. */
 declare function keepVertical(a: Point | Side, b?: Point): void;
 /** Distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia). */
-declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distance: number): void;
+declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distancia: number): void;
 /** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). */
-declare function keepAngle(side1: Side, side2: Side, degrees: number): void;
+declare function keepAngle(lado1: Side, lado2: Side, grados: number): void;
 /** Los dos lados son paralelos. */
-declare function keepParallel(side1: Side, side2: Side): void;
+declare function keepParallel(lado1: Side, lado2: Side): void;
 /** Los dos lados son perpendiculares. */
-declare function keepPerpendicular(side1: Side, side2: Side): void;
+declare function keepPerpendicular(lado1: Side, lado2: Side): void;
 /** El punto está sobre la recta del lado. */
-declare function keepOnLine(p: Point, side: Side): void;
+declare function keepOnLine(p: Point, lado: Side): void;
 /** El punto está sobre la circunferencia. */
-declare function keepOnCircle(p: Point, circle: Circle): void;
+declare function keepOnCircle(p: Point, circulo: Circle): void;
 /** Los dos lados miden lo mismo. */
-declare function keepEqual(side1: Side, side2: Side): void;
+declare function keepEqual(lado1: Side, lado2: Side): void;
 /** Tangentes: un lado y una circunferencia (la recta la toca) o dos circunferencias (se tocan, por fuera o por dentro según estén ahora). */
 declare function keepTangent(a: Side | Circle, b: Circle): void;
 /** Las dos circunferencias comparten centro. */
-declare function keepConcentric(circle1: Circle, circle2: Circle): void;
+declare function keepConcentric(circulo1: Circle, circulo2: Circle): void;
 /** El punto queda en el centro del lado. */
-declare function keepMidpoint(p: Point, side: Side): void;
+declare function keepMidpoint(p: Point, lado: Side): void;
 /** p y q, simétricos respecto a la recta del lado (el eje). */
-declare function keepSymmetric(p: Point, q: Point, axis: Side): void;
+declare function keepSymmetric(p: Point, q: Point, eje: Side): void;
 /** Cota de referencia: muestra la distancia (como keepDistance) sin imponerla. */
 declare function measureDistance(a: Point | Circle | Side, b: Point | Circle | Side): void;
 /** Cota de referencia: muestra el ángulo entre dos lados (como keepAngle) sin imponerlo. */
-declare function measureAngle(side1: Side, side2: Side): void;
+declare function measureAngle(lado1: Side, lado2: Side): void;
 
+// ## Texto
 /** Tipografía para los textos siguientes (se guarda con push() y se recupera con pop()). */
-declare function font(options: FontOptions): void;
+declare function font(opciones: FontOptions): void;
 /**
  * Texto dentro de una caja: salta de línea por palabras y, por defecto, respeta el tamaño
  * (si no cabe se sale de la caja y avisa). Con fit: 'shrink' lo reduce hasta que quepa.
  * Devuelve sus medidas: tamaño final, líneas, lo que ocupa, si cabe…
  */
-declare function textBox(box: TextBoxLike, text: string, options?: TextOptions): TextLayout;
+declare function textBox(caja: TextBoxLike, texto: string, opciones?: TextOptions): TextLayout;
 /** Calcula lo mismo que textBox, sin dibujar nada: para decidir antes de pintar. */
-declare function measureText(box: TextBoxLike, text: string, options?: TextOptions): TextLayout;
+declare function measureText(caja: TextBoxLike, texto: string, opciones?: TextOptions): TextLayout;
 
-/** Empieza un trazo en p. Termínalo con end() (abierto) o close() (cerrado). */
-declare function begin(p: PointLike): void;
-/** Tramo recto hasta p. */
-declare function lineTo(p: PointLike): void;
-/** Tramo curvo (Bézier cúbica) hasta p con puntos de control c1 y c2. */
-declare function curveTo(c1: PointLike, c2: PointLike, p: PointLike): void;
-/** Termina el trazo abierto: una línea (no se rellena). Devuelve la figura (sus puntos y sus lados). */
-declare function end(style?: Style): Figure;
-/** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). Devuelve la figura (sus puntos y sus lados). */
-declare function close(style?: Style): Figure;
 `;
 
 // ---- biblioteca estándar: a partir del JSDoc ---------------------------------
@@ -252,10 +262,11 @@ function parseDocs(source) {
     const params = [...text.matchAll(/^@param[ \t]+\{(.*)\}[ \t]+(\[?)(\w+)\]?[ \t]*(.*)$/gm)].map((m) => ({ type: m[1], optional: !!m[2], name: m[3], text: m[4] }));
     const ret = text.match(/^@returns?[ \t]+\{(.*)\}[ \t]*$/m);
     const summary = text.split('\n@')[0].split('\n')[0].trim();
+    const description = text.split('\n@')[0].replace(/\s*\n\s*/g, ' ').trim();
     const handles = describeHandles(node.id.name);
     // en la ayuda, los @handle se resumen en una línea legible
     const shown = text.replace(/^@handle.*$\n?/gm, '').trim() + (handles ? `\n\nTiradores en el visor: ${handles}` : '');
-    out.push({ name: node.id.name, params, returns: ret ? ret[1] : 'void', summary, doc: shown, handles });
+    out.push({ name: node.id.name, params, returns: ret ? ret[1] : 'void', summary, description, doc: shown, handles });
   }
   return out;
 }
@@ -271,28 +282,87 @@ const STD_DTS = STD_DOCS.flatMap((m) =>
 
 export const API_DTS = CORE_DTS + '\n' + STD_DTS + '\n';
 
-export const API_NAMES = [
-  ['Documento', ['size(ancho, alto)', 'background(color)', 'guideX(x), guideY(y)  → líneas guía del visor (no se pintan)']],
-  ['Estilo (null: ninguno)', ['fill(color)', 'stroke(color)', 'strokeWidth(n)', 'dash([3, 2])  → discontinua, en veces el grosor', "lineCap('butt' | 'round' | 'square')  → extremos", "lineJoin('miter' | 'round' | 'bevel')  → esquinas", "strokeAlign('center' | 'inside' | 'outside')  → línea sobre, dentro o fuera del borde"]],
-  ['Estado y transformación', ['push()', 'pop()', 'translate(x, y)', 'rotate(grados)', 'scale(sx, sy)']],
-  ['Puntos', ['point(x, y)  → punto arrastrable']],
-  [
-    'Trazos: la única figura',
-    ['begin(p)', 'lineTo(p)', 'curveTo(c1, c2, p)', 'end(estilo)  → línea abierta', 'close(estilo)  → forma cerrada'],
+// ---- referencia (F2) -------------------------------------------------------
+
+/** Parte una lista de parámetros por las comas de primer nivel. */
+function splitParams(text) {
+  const out = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of text) {
+    if ('{[(<'.includes(ch)) depth++;
+    if ('}])>'.includes(ch)) depth--;
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((p) => {
+    const name = p.split(':')[0].trim();
+    return { name: name.replace(/\?$/, ''), optional: name.endsWith('?') };
+  });
+}
+
+/**
+ * Grupos del núcleo a partir de las declaraciones: «// ## Título» abre un grupo,
+ * las líneas «// …» que lo siguen son su nota, y cada declare function con su
+ * comentario /** … *\/ es una entrada (los @example aparte).
+ */
+export function coreGroups(dts) {
+  const groups = [];
+  const re = /^\/\/ ## (.+)$|^\/\/ (.+)$|\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*declare function (\w+)\(([^)]*)\)/gm;
+  for (const m of dts.matchAll(re)) {
+    if (m[1]) groups.push({ title: m[1].trim(), note: '', entries: [] });
+    const g = groups[groups.length - 1];
+    if (!g) continue;
+    if (m[2] && !g.entries.length) g.note = (g.note + ' ' + m[2].trim()).trim();
+    if (m[4]) {
+      const lines = m[3].split('\n').map((l) => l.replace(/^\s*\* ?/, '').trim()).filter(Boolean);
+      g.entries.push({
+        name: m[4],
+        params: splitParams(m[5]),
+        description: lines.filter((l) => !l.startsWith('@')).join(' '),
+        examples: lines.filter((l) => l.startsWith('@example')).map((l) => l.replace(/^@example\s*/, '')),
+        handles: '',
+      });
+    }
+  }
+  return groups;
+}
+
+const JS_GROUP = {
+  title: 'JavaScript',
+  note: 'Todo JavaScript está disponible; esto cambia en Trazo.',
+  entries: [
+    { name: 'Math.random', params: [], description: 'Con semilla: da los mismos números en cada ejecución, así la imagen no cambia sola.', examples: [], handles: '' },
+    { name: 'console.log', params: [{ name: '...valores', optional: false }], description: 'Escribe en la consola de Trazo (panel Consola), con la línea de la que viene.', examples: [], handles: '' },
   ],
-  [
-    'Texto',
-    [
-      'textBox(caja, texto, opciones)  → texto en una caja [x, y, ancho, alto]; devuelve sus medidas',
-      'measureText(caja, texto, opciones)  → las mismas medidas, sin dibujar',
-      'font({ family, size, weight, style, lineHeight, letterSpacing, paragraphSpacing })',
-    ],
-  ],
-  ['JavaScript', ['Math.random() con semilla: igual en cada ejecución', 'console.log(...)']],
+};
+
+/** Referencia de la API: el núcleo (de las declaraciones) y la biblioteca (de su JSDoc). */
+export const REFERENCE = [
+  {
+    title: 'Núcleo',
+    note: 'Lo mínimo para dibujar. Todo lo demás está hecho con esto.',
+    groups: [...coreGroups(CORE_DTS), JS_GROUP],
+  },
+  {
+    title: 'Biblioteca estándar',
+    note: 'Funciones escritas con el núcleo. El estilo, último parámetro, es opcional: sin él se usa el global. Puedes redefinir cualquiera con una función tuya del mismo nombre.',
+    groups: STD_DOCS.map((m) => ({
+      title: m.title,
+      note: '',
+      entries: m.functions.map((f) => ({
+        name: f.name,
+        params: f.params.map(({ name, optional }) => ({ name, optional })),
+        description: f.description,
+        examples: [],
+        handles: f.handles || '',
+      })),
+    })),
+  },
 ];
 
-/** Referencia de la biblioteca: [título, ['firma — resumen', ...]] por módulo. */
-export const STD_NAMES = STD_DOCS.map((m) => [
-  m.title,
-  m.functions.map((f) => `${f.name}(${f.params.map((p) => (p.optional ? `[${p.name}]` : p.name)).join(', ')})  — ${f.summary}${f.handles ? `  ⟡ ${f.handles}` : ''}`),
-]);
+/** Firma legible: circle(c, r, [estilo]). */
+export const signature = (e) => `${e.name}(${e.params.map((p) => (p.optional ? `[${p.name}]` : p.name)).join(', ')})`;

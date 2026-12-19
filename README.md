@@ -634,7 +634,11 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   una fila «por qué» con el motivo, y el valor sigue a la vista. La carpeta *Calculado* recoge la caja y
   los `translate`/`rotate`/`scale` que afectan al objeto (clic para ir a su
   línea).
-- **Ayuda rápida** con los gestos y atajos (botón o tecla `?` en el visor).
+- **Ayuda rápida** con los gestos y atajos, por temas (botón o tecla `?`), y
+  **referencia de la API** con buscador (F2): todas las funciones del núcleo
+  (también las restricciones) y de la biblioteca, generadas de sus
+  declaraciones y su JSDoc. Las dos son paneles flotantes iguales, a la
+  derecha, que no bloquean el editor; se abre una cada vez y Esc la cierra.
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.

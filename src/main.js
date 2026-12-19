@@ -8,7 +8,7 @@ import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
 import { exporters, download } from './export/index.js';
 import { setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, localTarget, EditNotPossible } from './core/edits.js';
-import { API_NAMES, STD_NAMES } from './api.d.js';
+import { REFERENCE } from './api.d.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, convertEdits } from './core/constraints.js';
 import { guideLineTarget, addGuideLineEdits, moveGuideLineEdits, deleteGuideLineEdits, deleteAllGuideLinesEdits } from './core/guidelines.js';
@@ -1404,8 +1404,8 @@ const TOOLBAR = [
   { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
   'spacer',
   { id: 'help', title: 'Ayuda y ajustes', items: [
-    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => !quick.hidden, run: () => toggleQuick() },
-    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', run: () => $('#help-dialog').showModal() },
+    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => !helpPanels.quick.hidden, run: () => togglePanel('quick') },
+    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => !helpPanels.ref.hidden, run: () => togglePanel('ref') },
     {
       id: 'settings',
       icon: 'gear',
@@ -1572,6 +1572,14 @@ document.addEventListener(
     // las pestañas y sus menús tienen sus propias teclas (Supr cierra la pestaña, no borra la figura)
     const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable], #doc-tabs, #new-menu, #tab-menu');
     const mod = e.ctrlKey || e.metaKey;
+    // Esc dentro de un panel flotante (también desde su buscador) lo cierra
+    const panel = t.closest?.('.float-panel');
+    if (panel && e.key === 'Escape' && !mod) {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePanel(panel.dataset.panel, false);
+      return;
+    }
     if (typing && !mod) return;
     if (document.querySelector('dialog[open]') && !mod) return;
     // Ctrl+A fuera del editor: todas las figuras
@@ -2031,12 +2039,21 @@ window.addEventListener('resize', () => {
 });
 syncDocName();
 
-const quick = $('#quick-help');
-function toggleQuick(show = quick.hidden) {
-  quick.hidden = !show;
+// Ayudas: paneles flotantes que no tapan el código ni bloquean la edición.
+// Se abre uno cada vez, en el mismo sitio.
+const helpPanels = { quick: $('#quick-help'), ref: $('#help-ref') };
+for (const [k, el] of Object.entries(helpPanels)) el.dataset.panel = k;
+function togglePanel(name, show = helpPanels[name].hidden) {
+  const el = helpPanels[name];
+  const had = el.contains(document.activeElement);
+  for (const [k, p] of Object.entries(helpPanels)) p.hidden = k === name ? !show : true;
+  // con teclado físico, la referencia se abre lista para buscar
+  if (show && name === 'ref' && matchMedia('(pointer: fine)').matches) $('#ref-search').select();
+  if (!show && had) document.activeElement?.blur();
   syncToolbar();
 }
-$('#quick-close').addEventListener('click', () => toggleQuick(false));
+$('#quick-close').addEventListener('click', () => togglePanel('quick', false));
+$('#ref-close').addEventListener('click', () => togglePanel('ref', false));
 
 // Ajustes
 const dlgSettings = $('#settings-dialog');
@@ -2190,14 +2207,41 @@ async function saveFile(blob, filename) {
   dlg.showModal();
 }
 
-// Referencia de la API
+// Referencia de la API (F2): generada de las declaraciones y del JSDoc
 {
-  const group = ([title, fns]) => `<h3>${title}</h3><ul>${fns.map((f) => `<li><code>${escapeHtml(f)}</code></li>`).join('')}</ul>`;
-  $('#help-body').innerHTML =
-    `<h2 class="help-part">Núcleo</h2>` +
-    API_NAMES.map(group).join('') +
-    `<h2 class="help-part">Biblioteca estándar</h2><p class="help-note">Funciones escritas con el núcleo. El estilo, último parámetro, es opcional: sin él se usa el global. Puedes redefinir cualquiera con una función tuya del mismo nombre.</p>` +
-    STD_NAMES.map(group).join('');
+  // en las descripciones, las llamadas como point(x, y) se ven como código
+  const prose = (t) => escapeHtml(t).replace(/\b([a-zA-Z][\w.]*\((?:[^()]|\([^()]*\))*\))/g, '<code>$1</code>');
+  const entry = (e) => {
+    const args = e.params.map((p) => `<span class="${p.optional ? 'opt' : ''}">${escapeHtml(p.optional ? `[${p.name}]` : p.name)}</span>`).join(', ');
+    const search = `${e.name} ${e.description} ${e.handles}`.toLowerCase();
+    return (
+      `<div class="ref-fn" data-search="${escapeHtml(search)}">` +
+      `<code class="ref-sig"><b>${escapeHtml(e.name)}</b>(${args})</code>` +
+      (e.description ? `<p>${prose(e.description)}</p>` : '') +
+      (e.examples.length ? `<pre class="ref-ex">${escapeHtml(e.examples.join('\n'))}</pre>` : '') +
+      (e.handles ? `<p class="ref-handles">Tiradores: ${escapeHtml(e.handles)}</p>` : '') +
+      `</div>`
+    );
+  };
+  const group = (g) => `<section class="ref-group"><h3>${escapeHtml(g.title)}</h3>${g.note ? `<p class="ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
+  $('#help-body').innerHTML = REFERENCE.map((p) => `<section class="ref-part"><h2>${p.title}</h2><p class="ref-note">${prose(p.note)}</p>${p.groups.map(group).join('')}</section>`).join('');
+  const total = REFERENCE.reduce((n, p) => n + p.groups.reduce((m, g) => m + g.entries.length, 0), 0);
+  const count = $('#ref-count');
+  count.textContent = `${total} funciones`;
+  // buscar: cada palabra tiene que aparecer en el nombre, la descripción o los tiradores
+  $('#ref-search').addEventListener('input', (e) => {
+    const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const fn of $('#help-body').querySelectorAll('.ref-fn')) {
+      const hit = words.every((w) => fn.dataset.search.includes(w));
+      fn.hidden = !hit;
+      if (hit) shown++;
+    }
+    for (const sec of $('#help-body').querySelectorAll('.ref-group, .ref-part')) sec.hidden = !sec.querySelector('.ref-fn:not([hidden])');
+    $('#help-body').classList.toggle('filtered', words.length > 0);
+    $('#ref-empty').hidden = shown > 0;
+    count.textContent = words.length ? `${shown} de ${total}` : `${total} funciones`;
+  });
 }
 
 applyAppearance();

@@ -300,6 +300,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   ocultan a la vez código y dibujo.
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Consola) y una
   barra de actividad para abrirlos y cerrarlos.
+- **Ayudas en paneles flotantes** (ayuda rápida `?`, referencia F2): la misma
+  cabecera que los del lateral, a la derecha, sin bloquear el editor (no son
+  diálogos). Se abre una cada vez y Esc la cierra.
 - **Barra de herramientas** agrupada: ejecución, edición, dibujo, estilo,
   restricciones, vista, exportar, y al fondo, ayuda y ajustes. Es configurable.
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los
@@ -324,6 +327,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   parámetro opcional** y lo pasa tal cual a `end`/`close`. Los vértices se
   pasan tal cual a `begin`/`lineTo`, para que se puedan arrastrar. Se documenta
   con JSDoc, del que salen el autocompletado y la referencia (F2).
+- El núcleo se documenta en sus declaraciones (`src/api.d.js`): de ahí salen
+  su autocompletado y su parte de la referencia (`// ## Título` abre un
+  grupo). La referencia no se escribe a mano, así no se olvida ninguna función.
 - `STD_VERSION` (`src/std/index.js`) numera la biblioteca: un cambio de
   comportamiento va en una versión nueva.
 - El HTML construido como texto pasa siempre por `escapeHtml`.
