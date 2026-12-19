@@ -170,6 +170,9 @@ body {
 
 body {
   display: grid;
+  /* una columna del ancho de la ventana: un contenido largo (un aviso, una etiqueta)
+     no ensancha la página, que haría reencuadrar el dibujo */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
 }
@@ -892,9 +895,27 @@ footer {
   content: '● ';
   color: var(--accent);
 }
+/* una sola línea: un aviso largo no hace crecer la barra (ni mueve el dibujo) */
+#status {
+  flex: none;
+  white-space: nowrap;
+}
 #hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
   color: var(--warn);
-  text-align: right;
+}
+#hint .hint-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#hint .hint-act {
+  flex: none;
 }
 
 /* ---- decoraciones de Monaco --------------------------------------------------------- */

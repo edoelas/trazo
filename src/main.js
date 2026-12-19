@@ -940,7 +940,15 @@ let hintTimer = null;
 /** Aviso breve en la barra de estado; `action` ({ label, run }) añade un botón (p. ej. «Recuperar»). */
 function hint(text, action) {
   const el = $('#hint');
-  el.textContent = text || '';
+  // el texto va aparte: si no cabe se recorta (completo al pasar el ratón) y el botón sigue a la vista
+  el.textContent = '';
+  el.title = text || '';
+  if (text) {
+    const t = document.createElement('span');
+    t.className = 'hint-text';
+    t.textContent = text;
+    el.append(t);
+  }
   if (text && action) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -950,10 +958,10 @@ function hint(text, action) {
       hint('');
       action.run();
     });
-    el.append(' ', b);
+    el.append(b);
   }
   clearTimeout(hintTimer);
-  if (text) hintTimer = setTimeout(() => (el.textContent = ''), action ? 10000 : 6000);
+  if (text) hintTimer = setTimeout(() => ((el.textContent = ''), (el.title = '')), action ? 10000 : 6000);
 }
 
 function setStatus(text, error = false) {
