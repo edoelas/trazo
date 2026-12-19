@@ -62,7 +62,12 @@ let currentDoc = docs.init(EXAMPLE);
 // ---- estado -------------------------------------------------------------------
 
 let lastRun = null; // última ejecución con código analizable
-let syntaxBroken = false;
+// por qué no se puede editar desde el visor ahora (null: se puede): un error de
+// sintaxis, o una ejecución que no terminó (se ve la imagen anterior, que ya no
+// corresponde al código)
+let editBlocked = null;
+const SYNTAX_BLOCK = 'Corrige el error de sintaxis para editar desde el visor';
+const FAILED_BLOCK = 'La última ejecución no terminó: se ve la imagen anterior. Corrige el código para editar desde el visor';
 let selectedId = null;
 let multiSel = new Set(); // los demás seleccionados (Mayús o Ctrl + clic, marco, Ctrl+A)
 let autoRun = true;
@@ -122,7 +127,7 @@ const viewer = new Viewer($('#viewer'), {
   pickPreview: (doc) => consPreview(doc),
   specHandles: (item) => (lastRun?.scene ? itemHandles(item, lastRun.scene) : []),
   canEdit(item, k) {
-    if (syntaxBroken) return { ok: false, reason: 'Corrige el error de sintaxis para editar desde el visor' };
+    if (editBlocked) return { ok: false, reason: editBlocked };
     try {
       // k: índice de un vértice, o clave de un tirador declarado ('h0', 'h0.2'…)
       if (typeof k === 'string') handleTargets(item, k, lastRun);
@@ -148,7 +153,7 @@ const viewer = new Viewer($('#viewer'), {
   // pueden escribir; luego cada movimiento los desplaza a partir de donde estaban
   moveStart(id) {
     const item = lastRun?.scene?.byId.get(id);
-    if (!item || syntaxBroken) return { ok: false, reason: syntaxBroken ? 'Corrige el error de sintaxis para editar desde el visor' : 'Este objeto ya no existe' };
+    if (!item || editBlocked) return { ok: false, reason: editBlocked || 'Este objeto ya no existe' };
     if (item.kind === 'background') return { ok: false, reason: 'El fondo no se mueve' };
     // si es de la selección, se mueve toda; si no, solo ella
     const inSel = id === selectedId || multiSel.has(id);
@@ -316,7 +321,7 @@ function insertOffset() {
  * escribe (así lo nuevo queda unido a él); si no, sus números.
  */
 function ptName(p, at = insertOffset()) {
-  return p && p.snap && p.snap.name && p.snap.at != null && p.snap.at <= at && !syntaxBroken && lastRun?.version === model.getVersionId() ? p.snap.name : null;
+  return p && p.snap && p.snap.name && p.snap.at != null && p.snap.at <= at && !editBlocked && lastRun?.version === model.getVersionId() ? p.snap.name : null;
 }
 const ptExpr = (p, at) => ptName(p, at) || `[${rnd(p.x)}, ${rnd(p.y)}]`;
 
@@ -427,7 +432,7 @@ function shapeCode(kind, pts) {
  */
 function guideOp(f) {
   try {
-    if (syntaxBroken) throw new EditNotPossible('Corrige el error de sintaxis para editar desde el visor');
+    if (editBlocked) throw new EditNotPossible(editBlocked);
     if (!lastRun || !lastRun.scene || lastRun.version !== model.getVersionId()) throw new EditNotPossible('Espera a que termine la ejecución');
     const edits = f(lastRun);
     if (edits && edits.length) {
@@ -556,7 +561,7 @@ const inspector = new Inspector($('#inspector'), {
 /** Escribe en los point(x, y) las posiciones que ha calculado el motor. */
 function writeBack(run) {
   writeBackDue = false;
-  if (!run.sketch || run.error || syntaxBroken) return;
+  if (!run.sketch || run.error || editBlocked) return;
   const edits = writeBackEdits(run);
   if (!edits.length) return;
   editor.pushUndoStop();
@@ -580,7 +585,7 @@ function requestRun(immediate = false) {
 function onResult(run) {
   setRunning(!runner.idle);
   if (run.syntaxError) {
-    syntaxBroken = true;
+    editBlocked = SYNTAX_BLOCK;
     setErrorMarker(editor, run.error);
     viewer.editCache.clear();
     viewer.setScene(lastRun?.scene ?? null, { stale: true });
@@ -589,15 +594,23 @@ function onResult(run) {
     pendingEdit = null;
     return;
   }
-  syntaxBroken = false;
-  if (!run.scene && lastRun) run.scene = lastRun.scene; // tiempo agotado: se conserva la imagen anterior
+  editBlocked = null;
+  if (!run.scene && lastRun?.scene) {
+    // no terminó (tiempo agotado…): se sigue viendo la imagen anterior, pero no
+    // se edita sobre ella, porque sus objetos son de otro código. La imagen va
+    // con los datos de la ejecución que la hizo (traza, llamadas, tiradores):
+    // mezclarla con los de esta daría índices que no le corresponden
+    const { scene, trace, calls, hcalls, scopes } = lastRun;
+    Object.assign(run, { scene, trace, calls, hcalls, scopes, stale: true });
+    editBlocked = FAILED_BLOCK;
+  }
   lastRun = run;
   // lo elegido con la herramienta Restricción era de la ejecución anterior
   if (typeof cons !== 'undefined' && cons && cons.picks.length && cons.version !== run.version) consReset();
   const errLine = run.error ? run.error.line ?? run.calls.get(run.error.loc)?.loc.start.line : null;
   setErrorMarker(editor, run.error ? { ...run.error, line: errLine } : null);
   if (run.error) markPane('code');
-  viewer.setScene(run.scene, { stale: !!run.error && !run.trace.length });
+  viewer.setScene(run.scene, { stale: !!run.stale || (!!run.error && !run.trace.length) });
   viewer.setDims(run.scene && !run.error ? constraintDims(run) : []);
   viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
   viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
@@ -658,7 +671,7 @@ function afterPending(fn) {
 }
 
 function flushPending() {
-  const current = lastRun && !syntaxBroken && runner.idle && lastRun.version === model.getVersionId();
+  const current = lastRun && !editBlocked && runner.idle && lastRun.version === model.getVersionId();
   if (!current) return;
   if (pendingEdit) {
     const fn = pendingEdit;
@@ -713,7 +726,7 @@ function applyEdits(edits, { writing = false, pinAt = [] } = {}) {
 function insertAtCursor(stmt) {
   const code = model.getValue();
   const offset = insertOffset();
-  const ast = !syntaxBroken && lastRun && lastRun.version === model.getVersionId() ? lastRun.ast : null;
+  const ast = !editBlocked && lastRun && lastRun.version === model.getVersionId() ? lastRun.ast : null;
   const edits = insertStatement(ast, code, offset, stmt);
   editor.pushUndoStop();
   applyEdits(edits);
@@ -915,7 +928,7 @@ function decorateSelection() {
 }
 
 function updateHighlightFromCursor() {
-  if (!lastRun || !lastRun.scene || syntaxBroken || lastRun.version !== model.getVersionId() || !editor.hasTextFocus()) {
+  if (!lastRun || !lastRun.scene || editBlocked || lastRun.version !== model.getVersionId() || !editor.hasTextFocus()) {
     // sin cursor en el código: lo que resalte el grupo elegido en el árbol
     viewer.setHighlight(new Set(sceneTree.activeNode?.ids ?? []));
     return;
@@ -2240,8 +2253,8 @@ function deleteSelection() {
     hint('Selecciona una forma para eliminarla');
     return;
   }
-  if (syntaxBroken || !lastRun || lastRun.version !== model.getVersionId()) {
-    hint('Espera a que termine la ejecución');
+  if (editBlocked || !lastRun || lastRun.version !== model.getVersionId()) {
+    hint(editBlocked || 'Espera a que termine la ejecución');
     return;
   }
   let edits;
@@ -2267,8 +2280,8 @@ function deleteSelection() {
 
 /** Borra todos los seleccionados de una vez (un solo Ctrl+Z los recupera). */
 function deleteMany() {
-  if (syntaxBroken || !lastRun || lastRun.version !== model.getVersionId()) {
-    hint('Espera a que termine la ejecución');
+  if (editBlocked || !lastRun || lastRun.version !== model.getVersionId()) {
+    hint(editBlocked || 'Espera a que termine la ejecución');
     return;
   }
   const items = selectedItems();
@@ -2435,7 +2448,7 @@ function formsText(tool) {
 }
 /** Qué se puede elegir ahora con la herramienta. */
 const nextText = (tool, picks) => (picks.length ? wantText(constraintToolStep(tool, picks).want) : formsText(tool));
-const consReady = () => lastRun && lastRun.scene && !syntaxBroken && runner.idle && lastRun.version === model.getVersionId();
+const consReady = () => lastRun && lastRun.scene && !editBlocked && runner.idle && lastRun.version === model.getVersionId();
 const consRadius = () => ((viewer.touch ? 20 : 9) * (settings.large ? 1.4 : 1)) / viewer.view.s;
 const pickShape = (p) => (p.type === 'point' ? { point: p.p.doc } : p.type === 'circle' ? { circle: p.c.c.doc, r: p.c.rDoc } : { a: p.e.a.doc, b: p.e.b.doc });
 
@@ -2447,7 +2460,7 @@ function consPreview(doc) {
 
 function consPick(doc) {
   if (!consReady()) {
-    hint('Espera a que termine la ejecución');
+    hint(editBlocked || 'Espera a que termine la ejecución');
     return;
   }
   const p = pickAt(lastRun, doc, consRadius(), { guides: settings.showHidden || settings.showConstruction });

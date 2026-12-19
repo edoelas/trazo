@@ -42,7 +42,7 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   almacenamiento se llena, no se avisa (`docs.js`, `main.js`). — hecho
 - **A4.** Tras un tiempo agotado, la escena anterior se combina con el código
   nuevo y se puede editar sobre posiciones que ya no corresponden (`main.js`,
-  `onResult`). — pendiente
+  `onResult`). — hecho
 - **A5.** Errores que solo van a la consola del navegador o se muestran como
   «motivo» aunque sean fallos del programa (`runner.js`, `main.js`). — pendiente
 

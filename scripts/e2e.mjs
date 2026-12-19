@@ -8,7 +8,7 @@ const shots = process.env.SHOTS || null;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 850 }, acceptDownloads: true });
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
+page.on('pageerror', (e) => errors.push(e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 4).join(' ')));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
 const ok = (cond, msg) => {
@@ -1404,6 +1404,28 @@ await page.waitForTimeout(100);
   await settle();
   ok((await code()).includes('keepOnLine(p, r1.sides[1]);') && /const p = point\(260, 120\);/.test(await code()), 'un punto se pone sobre el lado de un rect');
   await page.click('#tool-select');
+}
+
+// una ejecución que no termina: se ve la imagen anterior, pero no se edita sobre ella
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([100, 80], 160, 90);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  const slow = 'size(400, 300);\nrect([100, 80], 160, 90);\nfor (let i = 0; i < 4000000; i++) JSON.stringify(Array(2000).fill(i));\n';
+  await page.evaluate((c) => window.__trazo.editor.setValue(c), slow);
+  await page.waitForFunction(() => /tardó más/.test(window.__trazo.run?.error?.message || ''), null, { timeout: 15000 }).catch(() => {});
+  ok(/tardó más/.test(await page.evaluate(() => window.__trazo.run?.error?.message || '')), 'una ejecución demasiado larga se detiene');
+  ok((await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path').length)) === 1, 'se sigue viendo la imagen anterior');
+  const q = await toScreen(180, 80);
+  await page.mouse.click(q.x, q.y);
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(200);
+  ok((await code()) === slow, 'Supr no borra nada sobre la imagen anterior');
+  ok(/no terminó/.test(await page.evaluate(() => document.querySelector('#hint').textContent)), 'y explica que la última ejecución no terminó');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\n'));
+  await settle();
 }
 
 ok(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
