@@ -3,6 +3,8 @@
 Editor de imágenes por código: escribes JavaScript a la izquierda (Monaco), ves
 el resultado a la derecha, y lo que haces en el visor **reescribe el código**.
 
+**Pruébalo:** https://edoelas.github.io/trazo/ (se actualiza solo con cada cambio en `main`).
+
 ![captura](docs/captura.png)
 
 ```bash
