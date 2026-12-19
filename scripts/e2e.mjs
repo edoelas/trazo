@@ -87,7 +87,17 @@ const tpGet = (sel, n = 0) =>
     const i = document.querySelectorAll(`#inspector ${sel} input.tp-txtv_i, #inspector ${sel} input[type="text"]`)[n];
     return i ? { value: i.value, disabled: i.disabled } : null;
   }, [sel, n]);
-const setColor = (prop, value) => tpSet(`[data-prop="${prop}"]`, value);
+// color de Relleno o Trazo en el bloque Estilo (como si se eligiera en el selector)
+const setColor = (prop, value) =>
+  page.evaluate(([prop, value]) => {
+    const i = document.querySelector(`#inspector [data-color="${prop}"]`);
+    i.value = value;
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [prop, value]);
+// el botoncito de dónde se escribe (Relleno o Trazo)
+const scopeChip = (g) =>
+  page.$eval(`#inspector .insp-scope[data-scope="${g}"]`, (b) => ({ mode: b.dataset.mode, text: b.textContent.replace(/\s+/g, ' ').trim(), tip: b.title, two: b.classList.contains('two') }));
 const drag = async (from, to) => {
   const p = await toScreen(...from);
   const q = await toScreen(...to);
@@ -123,12 +133,16 @@ ok((await page.evaluate(() => window.__trazo.viewer.handles().length)) === 3, 'l
 
 // 3) el relleno tiene dos sitios: close() en la función (5 objetos) o el
 //    parámetro de esta llamada (1 objeto); por defecto, el que cambia menos
-insp = await inspText('[data-modes="fill"]');
-ok(
-  /cambia 5 objetos/.test(insp) && /close\(\) · línea 35/.test(insp) && /cambia 1 objeto/.test(insp) && /montana\(\) · línea 48/.test(insp),
-  `el relleno ofrece sus dos sitios con su alcance (${insp.replace(/\s+/g, ' ').trim()})`,
-);
-ok(await page.isChecked('#inspector [data-modes="fill"] [data-mode="origin"] input'), 'por defecto, el sitio que cambia menos objetos');
+let chip = await scopeChip('fill');
+ok(chip.two && /montana\(\) · línea 48: cambia 1 objeto/.test(chip.tip) && /close\(\) · línea 35 \(5 objetos\)/.test(chip.tip), `el relleno ofrece sus dos sitios con su alcance (${chip.tip.replace(/\n/g, ' ')})`);
+ok(chip.mode === 'origin' && /^origen ?1/.test(chip.text), `por defecto, el sitio que cambia menos objetos («${chip.text}»)`);
+await page.click('#inspector .insp-scope[data-scope="fill"]');
+await page.waitForTimeout(100);
+chip = await scopeChip('fill');
+ok(chip.mode === 'local' && /^objeto ?5/.test(chip.text), `un clic en el botoncito cambia al otro sitio («${chip.text}»)`);
+await page.click('#inspector .insp-scope[data-scope="fill"]');
+await page.waitForTimeout(100);
+ok((await scopeChip('fill')).mode === 'origin', 'otro clic vuelve al primero');
 await setColor('fill', '#ff0000');
 await page.waitForTimeout(400);
 await settle();
@@ -450,16 +464,19 @@ const dragTo = async (from, to) => {
   await page.waitForTimeout(200);
   const hs = await page.evaluate(() => window.__trazo.viewer.handles().map((h) => [h.anchorIndex, Math.round(h.x), Math.round(h.y), h.role, h.editable]));
   ok(JSON.stringify(hs) === JSON.stringify([['h0', 200, 150, 'vertex', true], ['h1', 260, 150, 'value', true]]), `el círculo muestra centro y radio (${JSON.stringify(hs)})`);
+  const secs = await page.$$eval('#inspector .insp-sec', (ss) => ss.map((s) => `${s.querySelector('.insp-sec-t').textContent.trim()}${s.classList.contains('closed') ? ' (plegado)' : ''}`).join());
+  ok(secs === 'Geometría,Estilo,Más información (plegado)', `tres bloques: Geometría, Estilo y, plegado, Más información (${secs})`);
+  ok(/^circle\(\) · línea \d+$/.test((await page.textContent('#inspector [data-group="geometry"] .insp-sec-link[data-line]')).trim()), 'la línea que crea la forma está en la cabecera de Geometría');
+  ok(!!(await page.$('#inspector [data-group="geometry"] [data-geo="m.diam"]')), 'las medidas que se pueden editar (diámetro) van en Geometría');
   ok(
-    (await page.$$eval('#inspector .tp-rotv > .tp-rotv_c > .tp-fldv > .tp-fldv_b', (hs) => hs.map((h) => h.textContent.trim()).join())) ===
-      'Circunferencia · circle(),Estilo,Medidas,Más información',
-    'los detalles empiezan por lo editable: forma, estilo y medidas; lo demás, plegado al final',
+    !(await page.$('#inspector [data-group="geometry"] [data-geo="m.area"], #inspector [data-group="geometry"] [data-geo="m.per"]')) &&
+      !!(await page.$('#inspector [data-group="info"] [data-geo="m.area"]')) &&
+      !!(await page.$('#inspector [data-group="info"] [data-geo="m.per"]')),
+    'lo que nunca se edita (área, perímetro) va en Más información',
   );
-  ok((await page.$$eval('#inspector > *', (els) => els.map((e) => e.className).join())) === 'insp-head,insp-tp', 'avisos y origen arriba; propiedades en Tweakpane');
-  ok(!!(await page.$('#inspector .insp-head .insp-origin [data-line]')), 'la línea de origen está en la cabecera');
+  ok(!(await page.$('#inspector [data-group="info"] .insp-lock')), 'en Más información no hay candados: solo se consulta');
   const rad = await tpGet('[data-geo="h1"]');
   ok(rad && rad.value === '60' && !rad.disabled, `Geometría muestra el radio como campo editable (${JSON.stringify(rad)})`);
-  ok((await inspText('[data-shape="circle"]')).includes('Circunferencia'), 'el círculo tiene su control de circunferencia');
   await dragTo({ x: 260, y: 150 }, { x: 290, y: 150 });
   ok((await code()).includes('circle(sol, 90);'), 'arrastrar el rombo del radio cambia r en el código');
   await dragTo({ x: 200, y: 150 }, { x: 180, y: 140 });
@@ -735,7 +752,7 @@ await page.waitForTimeout(100);
   await page.mouse.click(s0.x, s0.y);
   await page.waitForTimeout(200);
   ok(
-    (await inspText('[data-shape="polyline"]')).includes('Sucesión de líneas') &&
+    !!(await page.$('#inspector [data-group="geometry"][data-shape="polyline"]')) &&
       (await page.$$('#inspector [data-group="vertices"] .tp-lblv[data-geo]')).length === 3,
     'sucesión de líneas: carpeta con sus 3 vértices',
   );
@@ -875,21 +892,21 @@ await page.waitForTimeout(100);
   });
   ok(sel === 4, `el rectángulo redondeado queda seleccionado (${sel} esquinas curvas)`);
   ok((await tpGet('[data-geo="arg3"]'))?.value === '16' || !!(await page.$('#inspector [data-geo="h2"]')), 'Detalles muestra el radio');
-  ok(!!(await page.$('#inspector [data-modes] [data-mode="local"] .insp-mode-s')) || /se escribe en roundRect\(\)/.test(await inspText('[data-group="style"]')), 'el estilo dice dónde se escribe y a cuántos afecta');
+  ok(/Se escribe en roundRect\(\) · línea \d+: cambia 1 objeto/.test((await scopeChip('fill')).tip), 'el estilo dice dónde se escribe y a cuántos afecta');
   // al cambiar una propiedad, el panel no vuelve arriba
   await page.evaluate(() => {
-    // bajado, pero con la casilla «sin relleno» a la vista (si no, el clic desplaza el panel)
+    // bajado, pero con la casilla del relleno a la vista (si no, el clic desplaza el panel)
     const el = document.getElementById('inspector');
-    const cb = el.querySelector('[data-none="fill"]');
+    const cb = el.querySelector('[data-on="fill"]');
     el.scrollTop = cb.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 60;
   });
   const top0 = await page.evaluate(() => document.getElementById('inspector').scrollTop);
-  await page.click('#inspector [data-none="fill"] .tp-ckbv_w');
+  await page.click('#inspector [data-on="fill"]');
   await page.waitForTimeout(500);
   await settle();
   await page.waitForTimeout(200);
   const top1 = await page.evaluate(() => document.getElementById('inspector').scrollTop);
-  ok(top0 > 0 && Math.abs(top1 - top0) < 30 && /roundRect\(\[-?\d+, -?\d+\], 120, 80, 16, \{ fill: null \}\)/.test(await code()), `marcar «sin relleno» no hace scroll arriba (${top0} → ${top1})`);
+  ok(Math.abs(top1 - top0) < 30 && /roundRect\(\[-?\d+, -?\d+\], 120, 80, 16, \{ fill: null \}\)/.test(await code()), `quitar el relleno escribe fill: null y no mueve el panel (${top0} → ${top1})`);
   // todo el estilo en la propia llamada: no hay nada que elegir
   await page.evaluate(() => {
     const m = window.__trazo.editor.getModel();
@@ -898,8 +915,8 @@ await page.waitForTimeout(100);
   });
   await page.waitForTimeout(500);
   await settle();
-  const t = await inspText('[data-group="style"]');
-  ok(!(await page.$('#inspector [data-modes]')) && (t.match(/se escribe en roundRect\(\) · línea \d+ · 1 objeto/g) || []).length === 6, 'si todo está en la llamada, no hay que elegir: cada propiedad dice dónde se escribe');
+  const chips = await page.$$eval('#inspector .insp-scope', (bs) => bs.map((b) => ({ two: b.classList.contains('two'), tip: b.title, text: b.textContent.trim() })));
+  ok(chips.length === 2 && chips.every((c) => !c.two && /^objeto ?1/.test(c.text) && /Se escribe en roundRect\(\) · línea \d+: cambia 1 objeto/.test(c.tip)), `si todo está en la llamada, no hay que elegir: «objeto 1» en Relleno y en Trazo (${chips.map((c) => c.text).join(', ')})`);
 }
 
 // 22) ajustes: secciones y botones de la barra
@@ -1037,6 +1054,34 @@ await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
   ok(await page.isHidden('#style-pop'), 'Esc cierra la ventanita');
   ok(!!(await page.$('#inspector [data-prop="dash"]')) && !!(await page.$('#inspector [data-prop="strokeAlign"]')), 'Detalles también tiene discontinua y posición');
+  // bloque Estilo de Detalles: cada control escribe en el estilo propio del polígono
+  const after = async () => {
+    await page.waitForTimeout(300);
+    await settle();
+    await page.waitForTimeout(150);
+  };
+  await page.click('#inspector [data-choice="lineJoin"][data-value="miter"]');
+  await after();
+  ok((await code()).includes('lineJoin: "miter"') && (await page.getAttribute('#inspector [data-choice="lineJoin"][data-value="miter"]', 'aria-checked')) === 'true', 'Detalles: un clic en el icono cambia las esquinas');
+  await page.click('#inspector [data-dash="dotted"]');
+  await after();
+  ok((await code()).includes('dash: [0, 2]'), 'Detalles: un clic en un patrón cambia la discontinua');
+  await page.click('#inspector [data-dash="custom"]');
+  await page.waitForSelector('#inspector [data-key="dash-text"]');
+  await page.fill('#inspector [data-key="dash-text"]', '5, 1');
+  await page.press('#inspector [data-key="dash-text"]', 'Enter');
+  await after();
+  ok((await code()).includes('dash: [5, 1]'), 'Detalles: el lápiz abre el patrón a mano');
+  await page.fill('#inspector [data-key="strokeWidth"]', '5');
+  await page.press('#inspector [data-key="strokeWidth"]', 'Enter');
+  await after();
+  ok((await code()).includes('strokeWidth: 5'), 'Detalles: el grosor se escribe al confirmar');
+  await page.click('#inspector [data-on="stroke"]');
+  await after();
+  ok((await code()).includes('stroke: null') && !(await page.$('#inspector [data-key="strokeWidth"]')), 'Detalles: quitar el trazo escribe stroke: null y oculta sus opciones');
+  await page.click('#inspector [data-on="stroke"]');
+  await after();
+  ok(/stroke: "#[0-9a-f]{6}"/.test(await code()) && !!(await page.$('#inspector [data-key="strokeWidth"]')), 'Detalles: volver a ponerlo recupera el color y las opciones');
   await page.click('#style-fill');
   await page.click('#style-pop [data-none="fill"]');
   await settle();

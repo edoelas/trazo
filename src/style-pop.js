@@ -11,24 +11,14 @@
 // dentro o por fuera (con el borde marcado en fino para comparar).
 
 import { icon } from './icons.js';
+import { escapeHtml as esc } from './html.js';
 import { cssToHex } from './color.js';
 import { DEFAULT_STYLE } from './core/scene.js';
-import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, DASH_PRESETS, parseDash, formatDash, dashPreset } from './stroke-options.js';
+import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, dashSample, parseDash, formatDash, dashPreset } from './stroke-options.js';
 import { formatStyleValue } from './core/edits.js';
 import { dashPattern } from './render/canvas.js';
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const CAP_ICON = { butt: 'capButt', round: 'capRound', square: 'capSquare' };
-const JOIN_ICON = { miter: 'joinMiter', round: 'joinRound', bevel: 'joinBevel' };
-const ALIGN_ICON = { center: 'alignCenter', inside: 'alignInside', outside: 'alignOutside' };
-
-/** Muestra pequeña de un patrón (para los botones de patrones habituales). */
-function dashSample(dash) {
-  const w = 3;
-  const da = dash ? dash.map((x) => Math.max(x * w, 0.01)).join(' ') : 'none';
-  return `<svg class="sp-sample" viewBox="0 0 40 10" aria-hidden="true"><line x1="3" y1="5" x2="37" y2="5" stroke="currentColor" stroke-width="${w}" stroke-linecap="${dash && dash.includes(0) ? 'round' : 'butt'}" stroke-dasharray="${da}"/></svg>`;
-}
 
 export class StylePop {
   /**
@@ -136,7 +126,7 @@ export class StylePop {
       body += `<div class="sp-block${lined ? '' : ' sp-dim'}">`;
       const preset = dashPreset(v.dash);
       body += `<div class="sp-row sp-top"><span class="sp-l">Discontinua</span><div class="sp-presets" role="radiogroup" aria-label="Patrones habituales">${DASH_PRESETS.map(
-        (p) => `<button type="button" class="sp-opt sp-preset" role="radio" aria-checked="${p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}">${dashSample(p.dash)}</button>`,
+        (p) => `<button type="button" class="sp-opt sp-preset" role="radio" aria-checked="${p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}">${dashSample(p.dash, { cls: 'sp-sample' })}</button>`,
       ).join('')}</div></div>`;
       body += `<label class="sp-row"><span class="sp-l"></span><input type="text" class="sp-text" data-prop="dash" value="${esc(formatDash(v.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" aria-label="Patrón: longitudes en veces el grosor"></label>`;
       body += `<p class="sp-help">En veces el grosor: <code>3, 2</code> es 3 dibujado, 2 vacío, y se repite. Un <code>0</code> con extremo redondo es un punto.</p>`;

@@ -1,22 +1,27 @@
-// Inspector del objeto seleccionado. Pensado para cambiar propiedades:
-//  - Arriba, los avisos (la última edición que falló, el texto que no cabe,
-//    los objetos que salen de una función o de un bucle) y una línea con el
-//    origen: botones que llevan a la línea del código.
-//  - Debajo, carpetas de Tweakpane con lo que se puede editar: los parámetros
-//    de la forma, el estilo y las medidas. Los parámetros que no son literales
-//    del código se ven en gris con un candado que explica por qué.
-//  - Al final, plegado, lo calculado y la identidad del objeto.
+// Inspector del objeto seleccionado. Tres bloques plegables:
+//  - Geometría: los parámetros de la forma y sus medidas (Tweakpane). En la
+//    cabecera, la línea del código que la crea.
+//  - Estilo: Relleno en una línea (activar, color, dónde se escribe) y Trazo
+//    igual, con grosor, discontinua, extremos, esquinas y posición debajo.
+//    El botoncito del final de cada línea dice dónde se escribe el cambio
+//    («objeto»: en la llamada que lo crea; «origen»: en el fill()/stroke() o
+//    el parámetro donde se define) y a cuántos objetos llega; si hay dos
+//    sitios posibles, un clic cambia de uno a otro.
+//  - Más información (plegado): de dónde viene, avisos de función o bucle,
+//    lo calculado y la identidad.
+// Arriba, solo los avisos que importan (la última edición que falló, el texto
+// que no cabe, la selección múltiple).
 
 import { Pane } from 'tweakpane';
-import * as Essentials from '@tweakpane/plugin-essentials';
 import { siblings, sharingOrigin, closedShape } from './core/scene.js';
-import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, parseDash, formatDash } from './stroke-options.js';
+import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, dashSample, parseDash, formatDash, dashPreset } from './stroke-options.js';
 import { describeOrigin, outerCall, localTarget } from './core/edits.js';
 import { cssToHex } from './color.js';
 import { geometryParams } from './core/params.js';
 import { CONVERT } from './core/constraints.js';
 import { constraintList } from './core/sketch.js';
 import { icon } from './icons.js';
+import { escapeHtml as esc } from './html.js';
 
 const KIND_LABEL = {
   path: 'Trazo',
@@ -26,51 +31,41 @@ const KIND_LABEL = {
   text: 'Texto',
 };
 
-const PROPS = [
-  ['fill', 'Relleno'],
-  ['stroke', 'Línea'],
-  ['strokeWidth', 'Grosor'],
-  ['dash', 'Discontinua'],
-  ['lineCap', 'Extremos'],
-  ['lineJoin', 'Esquinas'],
-  ['strokeAlign', 'Posición'],
-];
-const CHOICES = { lineCap: CAP_LABELS, lineJoin: JOIN_LABELS, strokeAlign: ALIGN_LABELS };
+const STROKE_PROPS = ['stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
+const DEFAULT_HEX = { fill: '#cccccc', stroke: '#000000' };
 
-const SHAPE_TITLE = {
-  point: 'Punto',
-  line: 'Línea',
-  polyline: 'Sucesión de líneas',
-  polygon: 'Polígono',
-  circle: 'Circunferencia',
-  ellipse: 'Elipse',
-  rect: 'Rectángulo',
-  guide: 'Construcción',
-  text: 'Texto',
-  shape: 'Parámetros',
-};
-
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmtN = (v) => String(Math.round(v * 100) / 100);
+const objs = (n) => (n === 1 ? '1 objeto' : `${n} objetos`);
+/** Enlace a una línea del código ({ text, line }). */
+const linkHtml = (l) => `<button type="button" class="insp-link" data-line="${l.line}" title="Ir a la línea ${l.line}">${esc(l.text)}</button>`;
 /** Filas que ocupará un texto de solo lectura (aprox. 34 caracteres por fila). */
 const rowsFor = (text) => Math.min(6, Math.max(1, Math.ceil(text.length / 34)));
 
 export class Inspector {
   /**
    * @param {HTMLElement} el
-   * @param {{ jump(line), style(item, prop, value, mode, phase), geometry(item, key, values, phase) }} cb
+   * @param {{
+   *   jump(line: number): void,
+   *   style(item, prop: string, value, mode: 'local'|'origin', phase: 'input'|'end'): void,
+   *   geometry(item, key: string, values: number[], phase: 'input'|'end'): void,
+   *   convert?(callId): void,
+   *   constraintValue(key: string, value: number, phase: 'input'|'end'): void,
+   *   constraintDelete(key: string): void,
+   * }} cb  phase 'input': mientras se arrastra (el panel no se rehace); 'end': al soltar
    */
   constructor(el, cb) {
     this.el = el;
     this.cb = cb;
     this.others = 0; // cuántos objetos más hay seleccionados
-    this.propMode = {}; // dónde escribir cada propiedad de estilo, si hay dos sitios
+    this.groupMode = {}; // dónde escribir el relleno y el trazo, si hay dos sitios ('local' | 'origin')
     this.busy = false;
     this.deferred = null;
     this.message = '';
-    this.pane = null;
-    this.expanded = new Map(); // carpetas plegadas o abiertas por el usuario (por título)
+    this.panes = []; // un Tweakpane por bloque
+    this.expanded = new Map(); // bloques plegados o abiertos por el usuario
     this.openWhy = null; // candado abierto (se conserva al volver a pintar)
+    this.customDash = false; // el campo de patrón a mano, abierto
+    this.lastColor = {}; // último color de relleno y trazo, para volver a activarlos
     // al mostrarse o cambiar de ancho, los textos se reajustan
     let lastW = 0;
     new ResizeObserver(() => {
@@ -123,28 +118,30 @@ export class Inspector {
     const same = !!item && this.lastItemId === id;
     if (!same) {
       this.openWhy = null;
-      this.propMode = {};
+      this.groupMode = {};
+      this.customDash = false;
     }
     // al editar el mismo objeto, el panel se rehace sin moverse de donde estaba
     this.keepScroll = same ? this.el.scrollTop : 0;
+    const focusKey = same ? document.activeElement?.closest?.('#inspector [data-key]')?.dataset.key : null;
     this.lastItemId = id;
-    this.pane?.dispose();
-    this.el.innerHTML = '<div class="insp-head"></div><div class="insp-tp"></div>';
+    for (const p of this.panes) p.dispose();
+    this.panes = [];
+    this.el.innerHTML = '<div class="insp-head"></div><div class="insp-body"></div>';
+    this.body = this.el.lastChild;
     this.notes = [];
+    this.infoNotes = [];
     if (this.others && item && !item.__cons) {
-      this._note('info', `Y ${this.others === 1 ? 'otro objeto seleccionado' : `${this.others} objetos más seleccionados`}. Aquí ves el último elegido; Relleno y Trazo de la barra, arrastrar y Supr actúan sobre todos. Mayús+clic añade o quita.`);
+      this._note('info', `Y ${this.others === 1 ? 'otro objeto seleccionado' : `${this.others} objetos más seleccionados`}: aquí ves el último. Relleno y Trazo de la barra, arrastrar y Supr actúan sobre todos.`);
     }
     this.origin = null;
-    this.convert = null;
     this.reasons = new Map();
     this.whyBlade = null;
     const cons = item && item.__cons ? constraintList(run).find((c) => c.key === item.__cons) || null : undefined;
-    const title = cons !== undefined ? `Restricción${cons ? ' · ' + cons.label : ''}` : item ? this._title(item, run) : 'Escena';
+    const title = cons !== undefined ? `Restricción${cons ? ' · ' + cons.label : ''}` : item ? this.title(item, run) : 'Escena';
     const what = document.getElementById('details-what');
     if (what) what.textContent = title;
-    this.pane = new Pane({ container: this.el.lastChild });
-    this.pane.registerPlugin(Essentials);
-    this.pane.element.dataset.kind = cons !== undefined ? 'constraint' : item ? item.kind : 'scene';
+    this.body.dataset.kind = cons !== undefined ? 'constraint' : item ? item.kind : 'scene';
     if (cons !== undefined) this._buildConstraint(cons, run);
     else if (item) this._build(item, run);
     else this._buildEmpty(run);
@@ -154,6 +151,7 @@ export class Inspector {
       this.openWhy = null;
       this._toggleWhy(k);
     }
+    if (focusKey) this.el.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
     this.el.scrollTop = this.keepScroll;
     this._fitTexts();
   }
@@ -171,12 +169,44 @@ export class Inspector {
     });
   }
 
-  _title(item, run) {
+  /** Nombre del objeto para el usuario: «circle()», «Forma», «Texto»… */
+  title(item, run) {
     const libShape = item.lib ? [...item.stack].map((id) => run.calls.get(id)).filter((c) => c && !c.__lib).pop() : null;
     const call = run.calls.get(item.loc);
     const name = call && call.__name ? ` ${call.__name}` : '';
     if (libShape) return `${libShape.callee.name}()${name}`;
     return (item.kind === 'path' && item.closed ? 'Forma' : KIND_LABEL[item.kind] || item.kind) + name;
+  }
+
+  // ---- bloques ----------------------------------------------------------------------
+
+  /** Bloque plegable con título; devuelve su cuerpo. `aside`: HTML a la derecha del título. */
+  _section(key, title, { open = true, aside = '' } = {}) {
+    const isOpen = this.expanded.has(key) ? this.expanded.get(key) : open;
+    const s = document.createElement('section');
+    s.className = 'insp-sec';
+    s.dataset.group = key;
+    if (!isOpen) s.classList.add('closed');
+    s.innerHTML = `<div class="insp-sec-h"><button type="button" class="insp-sec-t" aria-expanded="${isOpen}">${icon('caret')}<span>${esc(title)}</span></button>${aside}</div><div class="insp-sec-b"></div>`;
+    const t = s.querySelector('.insp-sec-t');
+    t.addEventListener('click', () => {
+      const closed = s.classList.toggle('closed');
+      t.setAttribute('aria-expanded', String(!closed));
+      this.expanded.set(key, !closed);
+      if (!closed) this._fitTexts();
+    });
+    this.body.appendChild(s);
+    return s.lastChild;
+  }
+
+  /** Tweakpane dentro de un bloque. */
+  _paneIn(container) {
+    const host = document.createElement('div');
+    host.className = 'insp-tp';
+    container.appendChild(host);
+    const p = new Pane({ container: host });
+    this.panes.push(p);
+    return p;
   }
 
   /** Carpeta que recuerda si el usuario la plegó. */
@@ -191,26 +221,24 @@ export class Inspector {
     this.notes.push({ kind, text, links });
   }
 
-  /** Cabecera: aviso de la última edición, avisos del objeto y su origen. */
+  /** Nota para «Más información» (contexto, no urgente). */
+  _infoNote(text, links = []) {
+    this.infoNotes.push({ kind: 'info', text, links });
+  }
+
+  _noteHtml(n, extra = '') {
+    return `<div class="insp-note" data-kind="${n.kind}"${extra}>${icon(n.kind === 'warn' ? 'warning' : 'info')}<p>${esc(n.text)}${n.links.length ? ' ' + n.links.map(linkHtml).join(' ') : ''}</p></div>`;
+  }
+
+  /** Cabecera: el aviso de la última edición y los avisos del objeto. */
   _renderHead() {
-    const link = (l) => `<button type="button" class="insp-link" data-line="${l.line}" title="Ir a la línea ${l.line}">${esc(l.text)}</button>`;
-    const note = (n, extra = '') =>
-      `<div class="insp-note" data-kind="${n.kind}"${extra}>${icon(n.kind === 'warn' ? 'warning' : 'info')}<p>${esc(n.text)}${n.links.length ? ' ' + n.links.map(link).join(' ') : ''}</p></div>`;
-    let html = note({ kind: 'warn', text: this.message, links: [] }, ' data-msg role="alert"');
-    html += this.notes.map((n) => note(n)).join('');
-    if (this.origin) {
-      const [first, ...rest] = this.origin;
-      html += `<div class="insp-origin" data-group="origin"><span class="insp-origin-l">Creado en</span> ${link(first)}${rest.map((l) => `<span class="insp-origin-sep">desde</span> ${link(l)}`).join('')}</div>`;
-    }
-    if (this.convert) {
-      const c = this.convert;
-      html += `<div class="insp-convert"><button type="button" data-convert="${c.id}" title="Cambia la llamada por ${c.to}()">${icon(c.to === 'segment' || c.to === 'circleAround' ? 'construction' : 'toolLine')} ${esc(c.label)}</button></div>`;
-    }
+    let html = this._noteHtml({ kind: 'warn', text: this.message, links: [] }, ' data-msg role="alert"');
+    html += this.notes.map((n) => this._noteHtml(n)).join('');
     const head = this.el.firstChild;
     head.innerHTML = html;
-    head.hidden = !html;
     this.msgEl = head.querySelector('[data-msg]');
     this.msgEl.hidden = !this.message;
+    head.hidden = !this.message && !this.notes.length;
   }
 
   /** Texto de solo lectura (para avisos y explicaciones). */
@@ -279,14 +307,13 @@ export class Inspector {
   _build(item, run) {
     const L = (loc) => run.calls.get(loc)?.loc.start.line;
 
-    // ---- origen (cabecera): solo el código del usuario, la biblioteca no se muestra
+    // ---- origen: solo el código del usuario, la biblioteca no se muestra
     const isLib = (id) => !!run.calls.get(id)?.__lib;
     const chain = [...item.stack, item.loc].filter((id) => !isLib(id));
     const libCall = item.lib ? run.calls.get(chain[chain.length - 1]) : null; // p. ej. circle(...)
     const creator = chain[chain.length - 1];
     const creatorText = item.lib ? `${libCall?.callee.name}()` : `${item.op}()`;
     const conv = libCall && chain.length === 1 ? CONVERT[libCall.callee.name] : null;
-    if (conv) this.convert = { id: creator, label: conv.label, to: conv.to };
     this.origin = [
       { text: `${creatorText} · línea ${L(creator)}`, line: L(creator) },
       ...chain
@@ -295,24 +322,21 @@ export class Inspector {
         .map((loc) => ({ text: `${run.calls.get(loc)?.callee.name || '?'}() · línea ${L(loc)}`, line: L(loc) })),
     ];
 
-    // ---- avisos: de dónde salen los cambios que se hagan aquí
+    // ---- contexto: de dónde salen los cambios que se hagan aquí (en «Más información»)
     const outer = item.kind === 'guide' ? null : outerCall(item, run);
-    // una llamada directa a la biblioteca (rect(), circle()…) no necesita aviso
-    const userFnsAll = chain.slice(0, item.lib ? -1 : undefined).filter((id) => id !== item.loc);
-    if (outer && (!item.lib || userFnsAll.length)) {
-      const userFns = chain.slice(0, item.lib ? -1 : undefined).filter((id) => id !== item.loc);
+    const userFns = chain.slice(0, item.lib ? -1 : undefined).filter((id) => id !== item.loc);
+    if (outer && (!item.lib || userFns.length)) {
       const fnName = userFns.length ? run.calls.get(userFns[userFns.length - 1])?.callee.name : null;
       const by = item.lib
         ? `Dibujado por ${libCall?.callee.name}() de la biblioteca estándar${fnName ? `, desde tu función ${fnName}()` : ''}.`
         : `Dibujado por la función ${fnName || ''}().`;
-      this._note('info', `${by} Supr borra la llamada ${outer.name}() de la línea ${outer.line}, no la función.`);
+      this._infoNote(`${by} Supr borra la llamada ${outer.name}() de la línea ${outer.line}, no la función.`);
     }
     const sib = siblings(run.scene, item);
     if (sib.length > 1) {
       const loops = item.iter.filter(([lid]) => !run.loops.get(lid)?.__lib);
       const where = loops.map(([lid, n]) => `vuelta ${n + 1} del bucle de la línea ${run.loops.get(lid).loc.start.line}`).join(', ');
-      this._note(
-        'info',
+      this._infoNote(
         `Esta línea crea ${sib.length} objetos${where ? ' (este es la ' + where + ')' : ''}: cambiarla los cambia a todos.`,
         loops.map(([lid]) => {
           const line = run.loops.get(lid).loc.start.line;
@@ -320,37 +344,22 @@ export class Inspector {
         }),
       );
     }
+    if (item.kind === 'guide') {
+      const what = { segment: 'Segmento', line: 'Recta', ray: 'Semirrecta', circle: 'Circunferencia' }[item.shape] || 'Guía';
+      this._infoNote(`${what} de construcción: no se pinta ni se exporta. Sirve para calcular puntos (cortes, paralelas, tangentes…). En el visor se ve en discontinua; «Ver construcción» la oculta.`);
+    }
 
-    // ---- propiedades: la forma, el estilo y las medidas
+    // ---- bloques
     const g = item.kind === 'background' ? null : geometryParams(item, run);
-    if (g) this._geometry(item, g);
+    if (g) this._geometry(item, g, this._lineLink(creatorText, L(creator)), conv ? { id: creator, ...conv } : null);
     if (item.kind !== 'point' && item.kind !== 'guide') this._style(item, run, sib);
-    if (g && g.measures.length) {
-      const mf = this._folder(this.pane, 'Medidas');
-      mf.element.dataset.group = 'measures';
-      for (const r of g.measures) this._row(item, mf, r);
-    }
-
-    // ---- más información (plegada): lo calculado y la identidad
-    const cf = this._folder(this.pane, 'Más información', { expanded: false, key: 'info' });
-    cf.element.dataset.group = 'info';
-    for (const r of g ? g.info : []) {
-      if (!r.transform) {
-        this._row(item, cf, r);
-        continue;
-      }
-      for (const t of r.transform) {
-        const b = this._jump(cf, r.label, `${t.text} · línea ${t.line}`, t.line);
-        this._explain(cf, b, `${r.key}.${t.line}`, [r.reason], r.label);
-      }
-    }
-    cf.addBinding({ id: item.id }, 'id', { readonly: true, label: 'identidad', interval: 0 }).element.classList.add('insp-text', 'insp-id');
+    this._info(item, g);
   }
 
   // ---- geometría --------------------------------------------------------------------
 
-  /** Un parámetro: punto 2D, o uno o varios números. */
-  _row(item, parent, r) {
+  /** Un parámetro: punto 2D, o uno o varios números. plain: nunca se edita (sin candado; el motivo, al pasar el ratón). */
+  _row(item, parent, r, { plain = false } = {}) {
     const emit = (key, vals, last) => {
       if (!last) this._begin();
       this.cb.geometry(item, key, vals.slice(), last ? 'end' : 'input');
@@ -371,7 +380,7 @@ export class Inspector {
       });
       b.element.dataset.geo = r.key;
       b.on('change', (ev) => emit(r.key, [ev.value.x, ev.value.y], ev.last));
-      if (none) this._explain(parent, b, r.key, reasons, r.label);
+      if (none) plain ? (b.element.title = reasons.filter(Boolean).join('\n')) : this._explain(parent, b, r.key, reasons, r.label);
       return;
     }
     r.fields.forEach((f, n) => {
@@ -387,33 +396,51 @@ export class Inspector {
         vals[n] = ev.value;
         emit(r.key, vals, ev.last);
       });
-      if (!f.editable) this._explain(parent, b, `${r.key}.${n}`, [r.reason, f.reason], label);
+      if (!f.editable && plain) b.element.title = [r.reason, f.reason].filter(Boolean).join('\n');
+      else if (!f.editable) this._explain(parent, b, `${r.key}.${n}`, [r.reason, f.reason], label);
     });
   }
 
-  /** La forma: sus parámetros (y los vértices, en una subcarpeta). */
-  _geometry(item, g) {
-    if (item.kind === 'guide') {
-      const what = { segment: 'Segmento', line: 'Recta', ray: 'Semirrecta', circle: 'Circunferencia' }[item.shape] || 'Guía';
-      this._note('info', `${what} de construcción: no se pinta ni se exporta. Sirve para calcular puntos (cortes, paralelas, tangentes…). En el visor se ve en discontinua; «Ver construcción» la oculta.`);
-    }
-    if (!g.rows.length && g.type !== 'text') return;
+  /**
+   * Bloque Geometría: solo lo que se podría editar (parámetros, vértices y medidas como la longitud
+   * o el diámetro). Si en este caso no se puede (viene de un bucle, una función o una cuenta), sale
+   * desactivado con su candado. Lo que nunca se edita (área, perímetro…) va en «Más información».
+   */
+  _geometry(item, g, aside, conv) {
+    const measures = g.measures.filter((r) => !r.derived);
+    if (!g.rows.length && !measures.length) return;
+    const sec = this._section('geometry', 'Geometría', { aside });
+    sec.parentElement.dataset.shape = g.type;
+    const p = this._paneIn(sec);
     const vertexRows = g.rows.filter((r) => /^(vértice|control) /.test(r.label) || /^h\d+\.\d+$/.test(r.key));
     const otherRows = g.rows.filter((r) => !vertexRows.includes(r));
-    const main = this._folder(this.pane, g.fn ? `${SHAPE_TITLE[g.type]} · ${g.fn}()` : SHAPE_TITLE[g.type], { key: 'shape' });
-    main.element.dataset.group = 'geometry';
-    main.element.dataset.shape = g.type;
-    if (g.type === 'text') this._textInfo(main, item);
-    for (const r of g.type === 'line' ? g.rows : otherRows) this._row(item, main, r);
-    if (g.type !== 'line' && vertexRows.length && !otherRows.length && g.type !== 'text') {
-      // solo vértices: van directamente en la carpeta de la forma
-      main.element.dataset.group = 'vertices';
-      for (const r of vertexRows) this._row(item, main, r);
-    } else if (g.type !== 'line' && vertexRows.length) {
-      const nv = vertexRows.filter((r) => !/^control /.test(r.label)).length;
-      const vf = this._folder(main, `Vértices (${nv})`, { key: 'vertices', expanded: vertexRows.length <= 12 });
-      vf.element.dataset.group = 'vertices';
-      for (const r of vertexRows) this._row(item, vf, r);
+    for (const r of g.type === 'line' ? g.rows : otherRows) this._row(item, p, r);
+    if (g.type !== 'line' && vertexRows.length) {
+      if (!otherRows.length && vertexRows.length <= 12) {
+        // solo unos pocos vértices: directamente en el bloque
+        const vf = p.addFolder({ title: '', expanded: true });
+        vf.element.classList.add('insp-flat');
+        vf.element.dataset.group = 'vertices';
+        for (const r of vertexRows) this._row(item, vf, r);
+      } else {
+        const nv = vertexRows.filter((r) => !/^control /.test(r.label)).length;
+        const vf = this._folder(p, `Vértices (${nv})`, { key: 'vertices', expanded: vertexRows.length <= 12 });
+        vf.element.dataset.group = 'vertices';
+        for (const r of vertexRows) this._row(item, vf, r);
+      }
+    }
+    if (measures.length) {
+      if (g.rows.length) p.addBlade({ view: 'separator' });
+      for (const r of measures) this._row(item, p, r);
+    }
+    if (conv) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'insp-convert';
+      b.dataset.convert = String(conv.id);
+      b.title = `Cambia la llamada por ${conv.to}()`;
+      b.innerHTML = `${icon(conv.to === 'segment' || conv.to === 'circleAround' ? 'construction' : 'toolLine')} ${esc(conv.label)}`;
+      sec.appendChild(b);
     }
   }
 
@@ -433,47 +460,63 @@ export class Inspector {
     }
   }
 
+  // ---- más información --------------------------------------------------------------
+
+  _info(item, g) {
+    const sec = this._section('info', 'Más información', { open: false });
+    let html = '';
+    if (this.origin) {
+      const [first, ...rest] = this.origin;
+      html += `<div class="insp-origin" data-group="origin"><span class="insp-origin-l">Creado en</span> ${linkHtml(first)}${rest.map((l) => `<span class="insp-origin-sep">desde</span> ${linkHtml(l)}`).join('')}</div>`;
+    }
+    html += this.infoNotes.map((n) => this._noteHtml(n)).join('');
+    if (html) sec.insertAdjacentHTML('beforeend', `<div class="insp-info">${html}</div>`);
+    const p = this._paneIn(sec);
+    if (item.kind === 'text') this._textInfo(p, item);
+    for (const r of g ? g.measures.filter((m) => m.derived) : []) this._row(item, p, r, { plain: true });
+    for (const r of g ? g.info : []) {
+      if (!r.transform) {
+        this._row(item, p, r, { plain: true });
+        continue;
+      }
+      for (const t of r.transform) {
+        const b = this._jump(p, r.label, `${t.text} · línea ${t.line}`, t.line);
+        if (r.reason) b.element.title = r.reason;
+      }
+    }
+    p.addBinding({ id: item.id }, 'id', { readonly: true, label: 'identidad', interval: 0 }).element.classList.add('insp-text', 'insp-id');
+  }
+
   // ---- estilo -----------------------------------------------------------------------
 
-  // Cada propiedad dice dónde se escribe su cambio y a cuántos objetos llega.
-  // Solo si hay dos sitios posibles (la llamada que crea el objeto y otro donde
-  // se define el valor: un fill(), un stroke() o el parámetro de una función)
-  // se ofrecen los dos, cada uno con su línea y su alcance; por defecto, el que
-  // cambia menos objetos.
+  // Cada propiedad puede escribirse en la llamada que crea el objeto («objeto») o
+  // donde se define su valor: un fill(), un stroke() o el parámetro de una función
+  // («origen»). Relleno y Trazo eligen cada uno dónde escribir (por defecto, el
+  // sitio que cambia menos objetos); cada propiedad del trazo usa ese sitio si
+  // puede y, si no, el otro.
   _style(item, run, sib) {
-    const sf = this._folder(this.pane, 'Estilo');
-    sf.element.dataset.group = 'style';
+    const sec = this._section('style', 'Estilo');
     const bg = item.kind === 'background';
-    const objs = (n) => (n === 1 ? '1 objeto' : `${n} objetos`);
     const t = bg ? null : localTarget(item, run);
     const here = t
       ? {
           where: `${t.call.callee.name || '?'}() · línea ${t.call.loc.start.line}`,
           line: t.call.loc.start.line,
-          n: sib.filter((it) => {
-            const u = localTarget(it, run);
-            return u && u.call === t.call && u.idx === t.idx;
-          }).length || 1,
+          n:
+            sib.filter((it) => {
+              const u = localTarget(it, run);
+              return u && u.call === t.call && u.idx === t.idx;
+            }).length || 1,
         }
       : null;
-    // lo que no cambia nada en este objeto no se ofrece: sin línea, nada de la
-    // línea; los extremos, en líneas abiertas o discontinuas; dentro y fuera, en figuras cerradas
-    const lined = !!item.style.stroke && item.style.strokeWidth > 0;
-    const props = bg
-      ? PROPS.slice(0, 1)
-      : PROPS.filter(([p]) => {
-          if (p === 'fill' || p === 'stroke' || p === 'strokeWidth') return true;
-          if (!lined) return false;
-          if (p === 'lineCap') return !closedShape(item) || !!item.style.dash;
-          if (p === 'strokeAlign') return closedShape(item);
-          return true;
-        });
-    props.forEach(([prop, label], k) => {
-      const value = item.style[prop];
+    // dónde se define cada propiedad (si no es la propia llamada)
+    const defs = {};
+    const reasons = {};
+    for (const prop of bg ? ['fill'] : ['fill', ...STROKE_PROPS]) {
       const f = item.from[prop];
       const o = describeOrigin(item, prop, run);
-      const inCall = o.via === 'opts' && t && o.target === t.call && !o.param; // ya está en la propia llamada
-      const def =
+      const inCall = o.via === 'opts' && t && o.target === t.call && !o.param;
+      defs[prop] =
         o.possible && !inCall
           ? {
               where: o.param ? `${o.fn}() · línea ${o.paramLine}` : f.via === 'opts' ? `opciones · línea ${o.line}` : `${run.trace[f.op].op}() · línea ${o.line}`,
@@ -481,93 +524,166 @@ export class Inspector {
               n: bg ? 1 : this._originCount(item, prop, o, run),
             }
           : null;
-      let mode = null;
-      if (bg) mode = o.possible ? 'origin' : null;
-      else if (here && def && !bg) mode = this.propMode[prop] || (def.n < here.n ? 'origin' : 'local');
-      else if (here) mode = 'local';
-      else if (def) mode = 'origin';
-      const locked = mode ? null : o.reason || 'No se puede cambiar desde aquí';
-      const send = (v, last) => {
-        if (!last) this._begin();
-        this.cb.style(item, prop, v, mode, last ? 'end' : 'input');
-        if (last) this._finish();
-      };
-      if (k > 0) sf.addBlade({ view: 'separator' });
+      reasons[prop] = o.reason || 'No se puede cambiar desde aquí';
+    }
+    // dónde escribe cada grupo y cada propiedad
+    const groupInfo = (g, lead) => {
+      const def = defs[lead];
+      const two = !!(here && def);
+      const pref = this.groupMode[g] || (two ? (def.n < here.n ? 'origin' : 'local') : here ? 'local' : def ? 'origin' : null);
+      return { two, pref, def };
+    };
+    const gi = { fill: groupInfo('fill', 'fill'), stroke: bg ? null : groupInfo('stroke', 'stroke') };
+    const modeOf = (prop) => {
+      const g = prop === 'fill' ? gi.fill : gi.stroke;
+      if (!g || !g.pref) return null;
+      if (g.pref === 'origin' && defs[prop]) return 'origin';
+      if (here) return 'local';
+      return defs[prop] ? 'origin' : null;
+    };
+    this._styleModes = Object.fromEntries((bg ? ['fill'] : ['fill', ...STROKE_PROPS]).map((p) => [p, modeOf(p)]));
 
-      let blade;
-      if (prop === 'strokeWidth') {
-        blade = sf.addBinding({ v: value }, 'v', { label, min: 0, step: 0.5, disabled: !!locked });
-        blade.on('change', (ev) => send(ev.value, ev.last));
-      } else if (prop === 'dash') {
-        // en veces el grosor: «3, 2» es 3 dibujado y 2 vacío; vacío es continua
-        const obj = { v: formatDash(value) };
-        blade = sf.addBinding(obj, 'v', { label, disabled: !!locked });
-        blade.element.title = 'Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua. El botón Trazo de la barra tiene patrones habituales.';
-        const input = blade.element.querySelector('input');
-        if (input) input.placeholder = 'continua · p. ej. 3, 2';
-        blade.on('change', (ev) => {
-          let d;
-          try {
-            d = parseDash(ev.value);
-          } catch (e) {
-            this.setMessage(`Discontinua: ${e.message}`);
-            return;
-          }
-          this.cb.style(item, prop, d, mode, 'end');
-        });
-      } else if (CHOICES[prop]) {
-        const options = Object.fromEntries(Object.entries(CHOICES[prop]).map(([v, l]) => [l, v]));
-        blade = sf.addBinding({ v: value }, 'v', { label, options, disabled: !!locked });
-        blade.on('change', (ev) => this.cb.style(item, prop, ev.value, mode, 'end'));
-      } else {
-        const obj = { color: value ? cssToHex(value) || '#000000' : '#000000', none: !value };
-        blade = sf.addBinding(obj, 'color', { label, disabled: !!locked || obj.none });
-        blade.on('change', (ev) => send(ev.value, ev.last));
-        const none = sf.addBinding(obj, 'none', { label: prop === 'fill' ? 'sin relleno' : 'sin línea', disabled: !!locked });
-        none.element.dataset.none = prop;
-        none.element.classList.add('insp-sub-blade');
-        none.on('change', (ev) => this.cb.style(item, prop, ev.value ? null : obj.color, mode, 'end'));
+    const s = item.style;
+    const lined = !!s.stroke && s.strokeWidth > 0;
+    const closed = closedShape(item);
+    let html = this._colorRow('fill', bg ? 'Fondo' : 'Relleno', s.fill, this._scopeChip('fill', gi.fill, here, reasons.fill));
+    if (!bg) {
+      html += this._colorRow('stroke', 'Trazo', s.stroke, this._scopeChip('stroke', gi.stroke, here, reasons.stroke));
+      if (s.stroke) {
+        const dis = (p) => (this._styleModes[p] ? '' : ` disabled title="${esc(reasons[p])}"`);
+        const preset = dashPreset(s.dash);
+        const custom = this.customDash || preset === 'custom';
+        html += `<div class="insp-srow insp-sub" data-prop="strokeWidth"><span class="insp-sl">Grosor</span><input type="number" class="insp-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`;
+        html += `<div class="insp-seg insp-dashes${lined ? '' : ' insp-idle'}" data-prop="dash" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
+          (p) => `<button type="button" class="insp-opt" role="radio" aria-checked="${!custom && p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}"${dis('dash')}>${dashSample(p.dash, { width: 30 })}</button>`,
+        ).join('')}<button type="button" class="insp-opt" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${dis('dash')}>${icon('pencil')}</button></div></div>`;
+        if (custom) {
+          html += `<div class="insp-srow insp-sub" data-prop="dash-text"><span class="insp-sl">Patrón</span><input type="text" class="insp-dash" data-key="dash-text" value="${esc(formatDash(s.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" title="Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua." aria-label="Patrón de discontinua"${dis('dash')}></div>`;
+        }
+        // extremos (en líneas abiertas o discontinuas), esquinas y, en figuras cerradas, la posición
+        const groups = [];
+        if (!closed || s.dash) groups.push(['lineCap', 'Extremos', CAP_LABELS, CAP_ICON]);
+        groups.push(['lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON]);
+        if (closed) groups.push(['strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON]);
+        html += `<div class="insp-shape insp-sub${lined ? '' : ' insp-idle'}">${groups
+          .map(
+            ([prop, label, labels, icons]) =>
+              `<div class="insp-g" data-prop="${prop}"><span>${label}</span><div class="insp-seg" role="radiogroup" aria-label="${label}">${Object.entries(labels)
+                .map(([k, l]) => `<button type="button" class="insp-opt" role="radio" aria-checked="${k === s[prop]}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${dis(prop)}>${icon(icons[k])}</button>`)
+                .join('')}</div></div>`,
+          )
+          .join('')}</div>`;
       }
-      blade.element.dataset.prop = prop;
-      if (locked) {
-        this._explain(sf, blade, 'style.' + prop, [locked], label);
-        return;
-      }
+    }
+    sec.insertAdjacentHTML('beforeend', `<div class="insp-style">${html}</div>`);
+    this._wireStyle(sec, item);
+  }
 
-      if (here && def && !bg) {
-        // dos sitios: se elige, viendo la línea y el alcance de cada uno
-        const cells = [
-          { value: 'local', ...here, tip: `Escribe ${prop} en las opciones de ${here.where}: cambia ${objs(here.n)}` },
-          { value: 'origin', ...def, tip: `Cambia el valor en ${def.where}: cambia ${objs(def.n)}` },
-        ];
-        const grid = sf.addBlade({
-          view: 'radiogrid',
-          groupName: 'insp-target-' + prop,
-          size: [2, 1],
-          cells: (x) => ({ title: cells[x].where, value: cells[x].value }),
-          label: '',
-          value: mode,
-        });
-        grid.element.dataset.modes = prop;
-        grid.element.classList.add('insp-full', 'insp-target');
-        grid.element.querySelectorAll('label').forEach((l, n) => {
-          const c = cells[n];
-          l.dataset.mode = c.value;
-          l.title = c.tip;
-          const b = l.querySelector('.tp-radv_b');
-          if (b) b.innerHTML = `<span class="insp-mode-t">cambia ${esc(objs(c.n))}</span><span class="insp-mode-s">${esc(c.where)}</span>`;
-        });
-        grid.on('change', (ev) => {
-          this.propMode[prop] = ev.value;
-          setTimeout(() => this._rerender(), 0);
-        });
-      } else {
-        // un solo sitio: se dice cuál (y lleva a la línea)
-        const w = mode === 'local' ? here : def;
-        const jb = this._jump(sf, '', `se escribe en ${w.where} · ${objs(w.n)}`, w.line);
-        jb.element.classList.add('insp-where', 'insp-full');
+  /** Línea de color: activar, color y dónde se escribe. */
+  _colorRow(prop, label, value, chip) {
+    const on = !!value;
+    const hex = on ? cssToHex(value) || '#000000' : this.lastColor[prop] || DEFAULT_HEX[prop];
+    if (on) this.lastColor[prop] = hex;
+    const dis = this._styleModes[prop] ? '' : ' disabled';
+    return (
+      `<div class="insp-srow" data-prop="${prop}"><span class="insp-sl">${label}</span>` +
+      `<input type="checkbox" class="insp-on" data-key="${prop}-on" data-on="${prop}"${on ? ' checked' : ''}${dis} aria-label="${label}: ${on ? 'quitar' : 'poner'}" title="${on ? 'Quitar' : 'Poner'} ${label.toLowerCase()}">` +
+      `<label class="insp-color${on ? '' : ' off'}"><input type="color" data-key="${prop}-color" data-color="${prop}" value="${hex}"${on && !dis ? '' : ' disabled'} aria-label="Color de ${label.toLowerCase()}"><span class="insp-hex">${on ? hex : 'ninguno'}</span></label>` +
+      `<span class="insp-grow"></span>${chip}</div>`
+    );
+  }
+
+  /** Botoncito «objeto · n» / «origen · n»: dónde se escribe y a cuántos objetos llega. */
+  _scopeChip(g, info, here, reason) {
+    if (!info || !info.pref) {
+      return `<button type="button" class="insp-scope" data-scope="${g}" data-why="style.${g}" aria-expanded="false" title="${esc(reason)}" aria-label="Por qué no se puede cambiar">${icon('lock')}</button>`;
+    }
+    const mode = info.pref === 'origin' && info.def ? 'origin' : here ? 'local' : 'origin';
+    const at = mode === 'local' ? here : info.def;
+    const other = mode === 'local' ? info.def : here;
+    const label = mode === 'local' ? 'objeto' : 'origen';
+    const tip = `Se escribe en ${at.where}: cambia ${objs(at.n)}.${info.two ? `\nClic: escribir en ${other.where} (${objs(other.n)}).` : '\nClic: ir a la línea.'}`;
+    return `<button type="button" class="insp-scope${info.two ? ' two' : ''}" data-key="scope-${g}" data-scope="${g}" data-mode="${mode}" ${info.two ? '' : `data-line="${at.line}" `}title="${esc(tip)}" aria-label="${esc(tip)}">${label}<b>${at.n}</b>${info.two ? '<i aria-hidden="true">⇄</i>' : ''}</button>`;
+  }
+
+  /** Eventos del bloque Estilo (delegados en el bloque). */
+  _wireStyle(sec, item) {
+    const send = (prop, value, phase) => {
+      const mode = this._styleModes[prop];
+      if (!mode) return;
+      this.cb.style(item, prop, value, mode, phase);
+    };
+    // mientras se arrastra un color o se escribe un número, el panel no se rehace (perdería el foco)
+    sec.addEventListener('input', (e) => {
+      const el = e.target;
+      if (el.dataset.color) {
+        this._begin();
+        el.closest('.insp-color').querySelector('.insp-hex').textContent = el.value;
+        send(el.dataset.color, el.value, 'input');
+      } else if (el.dataset.key === 'strokeWidth') {
+        const n = Number(el.value);
+        if (!Number.isFinite(n) || n < 0) return;
+        this._begin();
+        send('strokeWidth', n, 'input');
       }
     });
+    sec.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.dataset.on) {
+        const p = el.dataset.on;
+        const color = sec.querySelector(`[data-color="${p}"]`).value;
+        send(p, el.checked ? color : null, 'end');
+      } else if (el.dataset.color) {
+        this.lastColor[el.dataset.color] = el.value;
+        send(el.dataset.color, el.value, 'end');
+        this._finish();
+      } else if (el.dataset.key === 'strokeWidth') {
+        const n = Number(el.value);
+        if (Number.isFinite(n) && n >= 0) send('strokeWidth', n, 'end');
+        this._finish();
+      } else if (el.dataset.key === 'dash-text') {
+        let d;
+        try {
+          d = parseDash(el.value);
+        } catch (err) {
+          this.setMessage(`Discontinua: ${err.message}`);
+          return;
+        }
+        this.setMessage('');
+        send('dash', d, 'end');
+      }
+    });
+    // un color que se movió y volvió al de antes no manda «change»: al salir del campo se suelta
+    sec.addEventListener('focusout', (e) => {
+      if (this.busy && (e.target.dataset.color || e.target.dataset.key === 'strokeWidth')) this._finish();
+    });
+    sec.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || !sec.contains(b)) return;
+      if (b.dataset.scope && b.classList.contains('two')) {
+        const g = b.dataset.scope;
+        this.groupMode[g] = b.dataset.mode === 'local' ? 'origin' : 'local';
+        setTimeout(() => this._rerender(), 0);
+      } else if (b.dataset.dash) {
+        if (b.dataset.dash === 'custom') {
+          this.customDash = true;
+          setTimeout(() => {
+            this._rerender();
+            this.el.querySelector('[data-key="dash-text"]')?.focus();
+          }, 0);
+          return;
+        }
+        this.customDash = false;
+        send('dash', DASH_PRESETS.find((x) => x.id === b.dataset.dash).dash, 'end');
+      } else if (b.dataset.choice) {
+        send(b.dataset.choice, b.dataset.value, 'end');
+      }
+    });
+    // el motivo de un grupo bloqueado se abre debajo de su línea
+    for (const g of ['fill', 'stroke']) {
+      const chip = sec.querySelector(`.insp-scope[data-why="style.${g}"]`);
+      if (chip) this.reasons.set(`style.${g}`, { html: true, row: chip.closest('.insp-srow'), reasons: [chip.title] });
+    }
   }
 
   /** Objetos que cambian si se cambia esta propiedad donde se define. */
@@ -576,13 +692,6 @@ export class Inspector {
     // si llega por un parámetro, solo cuenta lo que sale de la misma llamada
     if (origin.param) share = share.filter((it) => describeOrigin(it, prop, run).node === origin.node);
     return share.length;
-  }
-
-  /** A cuántos objetos llega un cambio. */
-  _scope(parent, text) {
-    const b = parent.addBinding({ n: text }, 'n', { readonly: true, label: '', interval: 0 });
-    b.element.classList.add('insp-text', 'insp-full', 'insp-scope');
-    return b;
   }
 
   // ---- candados ---------------------------------------------------------------------
@@ -606,19 +715,28 @@ export class Inspector {
     const info = this.reasons && this.reasons.get(key);
     const was = this.openWhy;
     if (this.whyBlade) {
-      this.whyBlade.dispose();
+      this.whyBlade.dispose ? this.whyBlade.dispose() : this.whyBlade.remove();
       this.whyBlade = null;
     }
-    for (const b of this.el.querySelectorAll('button[data-why]')) b.setAttribute('aria-expanded', 'false');
+    for (const b of this.el.querySelectorAll('[data-why]')) b.setAttribute('aria-expanded', 'false');
     this.openWhy = null;
     if (!info || was === key) return;
-    const index = info.parent.children.indexOf(info.blade) + 1;
     const text = info.reasons.join(' · ');
-    const b = info.parent.addBinding({ text }, 'text', { readonly: true, multiline: true, rows: rowsFor(text), label: '', interval: 0, index });
-    b.element.classList.add('insp-text', 'insp-full', 'insp-why');
-    this.whyBlade = b;
+    if (info.html) {
+      // línea de estilo (no es de Tweakpane): un párrafo debajo
+      const p = document.createElement('p');
+      p.className = 'insp-why-p insp-why';
+      p.textContent = text;
+      info.row.after(p);
+      this.whyBlade = p;
+    } else {
+      const index = info.parent.children.indexOf(info.blade) + 1;
+      const b = info.parent.addBinding({ text }, 'text', { readonly: true, multiline: true, rows: rowsFor(text), label: '', interval: 0, index });
+      b.element.classList.add('insp-text', 'insp-full', 'insp-why');
+      this.whyBlade = b;
+    }
     this.openWhy = key;
-    this.el.querySelector(`button[data-why="${CSS.escape(key)}"]`)?.setAttribute('aria-expanded', 'true');
+    this.el.querySelector(`[data-why="${CSS.escape(key)}"]`)?.setAttribute('aria-expanded', 'true');
     this._fitTexts();
   }
 

@@ -71,7 +71,8 @@ const R2 = (v) => Math.round(v * 100) / 100;
 
 function measureRows(type, item, rows, run) {
   const out = [];
-  const ro = (key, label, v, reason) => ({ key, label, fields: [{ name: label, v: R2(v), editable: false, reason }] });
+  // derived: un valor que nunca se edita (área, perímetro…); los demás podrían editarse si el código lo permite
+  const ro = (key, label, v, reason) => ({ key, label, derived: true, fields: [{ name: label, v: R2(v), editable: false, reason }] });
   if (type === 'line') {
     const [ra, rb] = rows;
     if (!ra || !rb || ra.fields.length !== 2 || rb.fields.length !== 2) return out;
@@ -103,6 +104,7 @@ function measureRows(type, item, rows, run) {
     out.push({
       key: 'm.used',
       label: 'ocupa',
+      derived: true,
       fields: [
         { name: 'ancho', v: R2(b.w), editable: false, reason: 'Lo que ocupan las líneas de texto' },
         { name: 'alto', v: R2(b.h), editable: false, reason: 'Lo que ocupan las líneas de texto' },

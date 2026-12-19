@@ -437,9 +437,9 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 
 - **Seleccionar** un objeto con un clic: el inspector muestra de qué línea
   viene, por qué funciones se llegó a él y en qué vuelta de bucle se creó.
-  Cambia su relleno, línea, grosor, discontinua, extremos, esquinas o posición de la línea **solo en este objeto** (añade
+  Cambia su relleno, línea, grosor, discontinua, extremos, esquinas o posición de la línea **en el objeto** (añade
   `{ fill: ... }` a la llamada) o **en el origen** (cambia el `fill(...)` que lo
-  define, avisando de a cuántos objetos afecta).
+  define), viendo a cuántos objetos afecta.
 - **Arrastrar puntos**: `point(80, 320)`, `[x, y]` o `{x, y}` escritos con
   números se convierten en tiradores; al arrastrar se reescriben los números.
   Todo el arrastre se deshace con un solo Ctrl+Z.
@@ -533,23 +533,30 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   seleccionar en el visor, el árbol se despliega hasta él). Clic en un grupo:
   se resaltan todos sus objetos. Doble clic o Intro: va a la línea. Flechas
   para moverse; → y ← despliegan y pliegan. Se puede plegar y cambiar de alto.
-- **Panel de detalles** plegable, que se abre al seleccionar, hecho entero con
-  [Tweakpane](https://tweakpane.github.io/docs/) (y su plugin *essentials* para
-  el selector de modo), con el estilo plano de la app (secciones sin tarjetas
-  ni sangrías, enlaces al código, notas a todo el ancho). El nombre del objeto
-  va en la cabecera («Detalles · circle()») y debajo hay tres secciones que
-  recuerdan si las pliegas:
-  - **Origen**: qué línea y qué llamadas crearon el objeto (botones que llevan
-    a la línea), avisos de función y de bucle e identidad del objeto.
-  - **Geometría**: un control a medida para cada tipo de forma. *Línea*
-    (extremos, y longitud y ángulo, que mueven el extremo `b`), *sucesión de
-    líneas* y *polígono* (carpeta de vértices, perímetro, área),
-    *circunferencia* (centro, radio, diámetro), *rectángulo*, *punto*… Cada punto
-    es un control 2D con selector. Los parámetros que son números escritos en
-    el código se editan aquí y el cambio va al código, como al arrastrar.
-  - **Estilo**: relleno, línea y grosor; «cambiar en» este objeto o en el
-    origen; de dónde viene cada valor (botón a su línea) y a cuántos objetos
-    afecta el cambio.
+- **Panel de detalles** plegable, que se abre al seleccionar. El nombre del
+  objeto va en la cabecera («Detalles · circle()»); arriba solo salen los
+  avisos que importan (una edición que falló, un texto que no cabe) y debajo
+  hay tres bloques que recuerdan si los pliegas:
+  - **Geometría** (con [Tweakpane](https://tweakpane.github.io/docs/)): un
+    control a medida para cada tipo de forma y sus medidas. *Línea* (extremos,
+    y longitud y ángulo, que mueven el extremo `b`), *sucesión de líneas* y
+    *polígono* (vértices, perímetro, área), *circunferencia* (centro, radio,
+    diámetro), *rectángulo*, *punto*… Cada punto es un control 2D con selector.
+    Los parámetros que son números escritos en el código se editan aquí y el
+    cambio va al código, como al arrastrar. En la cabecera, la línea que crea
+    la forma.
+  - **Estilo**: **Relleno** en una línea (casilla para ponerlo o quitarlo,
+    color) y **Trazo** igual; con trazo, debajo, el grosor y los patrones de
+    discontinua (el lápiz abre uno escrito a mano) y, con iconos, los extremos,
+    las esquinas y la posición. Al final de Relleno y de Trazo, un botoncito
+    dice dónde se escribe el cambio y a cuántos objetos llega: **objeto** (en
+    las opciones de la llamada que lo crea) u **origen** (en el `fill()`, el
+    `stroke()` o el parámetro donde se define). Si hay dos sitios lleva ⇄ y
+    un clic cambia de uno a otro; por defecto, el que cambia menos objetos. Al
+    pasar el ratón dice la línea de cada sitio.
+  - **Más información** (plegado): de qué línea y qué llamadas viene el
+    objeto, avisos de función y de bucle, lo calculado (caja, transformaciones)
+    y su identidad.
 
   Lo que no se puede cambiar (un valor calculado como `r * 2`, una coordenada
   de `point(c.x, 40)`, las medidas derivadas, la caja que ocupa, las

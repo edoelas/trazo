@@ -146,7 +146,7 @@ const viewer = new Viewer($('#viewer'), {
         parts.push({ id: it.id, pts: movablePoints(it, lastRun) });
       } catch (e) {
         if (!(e instanceof EditNotPossible)) throw e;
-        const who = items.length > 1 ? ` (${inspector._title(it, lastRun)})` : '';
+        const who = items.length > 1 ? ` (${inspector.title(it, lastRun)})` : '';
         return { ok: false, reason: e.message + who };
       }
     }
@@ -475,14 +475,25 @@ const stylePop = new StylePop({
   changed: () => syncToolbar(),
 });
 
+// Un cambio desde el panel de detalles. Mientras se arrastra (phase 'input') llegan muchos: todos
+// forman un solo paso de deshacer, que se cierra con el último ('end').
+let panelGesture = false;
+function panelEdit(phase, fn) {
+  if (!panelGesture) {
+    editor.pushUndoStop();
+    panelGesture = true;
+  }
+  schedule(fn);
+  if (phase === 'end') {
+    panelGesture = false;
+    afterPending(() => editor.pushUndoStop());
+  }
+}
+
 const inspector = new Inspector($('#inspector'), {
   jump: (line) => revealLine(line),
   style(item, prop, value, mode, phase) {
-    if (phase === 'input' && !inspector._gesture) {
-      editor.pushUndoStop();
-      inspector._gesture = true;
-    }
-    schedule((run) => {
+    panelEdit(phase, (run) => {
       const cur = run.scene.byId.get(item.id);
       if (!cur) return [];
       if (JSON.stringify(cur.style[prop] ?? null) === JSON.stringify(value ?? null)) return [];
@@ -516,11 +527,7 @@ const inspector = new Inspector($('#inspector'), {
   },
   // un parámetro geométrico escrito en el panel: el mismo cambio que arrastrar
   geometry(item, key, values, phase = 'end') {
-    if (!inspector._gesture) {
-      editor.pushUndoStop();
-      inspector._gesture = true;
-    }
-    schedule((run) => {
+    panelEdit(phase, (run) => {
       const cur = run.scene.byId.get(item.id);
       if (!cur) return [];
       const g = geometryParams(cur, run);
@@ -528,10 +535,6 @@ const inspector = new Inspector($('#inspector'), {
       if (!row || !row.edits) throw new EditNotPossible('Este valor ya no se puede cambiar');
       return row.edits(values);
     });
-    if (phase === 'end') {
-      inspector._gesture = false;
-      afterPending(() => editor.pushUndoStop());
-    }
   },
 });
 
@@ -2261,7 +2264,7 @@ function deleteMany() {
     try {
       edits.push(...deleteItemEdits(it, lastRun));
     } catch (e) {
-      hint(`No se puede borrar ${inspector._title(it, lastRun)}: ${e.message}. No se ha borrado nada.`);
+      hint(`No se puede borrar ${inspector.title(it, lastRun)}: ${e.message}. No se ha borrado nada.`);
       return;
     }
   }

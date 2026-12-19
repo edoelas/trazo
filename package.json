@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@phosphor-icons/core": "^2.1.1",
-    "@tweakpane/plugin-essentials": "^0.2.1",
     "acorn": "^8.19.2",
     "acorn-walk": "^8.3.5",
     "magic-string": "^1.5.0",

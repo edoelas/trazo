@@ -1420,35 +1420,21 @@ dialog::backdrop {
   padding: 0;
 }
 
-/* secciones (Origen, Geometría, Estilo): cabecera plana, como las del resto de la app */
+/* carpetas dentro de un bloque (Vértices): título en negrita, sin fondo */
 .insp-tp .tp-fldv_b {
   border-radius: 0 !important;
   padding-right: 8px;
   transition: none;
+  height: 26px;
+  line-height: 26px;
+  font-weight: 600;
 }
 .insp-tp .tp-rotv_c > .tp-fldv:not(.tp-v-fst) {
-  margin-top: 14px;
+  margin-top: 6px;
 }
-.insp-tp .tp-rotv_c > .tp-fldv > .tp-fldv_b {
-  height: 26px;
-  line-height: 26px;
-  border-bottom: var(--border-w) solid var(--line);
-  color: var(--muted);
-  font-size: 0.82em;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.insp-tp .tp-rotv_c > .tp-fldv > .tp-fldv_b:hover,
-.insp-tp .tp-rotv_c > .tp-fldv > .tp-fldv_b:focus-visible {
-  background: none;
-  color: var(--text);
-}
-/* subsecciones (Polígono, Vértices, Medidas…): título en negrita, sin fondo */
-.insp-tp .tp-fldv_c .tp-fldv_b {
-  height: 26px;
-  line-height: 26px;
-  font-weight: 600;
+/* unos pocos vértices van sin carpeta visible */
+.insp-tp .insp-flat > .tp-fldv_b {
+  display: none;
 }
 .insp-tp .tp-fldv_b:focus:not(:focus-visible) {
   background: none;
@@ -1520,10 +1506,6 @@ dialog::backdrop {
 .insp-tp .insp-full .tp-lblv_l {
   display: none;
 }
-.insp-tp .insp-sub-blade .tp-lblv_l {
-  padding-left: 12px;
-}
-
 /* campos: los de la app (fondo de campo, borde fino) */
 .insp-tp .tp-txtv_i,
 .insp-tp .tp-colswv_sw,
@@ -1565,30 +1547,6 @@ dialog::backdrop {
   opacity: 1;
   vertical-align: middle;
   margin-left: 2px;
-}
-
-/* «cambiar en»: control segmentado */
-.insp-tp .tp-radv_b {
-  border: var(--border-w) solid var(--line);
-  border-radius: 0;
-  color: var(--muted);
-  font-weight: 400;
-  opacity: 1;
-}
-.insp-tp .tp-radv_l:first-child .tp-radv_b {
-  border-radius: 4px 0 0 4px;
-}
-.insp-tp .tp-radv_l:last-child .tp-radv_b {
-  border-radius: 0 4px 4px 0;
-  border-left-width: 0;
-}
-.insp-tp .tp-radv_i:checked + .tp-radv_b {
-  background: var(--hover);
-  color: var(--text);
-  font-weight: 600;
-}
-.insp-tp .tp-radgridv {
-  gap: 0;
 }
 
 /* botones que llevan al código: enlaces */
@@ -1654,20 +1612,13 @@ dialog::backdrop {
   background: transparent;
   -webkit-text-fill-color: currentColor;
 }
-.insp-tp .insp-note .tp-mllv_i,
-.insp-tp .insp-why .tp-mllv_i,
-.insp-tp .insp-warn .tp-mllv_i {
+/* el motivo de un candado, debajo del valor */
+.insp-tp .insp-why .tp-mllv_i {
   padding: 6px 8px;
-  border-left: 3px solid var(--warn);
+  border-left: 3px solid var(--muted);
   border-radius: 0 4px 4px 0;
   background: var(--panel-2);
-}
-.insp-tp .insp-why .tp-mllv_i {
-  border-left-color: var(--muted);
   color: var(--muted);
-}
-.insp-tp .insp-warn .tp-mllv_i {
-  color: var(--warn);
 }
 .insp-tp .insp-help .tp-mllv_i {
   color: var(--muted);
@@ -1741,48 +1692,311 @@ dialog::backdrop {
 .insp-origin-sep::before {
   content: '← ';
 }
-.insp-tp .insp-scope .tp-sglv_i {
-  color: var(--muted);
-  font-size: 0.92em;
-}
+/* ---- detalles: bloques Geometría · Estilo · Más información ---------------------------- */
 
-/* dónde se escribe una propiedad de estilo: dos opciones lado a lado, cada una
-   con su alcance y su línea; o, si solo hay un sitio, un enlace discreto */
-.insp-tp .insp-target .tp-radv_b {
-  height: auto;
-  padding: 4px 7px;
-  line-height: 1.3;
-  white-space: normal;
+.insp-sec + .insp-sec {
+  margin-top: 12px;
+}
+.insp-sec-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  border-bottom: var(--border-w) solid var(--line);
+}
+.insp-sec-t {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
   text-align: left;
 }
-.insp-mode-t {
-  display: block;
-  font-weight: 600;
-}
-.insp-mode-s {
-  display: block;
-  font-size: 0.88em;
-  font-weight: 400;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.insp-tp .tp-radv_i:checked + .tp-radv_b .insp-mode-s {
+.insp-sec-t:hover,
+.insp-sec-t:focus-visible {
   color: var(--text);
 }
-.insp-tp .insp-target .tp-radv_i:checked + .tp-radv_b {
-  box-shadow: inset 0 -2px 0 var(--accent);
+.insp-sec-t .ico {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: transform 0.15s ease-in-out;
 }
-.insp-tp .insp-where .tp-btnv_b {
-  height: auto;
-  min-height: 0;
-  line-height: 1.4;
+.insp-sec.closed .insp-sec-t .ico {
+  transform: rotate(-90deg);
 }
-.insp-tp .insp-where .tp-btnv_t {
+@media (prefers-reduced-motion: reduce) {
+  .insp-sec-t .ico {
+    transition: none;
+  }
+}
+.insp-sec.closed > .insp-sec-b {
+  display: none;
+}
+/* la línea del código que crea el objeto, a la derecha del título */
+.insp-sec-link {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
   font-size: 0.88em;
+  cursor: pointer;
+}
+.insp-sec-link:hover {
+  text-decoration: underline;
+}
+.insp-sec-b {
+  padding-top: 6px;
+}
+.insp-convert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border: var(--border-w) solid var(--line);
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+.insp-convert:hover {
+  background: var(--hover);
+}
+.insp-convert .ico {
+  width: 14px;
+  height: 14px;
+}
+.insp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+/* estilo: una línea por cosa; etiqueta, controles y, al final, dónde se escribe */
+.insp-style {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.insp-srow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+.insp-sl {
+  flex: none;
+  width: 56px;
   color: var(--muted);
 }
-.insp-tp .insp-where .tp-btnv_b:hover .tp-btnv_t {
+.insp-sub .insp-sl {
+  padding-left: 8px;
+  width: 56px;
+  font-size: 0.92em;
+}
+.insp-grow {
+  flex: 1;
+}
+.insp-on {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.insp-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+.insp-color input {
+  flex: none;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: var(--border-w) solid var(--line);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+.insp-color input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.insp-color input::-webkit-color-swatch {
+  border: none;
+  border-radius: 2px;
+}
+.insp-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.insp-color.off {
+  cursor: default;
+}
+.insp-color.off input {
+  opacity: 0.35;
+  cursor: default;
+}
+.insp-color.off .insp-hex {
+  color: var(--muted);
+  font-family: inherit;
+  font-style: italic;
+}
+.insp-num,
+.insp-dash {
+  height: 24px;
+  padding: 0 6px;
+  border: var(--border-w) solid var(--line);
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+.insp-num {
+  flex: none;
+  width: 52px;
+}
+.insp-dash {
+  flex: 1;
+  min-width: 0;
+}
+.insp-dash:invalid {
+  border-color: var(--warn);
+}
+/* dónde se escribe: «objeto 1» / «origen 3»; con ⇄ si hay dos sitios */
+.insp-scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: var(--border-w) solid var(--line);
+  border-radius: 11px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.86em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.insp-scope b {
+  font-weight: 600;
+  color: var(--text);
+}
+.insp-scope .ico {
+  width: 12px;
+  height: 12px;
+}
+.insp-scope:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.insp-scope.two {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.insp-scope[data-mode='origin'] {
   color: var(--accent);
+}
+.insp-scope[data-why][aria-expanded='true'] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+/* botones de opciones: patrones de discontinua, extremos, esquinas, posición */
+.insp-seg {
+  display: flex;
+  gap: 2px;
+}
+.insp-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: var(--border-w) solid transparent;
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--muted);
+  cursor: pointer;
+}
+.insp-opt svg {
+  width: 20px;
+  height: 20px;
+}
+.insp-dashes .insp-opt svg {
+  width: 22px;
+  height: 10px;
+}
+.insp-opt:hover {
+  color: var(--text);
+}
+.insp-opt[aria-checked='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.insp-opt:disabled,
+.insp-num:disabled,
+.insp-dash:disabled,
+.insp-on:disabled,
+.insp-color input:disabled {
+  cursor: not-allowed;
+}
+.insp-opt:disabled {
+  opacity: 0.45;
+}
+.insp-shape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-left: 8px;
+}
+.insp-g {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.insp-g > span {
+  color: var(--muted);
+  font-size: 0.82em;
+}
+/* sin grosor, lo de la línea no cambia nada: en gris */
+.insp-idle {
+  opacity: 0.5;
+}
+.insp-why-p {
+  margin: -2px 0 2px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--muted);
+  border-radius: 0 4px 4px 0;
+  background: var(--panel-2);
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 /* restricciones (árbol y Detalles) */
