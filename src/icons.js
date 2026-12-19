@@ -99,9 +99,6 @@ const CONS_ICONS = {
   caret: sv('<polyline points="56,96 128,168 200,96" stroke-width="28" stroke-linejoin="round"/>'),
   // imán a la geometría: dos lados y, en acento, el vértice que atrae
   snapGeom: sv('<polyline points="40,208 128,72 216,208" stroke-linejoin="round"/><rect class="a" x="100" y="44" width="56" height="56" stroke-width="16"/><circle class="k" cx="40" cy="208" r="17"/>'),
-  // Relleno y Trazo (barra): la figura en el color del texto, lo que se cambia en acento
-  fillTool: sv('<rect class="af" x="44" y="64" width="168" height="128" rx="10"/><rect x="44" y="64" width="168" height="128" rx="10"/>'),
-  strokeTool: sv('<rect class="a" x="44" y="64" width="168" height="128" rx="10" stroke-width="30" stroke-dasharray="44 30" stroke-linecap="butt"/>'),
   // extremos: el trazo en acento y, en fino, dónde acaba la línea
   capButt: sv('<line class="a" x1="44" y1="128" x2="164" y2="128" stroke-width="64" stroke-linecap="butt"/><line x1="164" y1="56" x2="164" y2="200" stroke-width="10"/>'),
   capRound: sv('<line class="a" x1="44" y1="128" x2="164" y2="128" stroke-width="64" stroke-linecap="round"/><line x1="164" y1="56" x2="164" y2="200" stroke-width="10"/>'),

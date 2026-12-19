@@ -1,6 +1,7 @@
 import './style.css';
-import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, monaco } from './editor.js';
+import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, useLF, monaco } from './editor.js';
 import { icon } from './icons.js';
+import { escapeHtml } from './html.js';
 import { buildScene, siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
 import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
@@ -966,7 +967,7 @@ function showConsole(logs, error) {
       )}</pre></div>`,
     );
   }
-  el.closest('.left')?.classList.toggle('has-logs', rows.length > 0);
+  $('#sidebar').classList.toggle('has-logs', rows.length > 0);
   const nWarn = logs.filter((l) => l.level === 'warn').length;
   const nErr = logs.filter((l) => l.level === 'error').length + (error ? 1 : 0);
   const nMsg = logs.length - nWarn - logs.filter((l) => l.level === 'error').length;
@@ -976,17 +977,13 @@ function showConsole(logs, error) {
   info.textContent = parts.join(' · ');
   info.classList.toggle('has-error', nErr > 0);
   info.classList.toggle('has-warn', !nErr && nWarn > 0);
-  el.innerHTML = rows.join('') || '<div class="log muted"><span></span><pre>Consola vacía · usa print(...) o console.log(...)</pre></div>';
+  el.innerHTML = rows.join('') || '<div class="log muted"><span></span><pre>Consola vacía · escribe aquí con console.log(...)</pre></div>';
   el.scrollTop = el.scrollHeight;
 }
 $('#console').addEventListener('click', (e) => {
   const a = e.target.closest('[data-line]');
   if (a) revealLine(Number(a.dataset.line));
 });
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-}
 
 // ---- ajustes (se recuerdan entre visitas) ------------------------------------------------------
 
@@ -2254,13 +2251,19 @@ splitter($('#split-details'), (ev) => {
   settings.detailsW = Math.round(Math.min(r.width * 0.5, Math.max(220, $('#activity').getBoundingClientRect().left - ev.clientX)));
 });
 splitter($('#split-tree'), (ev) => {
+  // sin Detalles, el separador queda entre la escena y la consola: mueve la consola
+  if (!settings.details) {
+    const r = $('#sidebar').getBoundingClientRect();
+    settings.consoleH = Math.round(Math.min(r.height - 120, Math.max(48, r.bottom - ev.clientY)));
+    return;
+  }
   const top = $('#scene-tree').getBoundingClientRect().top;
   const max = $('#sidebar').getBoundingClientRect().bottom - top - 120;
   settings.treeH = Math.round(Math.max(60, Math.min(max, ev.clientY - top)));
 });
 splitter($('#split-console'), (ev) => {
-  const r = $('.left').getBoundingClientRect();
-  settings.consoleH = Math.round(Math.min(r.height - 80, Math.max(48, r.bottom - ev.clientY)));
+  const r = $('#sidebar').getBoundingClientRect();
+  settings.consoleH = Math.round(Math.min(r.height - 120, Math.max(48, r.bottom - ev.clientY)));
 });
 
 // Eliminar la geometría seleccionada (borra su sentencia del código)

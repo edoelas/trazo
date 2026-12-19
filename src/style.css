@@ -253,8 +253,16 @@ header {
     border-color: var(--line);
   }
 }
+/* activo (herramienta elegida, panel abierto, opción encendida): igual en toda la interfaz */
 .icon-btn[aria-pressed='true'] {
   background: var(--on-bg);
+  border-color: transparent;
+}
+.icon-btn[aria-pressed='true'] .ico {
+  color: var(--accent);
+}
+/* alto contraste: además, el borde (el fondo solo no basta) */
+:root[data-contrast='high'] .icon-btn[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
@@ -393,34 +401,9 @@ main > * {
 
 .left {
   display: grid;
-  grid-template-rows: var(--head-h) minmax(0, 1fr) 6px var(--console-h);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
-}
-.left > #code-head {
-  grid-row: 1;
-}
-.left > #editor {
-  grid-row: 2;
-}
-.left > #split-console {
-  grid-row: 3;
-}
-.left > #console-pane {
-  grid-row: 4;
-}
-#console-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--field);
-}
-#console-pane .pane-head {
-  border-top: var(--border-w) solid var(--line);
-}
-#console-pane #console {
-  flex: 1;
-  min-height: 0;
 }
 #kbd-toggle {
   display: none;
@@ -432,13 +415,6 @@ main > * {
     font-size: 16px !important;
     caret-color: transparent;
   }
-}
-.left.no-console {
-  grid-template-rows: var(--head-h) minmax(0, 1fr) 0 0;
-}
-.left.no-console #console-pane,
-.left.no-console #split-console {
-  display: none;
 }
 .right {
   position: relative;
@@ -589,8 +565,19 @@ main > * {
   padding: 4px 0;
   outline: none;
 }
-#split-tree {
+#split-tree,
+#split-console {
   flex: 0 0 6px;
+}
+
+/* ---- consola (al pie del lateral) ------------------------------------------------------ */
+
+#console-pane {
+  flex: 0 0 var(--console-h);
+}
+#console-pane #console {
+  flex: 1;
+  min-height: 0;
 }
 .tr-row {
   display: flex;
@@ -1169,7 +1156,6 @@ dialog::backdrop {
     display: flex !important;
   }
   .left {
-    --console-h: 110px !important;
     position: relative;
   }
 
@@ -1200,7 +1186,7 @@ dialog::backdrop {
     display: grid;
     position: absolute;
     right: 22px;
-    bottom: calc(var(--console-h) + 6px + 12px);
+    bottom: 18px;
     z-index: 6;
     width: 44px;
     height: 44px;

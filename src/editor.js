@@ -82,9 +82,19 @@ export function createEditor(container, value) {
     // en pantallas táctiles, un <textarea> clásico: el teclado virtual se controla mejor
     editContext: !TOUCH,
   });
+  useLF(editor.getModel());
   // táctil: tocar el código no abre el teclado (se abre con su botón)
   if (TOUCH) setTyping(editor, false);
   return editor;
+}
+
+/**
+ * Saltos de línea siempre \n: el código se analiza y se edita por
+ * desplazamientos. Sin esto, un código vacío toma el del sistema (\r\n en
+ * Windows) y un .js abierto, el que traiga.
+ */
+export function useLF(model) {
+  model.setEOL(monaco.editor.EndOfLineSequence.LF);
 }
 
 /** Tema y tamaño de letra del editor según los ajustes de apariencia. */
