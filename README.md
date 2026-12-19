@@ -635,19 +635,22 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Barra de herramientas configurable** (Ajustes → Barra de herramientas):
   muestra u oculta secciones enteras o botones sueltos; se recuerda. Los atajos
   funcionan aunque el botón esté oculto, y Ajustes siempre queda a la vista.
-- **Ventanas (escritorio)**: en el centro, **Código** y **Dibujo**, cada uno
-  con su cabecera (el dibujo indica su tamaño). A la derecha, el **lateral**
-  con los paneles abiertos apilados (**Escena** y **Detalles**) y, en el borde,
-  la **barra de actividad**: un botón por panel (Escena E, Detalles I,
-  Consola Ctrl+J), maximizar el dibujo (Mayús+F) y el menú **Disposición**.
-  La **consola** va bajo el código, con su cabecera (cuenta errores, avisos y
-  mensajes) y botón de cerrar. Todos los paneles se cierran con su ✕ y se
-  vuelven a abrir desde la barra. **Disposición** ofrece tres disposiciones
-  rápidas (*Dividido*, *Código*: sin lateral y más ancho para escribir,
-  *Diseño*: dibujo grande con los paneles) y **maximizar** el dibujo o el
-  código (también con doble clic en su cabecera o su botón; otra vez,
-  restaura) e **intercambiar** código y dibujo. Todo es redimensionable y se
-  recuerda.
+- **Ventanas (escritorio)**: en el centro, el espacio de trabajo: una cabecera
+  común con las pestañas de los dibujos, el tamaño del lienzo y un selector de
+  tres posiciones, y debajo **Código** y **Dibujo**. A la derecha, el **lateral**
+  con los paneles abiertos apilados (**Escena**, **Detalles** y **Consola**) y,
+  en el borde, la **barra de actividad**: un botón por panel (Escena E,
+  Detalles I, Consola Ctrl+J).
+  - El selector elige qué se ve: **solo el código**, **código y dibujo**
+    (uno junto al otro; el separador se arrastra y con doble clic los deja a
+    la mitad) o **solo el dibujo** (Mayús+F; otra vez, vuelve a los dos). Así
+    se trabaja, por ejemplo, solo con la Escena y el dibujo, y nunca quedan
+    ocultos los dos a la vez. Con el foco en el selector, ← y → cambian de modo.
+  - La **consola** va al pie del lateral, con su cabecera (cuenta errores,
+    avisos y mensajes) y botón de cerrar; en el móvil aparece en Detalles
+    cuando tiene algo que mostrar.
+  - Todos los paneles se cierran con su ✕ y se vuelven a abrir desde la barra.
+    Todo es redimensionable y se recuerda.
 
 | Atajo | Acción | Atajo | Acción |
 |---|---|---|---|
@@ -692,7 +695,11 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
 | `src/worker.js`, `src/runner.js` | Ejecución aislada, límite de tiempo, solo la última petición. |
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
-| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (el panel de detalles usa Tweakpane). |
+| `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
+| `src/docs.js` | Los dibujos de las pestañas: varios documentos en `localStorage` (sin DOM, se prueba con un almacén en memoria). |
+| `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |
+| `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
+| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (la geometría del panel de detalles usa Tweakpane). |
 
 ### Pensado para Lottie
 

@@ -23,37 +23,23 @@
     <header id="toolbar" role="toolbar" aria-label="Barra de herramientas"></header>
 
     <main>
+      <!-- cabecera común de código y dibujo: los dibujos abiertos y qué se ve -->
+      <div class="pane-head" id="work-head">
+        <div id="doc-tabs" role="tablist" aria-label="Dibujos"></div>
+        <button type="button" id="doc-new" class="icon-btn small" aria-haspopup="menu" aria-expanded="false" aria-label="Nuevo dibujo" data-tip="Nuevo dibujo: vacío o a partir de un ejemplo" data-key="Mayús+O" data-icon="plus"></button>
+        <span class="pane-info" id="view-info"></span>
+        <div id="work-mode" role="radiogroup" aria-label="Qué se ve">
+          <button type="button" role="radio" data-mode="code" aria-label="Solo el código" data-tip="Solo el código" data-icon="code"></button>
+          <button type="button" role="radio" data-mode="both" aria-label="Código y dibujo" data-tip="Código y dibujo, uno junto al otro" data-icon="splitView"></button>
+          <button type="button" role="radio" data-mode="view" aria-label="Solo el dibujo" data-tip="Solo el dibujo" data-key="Mayús+F" data-icon="image"></button>
+        </div>
+      </div>
       <section class="left" aria-label="Código">
-        <div class="pane-head area-head" id="code-head">
-          <span class="pane-title">Código</span>
-          <span class="pane-info" id="code-info"></span>
-          <span class="pane-actions">
-            <button type="button" class="icon-btn small max-btn" data-max="code" aria-label="Maximizar el código" data-tip="Maximizar el código" data-icon="maximize"></button>
-          </span>
-        </div>
         <div id="editor"></div>
-        <div id="split-console" class="splitter h" role="separator" aria-orientation="horizontal" aria-label="Redimensionar la consola"></div>
-        <div id="console-pane">
-          <div class="pane-head">
-            <span class="pane-title">Consola</span>
-            <span class="pane-info" id="console-info"></span>
-            <span class="pane-actions">
-              <button type="button" id="console-close" class="icon-btn small" aria-label="Cerrar la consola" data-tip="Cerrar la consola" data-key="Ctrl+J" data-icon="close"></button>
-            </span>
-          </div>
-          <div id="console"></div>
-        </div>
         <button id="kbd-toggle" type="button" class="icon-btn" aria-pressed="false" aria-label="Abrir el teclado" data-icon="keyboard"></button>
       </section>
       <div id="split" class="splitter v" role="separator" aria-orientation="vertical" aria-label="Redimensionar el editor"></div>
       <section class="right" aria-label="Dibujo">
-        <div class="pane-head area-head" id="view-head">
-          <span class="pane-title">Dibujo</span>
-          <span class="pane-info" id="view-info"></span>
-          <span class="pane-actions">
-            <button type="button" class="icon-btn small max-btn" data-max="view" aria-label="Maximizar el dibujo" data-tip="Maximizar el dibujo" data-key="Mayús+F" data-icon="maximize"></button>
-          </span>
-        </div>
         <div id="viewer"></div>
         <div id="draw-bar" role="group" aria-label="Trazo en curso" hidden>
           <span id="draw-count"></span>
@@ -90,7 +76,7 @@
             <dt>Supr</dt><dd>Borra lo seleccionado. Si lo dibujó una función tuya, borra la llamada; la función se conserva</dd>
             <dt>Alt</dt><dd>Invierte «Ajustar a rejilla» mientras lo pulsas</dd>
             <dt>Esc</dt><dd>Cancelar la herramienta o deseleccionar</dd>
-            <dt>Paneles</dt><dd>La barra del borde derecho abre y cierra Escena (E), Detalles (I) y Consola (Ctrl+J). Disposición: Dividido, Código o Diseño, intercambiar código y dibujo · Mayús+F o doble clic en una cabecera maximiza</dd>
+            <dt>Paneles</dt><dd>La barra del borde derecho abre y cierra Escena (E), Detalles (I) y Consola (Ctrl+J), todos en el lateral derecho. Arriba a la derecha eliges qué se ve: solo el código, código y dibujo (arrastra el separador; doble clic lo centra) o solo el dibujo (Mayús+F). Las pestañas de los dibujos están siempre a la vista</dd>
             <dt>Árbol de la escena</dt><dd>Los objetos agrupados por función, bucle y vuelta. Clic: seleccionar (un grupo resalta sus objetos) · doble clic o Intro: ir al código · flechas para moverse</dd>
             <dt>Cursor en el código</dt><dd>Resalta en naranja lo que genera esa línea</dd>
             <dt>Ctrl + Intro</dt><dd>Ejecutar</dd>

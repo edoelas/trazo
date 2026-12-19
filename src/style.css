@@ -237,6 +237,15 @@ header {
 .spacer {
   flex: 1;
 }
+/* pantallas medianas: botones de la barra algo más estrechos, para que quepa en una fila */
+@media (min-width: 761px) and (max-width: 1560px) {
+  header .tb-group .icon-btn {
+    width: calc(var(--btn) - 4px);
+  }
+  header .tb-sep {
+    margin: 4px 3px;
+  }
+}
 .icon-btn {
   width: var(--btn);
   height: var(--btn);
@@ -298,10 +307,11 @@ header {
 
 /* ---- disposición --------------------------------------------------------------- */
 /*
- * Escritorio: [código | visor] en el centro (se pueden intercambiar o maximizar
- * uno), a la derecha el lateral con los paneles abiertos (Escena, Detalles)
- * apilados y, en el borde, la barra de actividad que los muestra y oculta.
- * Las columnas las calcula applyLayout() (main.js) en --cols.
+ * Escritorio: en el centro, el espacio de trabajo: una cabecera común (pestañas
+ * de los dibujos y qué se ve) y debajo solo el código, código | dibujo o solo
+ * el dibujo; a la derecha el lateral con los paneles abiertos (Escena,
+ * Detalles, Consola) apilados y, en el borde, la barra de actividad que los
+ * muestra y oculta. Las columnas las calcula applyLayout() (main.js) en --cols.
  */
 
 main {
@@ -312,10 +322,14 @@ main {
   --head-h: calc(var(--btn) + 2px);
   display: grid;
   grid-template-columns: var(--cols, var(--left) 6px minmax(0, 1fr) 6px var(--details-w) var(--act-w));
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: var(--head-h) minmax(0, 1fr);
   min-height: 0;
 }
 @media (min-width: 761px) {
+main > #work-head {
+  grid-column: 1 / 4;
+  grid-row: 1;
+}
 main > .left {
   grid-column: 1;
 }
@@ -325,11 +339,10 @@ main > #split {
 main > .right {
   grid-column: 3;
 }
-main.swap > .left {
-  grid-column: 3;
-}
-main.swap > .right {
-  grid-column: 1;
+main > .left,
+main > #split,
+main > .right {
+  grid-row: 2;
 }
 main > #split-details {
   grid-column: 4;
@@ -340,24 +353,30 @@ main > #sidebar {
 main > #activity {
   grid-column: 6;
 }
-main.max-view > .left,
-main.max-code > .right,
-main.max-view > #split,
-main.max-code > #split,
+main > #split-details,
+main > #sidebar,
+main > #activity {
+  grid-row: 1 / 3;
+}
+main[data-work='view'] > .left,
+main[data-work='code'] > .right,
+main:not([data-work='both']) > #split,
 main.no-side > #sidebar,
 main.no-side > #split-details {
   display: none;
 }
-main > * {
-  grid-row: 1;
-}
   #sidebar.no-details #details,
   #sidebar.no-tree #tree-pane,
-  #sidebar.no-details #split-tree,
-  #sidebar.no-tree #split-tree {
+  #sidebar.no-console #console-pane,
+  #sidebar.no-tree #split-tree,
+  #sidebar.no-details.no-console #split-tree,
+  #sidebar.no-console #split-console,
+  #sidebar.no-tree.no-details #split-console {
     display: none;
   }
-  #sidebar.no-details #tree-pane {
+  /* el panel que crece: Detalles; si no está, la Escena; si tampoco, la Consola */
+  #sidebar.no-details #tree-pane,
+  #sidebar.no-details.no-tree #console-pane {
     flex: 1;
   }
 }
@@ -424,7 +443,7 @@ main > * {
 }
 .right #viewer {
   position: absolute;
-  inset: var(--head-h) 0 0 0;
+  inset: 0;
 }
 
 /* barra de actividad: un botón por panel, y la disposición */
@@ -435,22 +454,8 @@ main > * {
   gap: 4px;
   padding: 6px 0;
   border-left: var(--border-w) solid var(--line);
-  background: var(--panel-2);
+  background: var(--panel);
   min-height: 0;
-}
-#activity .act-sep {
-  width: 22px;
-  height: 1px;
-  margin: 4px 0;
-  background: var(--line);
-}
-#activity .act-spacer {
-  flex: 1;
-}
-#activity .icon-btn[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--on-bg);
-  box-shadow: inset -2px 0 0 var(--accent);
 }
 
 /* separadores arrastrables */
@@ -727,10 +732,9 @@ main > * {
   margin: 0;
 }
 
-/* ---- menú de ejemplos -------------------------------------------------------------- */
+/* ---- menús emergentes: «+» y opciones de las pestañas, disposición ------------------- */
 
-#examples-menu,
-#layout-menu {
+.pop-menu {
   position: fixed;
   z-index: 20;
   display: flex;
@@ -742,12 +746,10 @@ main > * {
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
-#examples-menu[hidden],
-#layout-menu[hidden] {
+.pop-menu[hidden] {
   display: none;
 }
-#examples-menu button,
-#layout-menu button {
+.pop-menu button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -761,15 +763,12 @@ main > * {
   text-align: left;
   cursor: pointer;
 }
-#examples-menu button span,
-#layout-menu button span {
+.pop-menu button span {
   color: var(--muted);
   font-size: 0.9em;
 }
-#examples-menu button:hover,
-#examples-menu button:focus-visible,
-#layout-menu button:hover,
-#layout-menu button:focus-visible {
+.pop-menu button:hover,
+.pop-menu button:focus-visible {
   background: var(--hover);
   outline: none;
 }
@@ -1082,18 +1081,6 @@ dialog::backdrop {
 /* ---- móvil: un panel a la vez -------------------------------------------------------- */
 
 
-#layout-menu {
-  width: 300px;
-}
-#layout-menu hr {
-  margin: 4px 6px;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-#layout-menu button[aria-checked='true'] b::after {
-  content: ' ✓';
-  color: var(--accent);
-}
 #console-info.has-error {
   color: var(--error);
 }
@@ -1126,12 +1113,20 @@ dialog::backdrop {
     margin: 4px 3px;
   }
 
+  /* la cabecera común (pestañas de los dibujos) arriba; debajo, el panel elegido */
   main {
     grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
   main > * {
+    grid-area: 2 / 1;
+  }
+  main > #work-head {
     grid-area: 1 / 1;
+  }
+  main[data-pane='details'] > #work-head,
+  #work-head > #work-mode {
+    display: none;
   }
   main .splitter {
     display: none !important;
@@ -1156,26 +1151,15 @@ dialog::backdrop {
 
   /* Código: el dibujo arriba y el código en la mitad de abajo */
   main[data-pane='code'] {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
   main[data-pane='code'] .right {
     display: block !important;
-    grid-area: 1 / 1;
+    grid-area: 2 / 1;
   }
   main[data-pane='code'] .left {
-    grid-area: 2 / 1;
+    grid-area: 3 / 1;
     border-top: var(--border-w) solid var(--line);
-    --console-h: 72px !important;
-  }
-  /* la consola, en su fila (el separador está oculto); en la vista partida solo si tiene algo */
-  .left {
-    grid-template-rows: 0 minmax(0, 1fr) 0 var(--console-h);
-  }
-  main[data-pane='code'] .left:not(.has-logs) {
-    --console-h: 0px !important;
-  }
-  main[data-pane='code'] .left:not(.has-logs) #console-pane {
-    display: none;
   }
   main[data-pane='code'] #kbd-toggle {
     display: grid;
@@ -1203,39 +1187,30 @@ dialog::backdrop {
     display: none;
   }
   body.kbd main[data-pane='code'] {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
-  }
-  body.kbd main[data-pane='code'] .left {
-    grid-template-rows: 0 minmax(0, 1fr) 0 0;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 2fr);
   }
   body.kbd main[data-pane='code'] #kbd-toggle {
     bottom: 12px;
-  }
-  body.kbd main[data-pane='code'] .left #console-pane,
-  body.kbd main[data-pane='code'] .left #split-console {
-    display: none;
   }
   #details-close,
   #tree-close {
     display: none;
   }
-  /* sin cabeceras de zona ni barra de actividad: las pestañas de abajo hacen ese papel */
-  main {
-    --head-h: 0px;
-  }
-  #sidebar {
-    --head-h: calc(var(--btn) + 2px);
-  }
-  .area-head,
-  #console-pane .pane-head,
+  /* sin barra de actividad: las pestañas de abajo hacen ese papel */
   #activity {
     display: none !important;
   }
-  .left.no-console {
-    grid-template-rows: 0 minmax(0, 1fr) 0 0;
-  }
   #tree-pane {
     flex: 0 0 38%;
+  }
+  /* en Detalles, la consola solo aparece si tiene algo que decir */
+  #console-pane {
+    flex: 0 0 120px;
+    border-top: var(--border-w) solid var(--line);
+  }
+  #sidebar:not(.has-logs) #console-pane,
+  #console-close {
+    display: none;
   }
 
   #mobile-tabs {
@@ -2332,176 +2307,245 @@ dialog::backdrop {
   }
 }
 
-/* Nombre del dibujo (junto a «Trazo») y menú Mis dibujos */
-.doc-name {
-  max-width: 14em;
-  overflow: hidden;
-  margin: 0 6px 0 -4px;
-  padding: 3px 8px;
-  border: var(--border-w) solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  cursor: pointer;
+.insp-scope i {
+  font-style: normal;
+  font-size: 1.1em;
+  line-height: 1;
 }
-.doc-name:hover,
-.doc-name:focus-visible {
-  border-color: var(--line);
-  color: var(--text);
+
+/* ---- cabecera del espacio de trabajo: pestañas de los dibujos y qué se ve ---------- */
+
+#work-head {
+  gap: 0;
+  padding: 0 6px 0 0;
+  background: var(--panel-2);
 }
-#docs-menu {
-  position: fixed;
-  z-index: 30;
+#work-head > .pane-info {
+  flex: 1;
+  padding: 0 10px;
+  text-align: right;
+  font-size: 12px;
+}
+#work-head > .pane-info::before {
+  content: none;
+}
+/* pestañas como las de un editor: a ras, separadas por una línea fina; la
+   abierta lleva una raya de acento arriba y el fondo del editor */
+#doc-tabs {
   display: flex;
-  flex-direction: column;
-  width: 340px;
-  max-width: calc(100vw - 8px);
-  max-height: min(70vh, 560px);
-  padding: 8px;
-  background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-#docs-menu[hidden] {
+#doc-tabs::-webkit-scrollbar {
   display: none;
 }
-#docs-menu .dm-head {
+.doc-tab {
+  position: relative;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 2px 4px 6px;
-}
-#docs-menu .dm-head span {
-  color: var(--muted);
-  font-size: 12px;
-}
-#docs-menu .dm-tools {
-  display: flex;
-  gap: 4px;
-  padding-bottom: 6px;
-  border-bottom: var(--border-w) solid var(--line);
-}
-#docs-menu .dm-tools button,
-#docs-menu .dm-undo button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 5px 6px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 6px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-#docs-menu .dm-tools .ico,
-#docs-menu .dm-undo .ico,
-#docs-menu .dm-act .ico {
-  width: 16px;
-  height: 16px;
-}
-#docs-menu .dm-tools button:hover,
-#docs-menu .dm-undo button:hover {
-  background: var(--hover);
-}
-#docs-menu .dm-undo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--on-bg);
-  font-size: 12px;
-}
-#docs-menu .dm-undo button {
   flex: 0 0 auto;
-  margin-left: auto;
-}
-#docs-menu .dm-list {
-  margin: 6px 0 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-#docs-menu .dm-row {
-  display: flex;
   align-items: center;
-  gap: 2px;
-  border-radius: 6px;
-}
-#docs-menu .dm-row.cur {
-  background: var(--on-bg);
-}
-#docs-menu .dm-open {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  gap: 6px;
+  max-width: 14em;
+  padding: 0 6px 0 12px;
+  border-right: var(--border-w) solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
   cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition: color 0.12s, background-color 0.12s;
 }
-#docs-menu .dm-open b {
-  max-width: 100%;
+.doc-tab .dt-ico {
+  display: grid;
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+.doc-tab .dt-ico .ico {
+  width: 14px;
+  height: 14px;
+}
+.doc-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.doc-tab.cur {
+  background: var(--panel);
+  color: var(--text);
+}
+.doc-tab.cur .dt-ico {
+  color: var(--accent);
+  opacity: 1;
+}
+.doc-tab.cur::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--accent);
+}
+/* la abierta tapa la línea de la cabecera: queda unida a lo de debajo */
+.doc-tab.cur::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-1 * var(--border-w));
+  height: var(--border-w);
+  background: var(--panel);
+}
+.doc-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.dt-name {
   overflow: hidden;
-  font-weight: 500;
-  white-space: nowrap;
   text-overflow: ellipsis;
 }
-#docs-menu .dm-open span {
-  color: var(--muted);
-  font-size: 11px;
-}
-#docs-menu .dm-open:hover,
-#docs-menu .dm-open:focus-visible {
-  background: var(--hover);
-  outline: none;
-}
-#docs-menu .dm-act {
-  flex: 0 0 auto;
-  padding: 5px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-#docs-menu .dm-act:hover,
-#docs-menu .dm-act:focus-visible {
-  background: var(--hover);
-  color: var(--text);
-}
-#docs-menu .dm-act.dm-confirm,
-#docs-menu .dm-act.dm-confirm:hover,
-#docs-menu .dm-act.dm-confirm:focus-visible {
-  padding: 4px 8px;
-  background: var(--error);
-  color: #fff;
-  font: inherit;
-  font-size: 12px;
-}
-#docs-menu .dm-input {
-  flex: 1;
+.dt-input {
+  width: 9em;
   min-width: 0;
-  margin: 3px 4px;
-  padding: 4px 6px;
+  padding: 2px 4px;
   border: var(--border-w) solid var(--accent);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--field);
   color: var(--text);
   font: inherit;
 }
+.dt-close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+.dt-close .ico {
+  width: 13px;
+  height: 13px;
+}
+.doc-tab.cur .dt-close,
+.doc-tab:hover .dt-close,
+.dt-close:focus-visible {
+  opacity: 0.75;
+}
+.dt-close:hover {
+  background: var(--hover);
+  opacity: 1;
+}
+#doc-new {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-left: 4px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+#doc-new .ico {
+  width: 15px;
+  height: 15px;
+}
+#doc-new:hover,
+#doc-new[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (hover: none) {
+  .dt-close {
+    opacity: 0.6;
+  }
+}
+
+/* qué se ve: solo el código, los dos o solo el dibujo (botones unidos) */
+#work-mode {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: var(--border-w) solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+#work-mode button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+#work-mode button .ico {
+  width: 16px;
+  height: 16px;
+}
+#work-mode button:hover {
+  color: var(--text);
+}
+#work-mode button[aria-checked='true'] {
+  background: var(--on-bg);
+  color: var(--accent);
+}
+#work-mode button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* menús emergentes */
+.pop-menu {
+  max-height: min(75vh, 640px);
+  overflow-y: auto;
+}
+.pop-menu .menu-label {
+  padding: 8px 10px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pop-menu .menu-sep {
+  margin: 5px 4px;
+  border-top: var(--border-w) solid var(--line);
+}
+#tab-menu {
+  min-width: 12em;
+}
+#tab-menu button {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+#tab-menu b {
+  font-weight: 400;
+}
+#tab-menu .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+/* botón dentro del aviso de la barra de estado («Recuperar») */
+.hint-act {
+  margin-left: 4px;
+  padding: 0 6px;
+  border: var(--border-w) solid currentColor;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hint-act:hover {
+  background: var(--hover);
+}
+

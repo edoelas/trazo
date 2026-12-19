@@ -850,36 +850,64 @@ await page.waitForTimeout(100);
   if (shots) await page.screenshot({ path: `${shots}/9-arbol.png` });
 }
 
-// 20. Disposición: maximizar, intercambiar y disposiciones rápidas
+// 20. Espacio de trabajo: una cabecera común (pestañas) y qué se ve: código, los dos o dibujo
 {
   const box = async (sel) => page.locator(sel).boundingBox();
+  const vis = (sel) => page.isVisible(sel);
+  const mode = () => page.$eval('main', (m) => m.dataset.work);
+  ok(!(await page.$('#act-max, #act-layout, #layout-menu, .min-btn, .max-btn, .area-strip')), 'sin botones de plegar ni maximizar por zona ni franjas');
+  ok((await page.$$('#work-mode [data-mode]')).length === 3 && (await page.getAttribute('#work-mode [data-mode="both"]', 'aria-checked')) === 'true', 'el selector tiene tres modos y empieza en «Código y dibujo»');
+  const head = await box('#work-head');
+  const ed = await box('#editor');
+  const vw0 = await box('#viewer');
+  ok(head.x <= ed.x + 1 && head.x + head.width >= vw0.x + vw0.width - 1, 'la cabecera común abarca el código y el dibujo');
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('Shift+F');
   await page.waitForTimeout(200);
   const vw = (await box('#viewer')).width;
-  ok(!(await page.isVisible('#editor')) && !(await page.isVisible('#sidebar')) && vw > 1000, `Mayús+F maximiza el dibujo (${Math.round(vw)} px)`);
-  await page.click('#view-head .max-btn');
+  ok((await mode()) === 'view' && !(await vis('#editor')) && (await vis('#sidebar')) && vw > 700, `Mayús+F deja solo el dibujo, con el lateral (${Math.round(vw)} px)`);
+  ok(await vis('#doc-tabs .doc-tab.cur'), 'con el código oculto, las pestañas de los dibujos siguen a la vista');
+  await page.keyboard.press('Shift+F');
   await page.waitForTimeout(200);
-  ok((await page.isVisible('#editor')) && (await page.isVisible('#sidebar')), 'restaurar vuelve a la disposición');
-  await page.dblclick('#code-head .pane-title');
+  ok((await mode()) === 'both' && (await vis('#editor')) && (await vis('#viewer')), 'Mayús+F otra vez vuelve a los dos');
+  await page.click('#work-mode [data-mode="code"]');
   await page.waitForTimeout(200);
-  ok(!(await page.isVisible('#viewer')) && (await page.isVisible('#editor')), 'doble clic en la cabecera maximiza el código');
-  await page.dblclick('#code-head .pane-title');
-  await page.click('#act-layout');
-  await page.click('[data-layout="swap"]');
+  ok(!(await vis('#viewer')) && (await vis('#editor')) && (await box('#editor')).width > 700, 'solo el código');
+  // cambiar de dibujo con el código oculto
+  await page.click('#work-mode [data-mode="view"]');
   await page.waitForTimeout(200);
-  ok((await box('#viewer')).x < (await box('#editor')).x, 'intercambiar: el dibujo pasa a la izquierda');
-  await page.click('#act-layout');
-  await page.click('[data-layout="swap"]');
-  await page.click('#act-layout');
-  await page.click('[data-layout="code"]');
+  const other = await page.$('#doc-tabs .doc-tab:not(.cur)');
+  if (other) {
+    const name = await other.textContent();
+    await other.click();
+    await settle();
+    ok((await page.textContent('#doc-tabs .doc-tab.cur')) === name, 'se cambia de dibujo desde las pestañas con solo el dibujo a la vista');
+    await page.click('#doc-tabs .doc-tab:not(.cur)');
+    await settle();
+  }
+  await page.click('#work-mode [data-mode="both"]');
   await page.waitForTimeout(200);
-  ok(!(await page.isVisible('#sidebar')) && (await box('#editor')).width > (await box('#viewer')).width, 'disposición «Código»: sin lateral y más sitio para el código');
-  await page.click('#act-layout');
-  ok((await page.getAttribute('[data-layout="code"]', 'aria-checked')) === 'true', 'el menú marca la disposición actual');
-  await page.click('[data-layout="split"]');
+  // flechas dentro del selector
+  await page.focus('#work-mode [data-mode="both"]');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  ok((await mode()) === 'view', 'las flechas cambian de modo en el selector');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(150);
+  // doble clic en el separador: mitad y mitad
+  const sp = await box('#split');
+  await page.mouse.dblclick(sp.x + sp.width / 2, sp.y + sp.height / 2);
   await page.waitForTimeout(200);
-  ok((await page.isVisible('#sidebar')) && (await page.isVisible('#scene-tree')) && (await page.isVisible('#console')), 'disposición «Dividido»: todo a la vista');
+  const e2 = await box('#editor');
+  const v2 = await box('#viewer');
+  ok(Math.abs(e2.width - v2.width) < 12, `doble clic en el separador los deja a la mitad (${Math.round(e2.width)} y ${Math.round(v2.width)})`);
+  // Escena y dibujo sin código
+  await page.click('#work-mode [data-mode="view"]');
+  await page.waitForTimeout(200);
+  ok((await vis('#scene-tree')) && (await vis('#viewer')) && !(await vis('#editor')), 'solo la escena y el dibujo a la vista');
+  await page.click('#work-mode [data-mode="both"]');
+  await page.waitForTimeout(200);
+  ok((await vis('#editor')) && (await vis('#scene-tree')) && (await vis('#console')), 'todo vuelve a la vista');
   if (shots) await page.screenshot({ path: `${shots}/10-disposicion.png` });
 }
 

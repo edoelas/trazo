@@ -1033,13 +1033,23 @@ const settings = {
   consoleH: 140,
   tree: true, // panel Escena abierto
   treeH: 240,
-  max: null, // null | 'view' | 'code': zona maximizada
-  swap: false, // visor a la izquierda y código a la derecha
+  work: 'both', // qué se ve en el centro: 'code' | 'both' (código y dibujo) | 'view'
   tbHidden: ['insert'], // grupos y botones ocultos de la barra (el menú Insertar sobra con las herramientas)
   variants: {}, // forma elegida en cada botón con desplegable (círculo: centro, tres puntos…)
   ...safeJSON(store.get('trazo.view')), // versión anterior
   ...safeJSON(store.get(SETTINGS_KEY)),
 };
+// antes el tema por defecto era «oscuro» y se guardaba con cualquier ajuste: si no se eligió, sigue al sistema
+if (!settings.themeChosen) settings.theme = 'system';
+// antes cada zona se plegaba o maximizaba por separado: ahora, un solo modo
+if ('max' in settings || 'minCode' in settings || 'minView' in settings) {
+  if (settings.max === 'view' || settings.minCode) settings.work = 'view';
+  else if (settings.max === 'code' || settings.minView) settings.work = 'code';
+  delete settings.max;
+  delete settings.minCode;
+  delete settings.minView;
+}
+if (!['code', 'both', 'view'].includes(settings.work)) settings.work = 'both';
 const saveSettings = () => store.set(SETTINGS_KEY, JSON.stringify(settings));
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1079,75 +1089,54 @@ function applyAppearance() {
 }
 systemDark.addEventListener('change', () => settings.theme === 'system' && applyAppearance());
 
-// Disposición de escritorio: [código | visor] (o al revés), el lateral con los
-// paneles abiertos y la barra de actividad. En el móvil manda el CSS (pestañas).
+// Disposición de escritorio: el espacio de trabajo (una cabecera con los dibujos
+// y, debajo, solo el código, código | dibujo o solo el dibujo), el lateral con
+// los paneles abiertos y la barra de actividad. En el móvil manda el CSS (pestañas).
 function applyLayout() {
   const main = $('main');
-  const max = settings.max;
-  const side = !max && (settings.tree || settings.details);
+  const work = settings.work;
+  const side = settings.tree || settings.details || settings.console;
   main.style.setProperty('--left', settings.leftPct + '%');
   main.style.setProperty('--details-w', settings.detailsW + 'px');
   main.style.setProperty('--console-h', settings.consoleH + 'px');
-  const code = max === 'view' ? '0' : max === 'code' ? 'minmax(0, 1fr)' : 'var(--left)';
-  const view = max === 'code' ? '0' : 'minmax(0, 1fr)';
-  const split = max ? '0' : '6px';
-  const cols = settings.swap ? [view, split, code] : [code, split, view];
-  main.style.setProperty('--cols', [...cols, side ? '6px' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
-  main.classList.toggle('swap', !!settings.swap);
-  main.classList.toggle('max-view', max === 'view');
-  main.classList.toggle('max-code', max === 'code');
+  const FILL = 'minmax(0, 1fr)';
+  const code = work === 'view' ? '0' : work === 'code' ? FILL : 'var(--left)';
+  const view = work === 'code' ? '0' : FILL;
+  const split = work === 'both' ? '6px' : '0';
+  main.style.setProperty('--cols', [code, split, view, side ? '6px' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
+  main.dataset.work = work;
   main.classList.toggle('no-side', !side);
   const sb = $('#sidebar');
   sb.style.setProperty('--tree-h', settings.treeH + 'px');
   sb.classList.toggle('no-tree', !settings.tree);
   sb.classList.toggle('no-details', !settings.details);
-  for (const b of document.querySelectorAll('.max-btn')) {
-    const on = max === b.dataset.max;
-    const what = b.dataset.max === 'view' ? 'el dibujo' : 'el código';
-    b.innerHTML = icon(on ? 'restore' : 'maximize');
-    b.dataset.tip = on ? 'Restaurar la disposición' : `Maximizar ${what}`;
-    b.setAttribute('aria-label', b.dataset.tip);
-    b.setAttribute('aria-pressed', String(on));
-  }
-  const am = document.getElementById('act-max');
-  if (am) {
-    am.innerHTML = icon(max ? 'restore' : 'maximize');
-    am.dataset.tip = max ? 'Restaurar la disposición' : 'Maximizar el dibujo';
-    am.setAttribute('aria-label', am.dataset.tip);
-  }
-  if (typeof sceneTree !== 'undefined') requestAnimationFrame(() => sceneTree.render());
-  $('.left').classList.toggle('no-console', !settings.console);
+  sb.classList.toggle('no-console', !settings.console);
+  for (const b of document.querySelectorAll('#work-mode [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === work));
+  requestAnimationFrame(() => sceneTree.render());
   syncToolbar();
 }
 
-/** Mostrar u ocultar un panel (Escena, Detalles, Consola); con una zona maximizada, se restaura. */
+/** Mostrar u ocultar un panel (Escena, Detalles, Consola). */
 function setPanel(key, open) {
   settings[key] = open;
-  if (open && key !== 'console') settings.max = null;
-  if (open && key === 'console' && settings.max === 'view') settings.max = null;
   saveSettings();
   applyLayout();
 }
 
-/** Maximizar el código o el dibujo (otra vez: volver). */
-function toggleMax(which) {
-  settings.max = settings.max === which ? null : which;
-  saveSettings();
-  applyLayout();
-  if (which === 'view' || !settings.max) requestAnimationFrame(() => viewer.fit());
-}
-
-// Disposiciones rápidas
-const LAYOUTS = {
-  split: { label: 'Dividido', text: 'Código y dibujo a partes iguales, con Escena, Detalles y Consola', set: { leftPct: 44, tree: true, details: true, console: true } },
-  code: { label: 'Código', text: 'Más sitio para escribir: sin paneles laterales', set: { leftPct: 62, tree: false, details: false, console: true } },
-  design: { label: 'Diseño', text: 'Dibujo grande con Escena y Detalles; el código, estrecho', set: { leftPct: 28, tree: true, details: true, console: false } },
-};
-function applyPreset(id) {
-  Object.assign(settings, LAYOUTS[id].set, { max: null });
+/** Tras cambiar el tamaño de las zonas, el dibujo se vuelve a encuadrar. */
+function relayout() {
   saveSettings();
   applyLayout();
   requestAnimationFrame(() => viewer.fit());
+}
+
+/** Qué se ve en el centro: 'code', 'both' o 'view'. */
+function setWork(mode) {
+  if (settings.work === mode) return;
+  settings.work = mode;
+  relayout();
+  // el editor vuelve a medir su sitio al aparecer
+  if (mode !== 'view') requestAnimationFrame(() => editor.layout());
 }
 
 function applyViewOptions() {
@@ -1389,14 +1378,14 @@ const TOOLBAR = [
 ];
 // Barra de actividad (borde derecho): paneles y disposición
 const ACTIVITY = [
-  { id: 'toggle-tree', icon: 'tree', label: 'Escena: árbol de objetos', key: 'E', pressed: () => settings.tree && !settings.max, run: () => (isMobile() ? setPane('details') : setPanel('tree', !(settings.tree && !settings.max))) },
+  { id: 'toggle-tree', icon: 'tree', label: 'Escena: árbol de objetos', key: 'E', pressed: () => settings.tree, run: () => (isMobile() ? setPane('details') : setPanel('tree', !settings.tree)) },
   {
     id: 'toggle-details',
     icon: 'details',
     label: 'Detalles del objeto seleccionado',
     key: 'I',
-    pressed: () => settings.details && !settings.max,
-    run: () => (isMobile() ? setPane(pane === 'details' ? 'view' : 'details') : setPanel('details', !(settings.details && !settings.max))),
+    pressed: () => settings.details,
+    run: () => (isMobile() ? setPane(pane === 'details' ? 'view' : 'details') : setPanel('details', !settings.details)),
   },
   {
     id: 'toggle-console',
@@ -1404,28 +1393,25 @@ const ACTIVITY = [
     label: 'Consola',
     key: `${MOD}+J`,
     match: (e) => (e.ctrlKey || e.metaKey) && e.code === 'KeyJ',
-    pressed: () => settings.console && settings.max !== 'view',
-    run: () => setPanel('console', !(settings.console && settings.max !== 'view')),
+    pressed: () => settings.console,
+    run: () => setPanel('console', !settings.console),
   },
-  'spacer',
-  {
-    id: 'act-max',
-    icon: 'maximize',
-    label: 'Maximizar el dibujo',
-    key: 'Mayús+F',
-    match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyF',
-    pressed: () => !!settings.max,
-    run: () => (settings.max ? toggleMax(settings.max) : toggleMax('view')),
-  },
-  { id: 'act-layout', icon: 'layout', label: 'Disposición', pressed: () => !$('#layout-menu').hidden, run: () => toggleLayoutMenu() },
 ];
-$('#activity').innerHTML = ACTIVITY.map((a) =>
-  a === 'spacer'
-    ? '<span class="act-spacer"></span>'
-    : `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
+$('#activity').innerHTML = ACTIVITY.map(
+  (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
 ).join('');
 
-const ACTIONS = [...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a]))), ...ACTIVITY.filter((a) => a !== 'spacer')];
+// Atajos sin botón propio en las barras: maximizar el dibujo (también en su
+// cabecera) y el «+» de las pestañas del código
+const EXTRA_ACTIONS = [
+  { id: 'work-view', label: 'Solo el dibujo (otra vez: código y dibujo)', key: 'Mayús+F', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyF', run: () => setWork(settings.work === 'view' ? 'both' : 'view') },
+  { id: 'doc-new', label: 'Nuevo dibujo: vacío o a partir de un ejemplo', key: 'Mayús+O', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyO', run: () => toggleNewMenu() },
+];
+const ACTIONS = [
+  ...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a]))),
+  ...ACTIVITY,
+  ...EXTRA_ACTIONS,
+];
 
 // La barra se pinta según los ajustes: settings.tbHidden guarda los grupos y
 // botones ocultos (así los botones nuevos aparecen sin tocar nada). Los atajos
@@ -1529,7 +1515,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!variantMenu.hidden && !variantMenu.contains(e.target) && !e.target.closest('[data-more]')) closeVariantMenu();
 });
 window.addEventListener('resize', closeVariantMenu);
-for (const a of ACTIVITY) if (a !== 'spacer') $('#' + a.id).addEventListener('click', () => a.run());
+for (const a of ACTIVITY) $('#' + a.id).addEventListener('click', () => a.run());
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 
 function syncToolbar() {
@@ -1607,79 +1593,25 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', hideTip);
 document.addEventListener('pointerdown', hideTip);
 
-// Panel de detalles: se abre al seleccionar, se puede plegar
 // Columna de detalles a la derecha: se abre al seleccionar, se puede cerrar
 function openDetails(open) {
-  // con una zona maximizada, seleccionar no deshace la disposición
-  if (open && settings.max) return;
   if (settings.details === open) return;
   setPanel('details', open);
 }
 $('#details-close').addEventListener('click', () => (isMobile() ? setPane('view') : setPanel('details', false)));
 $('#tree-close').addEventListener('click', () => setPanel('tree', false));
 $('#console-close').addEventListener('click', () => setPanel('console', false));
-for (const b of document.querySelectorAll('.max-btn')) b.addEventListener('click', () => toggleMax(b.dataset.max));
-for (const h of document.querySelectorAll('.area-head')) {
-  h.addEventListener('dblclick', (e) => {
-    if (!e.target.closest('button')) toggleMax(h.id === 'code-head' ? 'code' : 'view');
-  });
-}
-
-// Menú de disposición (desde la barra de actividad)
-const layoutMenu = $('#layout-menu');
-function renderLayoutMenu() {
-  const cur = Object.keys(LAYOUTS).find((k) => !settings.max && Object.entries(LAYOUTS[k].set).every(([key, v]) => settings[key] === v));
-  const item = (id, label, text, checked) =>
-    `<button type="button" role="menuitemradio" aria-checked="${!!checked}" data-layout="${id}"><b>${label}</b><span>${text}</span></button>`;
-  layoutMenu.innerHTML =
-    Object.entries(LAYOUTS).map(([id, l]) => item(id, l.label, l.text, id === cur)).join('') +
-    '<hr />' +
-    item('max-view', settings.max === 'view' ? 'Restaurar el dibujo' : 'Maximizar el dibujo', 'Solo el dibujo · Mayús+F o doble clic en su cabecera', settings.max === 'view') +
-    item('max-code', settings.max === 'code' ? 'Restaurar el código' : 'Maximizar el código', 'Solo el código · doble clic en su cabecera', settings.max === 'code') +
-    item('swap', 'Intercambiar código y dibujo', settings.swap ? 'Ahora: dibujo a la izquierda' : 'Ahora: código a la izquierda', settings.swap);
-}
-function toggleLayoutMenu(show = layoutMenu.hidden) {
-  layoutMenu.hidden = !show;
-  if (show) {
-    renderLayoutMenu();
-    const r = $('#act-layout').getBoundingClientRect();
-    layoutMenu.style.left = Math.max(8, r.left - layoutMenu.offsetWidth - 8) + 'px';
-    layoutMenu.style.top = Math.max(8, Math.min(window.innerHeight - layoutMenu.offsetHeight - 8, r.bottom - layoutMenu.offsetHeight)) + 'px';
-    layoutMenu.querySelector('button').focus();
-  }
-  syncToolbar();
-}
-layoutMenu.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-layout]');
-  if (!b) return;
-  const id = b.dataset.layout;
-  if (LAYOUTS[id]) applyPreset(id);
-  else if (id === 'max-view') toggleMax('view');
-  else if (id === 'max-code') toggleMax('code');
-  else if (id === 'swap') {
-    settings.swap = !settings.swap;
-    saveSettings();
-    applyLayout();
-  }
-  toggleLayoutMenu(false);
-});
-layoutMenu.addEventListener('keydown', (e) => {
-  const items = [...layoutMenu.querySelectorAll('button')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') {
-    toggleLayoutMenu(false);
-    $('#act-layout').focus();
-  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
-  } else return;
-  e.stopPropagation();
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!layoutMenu.hidden && !e.target.closest('#layout-menu, #act-layout')) toggleLayoutMenu(false);
+for (const b of document.querySelectorAll('#work-mode [data-mode]')) b.addEventListener('click', () => setWork(b.dataset.mode));
+// flechas dentro del selector (es un grupo de opciones)
+$('#work-mode').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const modes = ['code', 'both', 'view'];
+  const i = (modes.indexOf(settings.work) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+  setWork(modes[i]);
+  $(`#work-mode [data-mode="${modes[i]}"]`).focus();
+  e.preventDefault();
 });
 
-// Ayuda rápida
 // Menú «Insertar»: componentes de la biblioteca listos para usar. Se insertan
 // detrás de la línea del cursor, centrados en lo que se ve del dibujo, y quedan
 // seleccionados para ajustarlos en el visor o en Detalles.
@@ -2232,7 +2164,7 @@ async function saveFile(blob, filename) {
 applyAppearance();
 applyViewOptions();
 
-// Separadores arrastrables (editor | visor | detalles, y editor / consola)
+// Separadores arrastrables (editor | visor | lateral, y escena / detalles / consola)
 function splitter(el, onMove) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -2255,8 +2187,15 @@ function splitter(el, onMove) {
 splitter($('#split'), (ev) => {
   const r = $('main').getBoundingClientRect();
   // ancho del código: desde el borde exterior de su zona hasta el puntero
-  const w = settings.swap ? $('.left').getBoundingClientRect().right - ev.clientX : ev.clientX - r.left;
+  const w = ev.clientX - r.left;
   settings.leftPct = Math.min(75, Math.max(15, (w / r.width) * 100));
+});
+// doble clic en el separador: mitad y mitad
+$('#split').addEventListener('dblclick', () => {
+  const m = $('main').getBoundingClientRect();
+  const center = ($('.left').getBoundingClientRect().left + $('.right').getBoundingClientRect().right) / 2;
+  settings.leftPct = ((center - m.left) / m.width) * 100;
+  relayout();
 });
 splitter($('#split-details'), (ev) => {
   const r = $('main').getBoundingClientRect();

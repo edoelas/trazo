@@ -43,11 +43,11 @@ import circleIcon from '@phosphor-icons/core/regular/circle.svg?raw';
 import square from '@phosphor-icons/core/regular/square.svg?raw';
 import hash from '@phosphor-icons/core/regular/hash.svg?raw';
 
-import maximize from '@phosphor-icons/core/regular/corners-out.svg?raw';
-import restore from '@phosphor-icons/core/regular/corners-in.svg?raw';
-import layout from '@phosphor-icons/core/regular/layout.svg?raw';
-import swap from '@phosphor-icons/core/regular/swap.svg?raw';
+import splitView from '@phosphor-icons/core/regular/square-split-horizontal.svg?raw';
 import plusSquare from '@phosphor-icons/core/regular/plus-square.svg?raw';
+import plus from '@phosphor-icons/core/regular/plus.svg?raw';
+import paintBucket from '@phosphor-icons/core/regular/paint-bucket.svg?raw';
+import penNib from '@phosphor-icons/core/regular/pen-nib.svg?raw';
 import star from '@phosphor-icons/core/regular/star.svg?raw';
 import hexagon from '@phosphor-icons/core/regular/hexagon.svg?raw';
 import textbox from '@phosphor-icons/core/regular/textbox.svg?raw';
@@ -117,7 +117,7 @@ const CONS_ICONS = {
   alignOutside: sv('<rect class="a" x="44" y="44" width="168" height="168" stroke-width="40" stroke-linejoin="miter"/><rect x="64" y="64" width="128" height="128" stroke-width="10" stroke-linejoin="miter"/>'),
 };
 
-const ICONS = { ...CONS_ICONS, rectSharp, rectRound, textbox, ellipse, insert: plusSquare, star, hexagon, warning, info, goto: arrowLine, maximize, restore, layout, swap, fn: fnIcon, repeat, tree, textT, bezier, paint, circle: circleIcon, square, hash, constrain: compassTool, lock, ruler, keyboard, books, code, image, play, lightning, cursor, point, line, polyline, polygon, fit, grid, snap, eye, download, console, details, help, book, gear, sun, moon, contrast, text, close, trash, folder: folderOpen, pencil, copy: copyIcon, filePlus, upload, undo: undoIcon };
+const ICONS = { ...CONS_ICONS, rectSharp, rectRound, textbox, ellipse, insert: plusSquare, plus, splitView, fillTool: paintBucket, strokeTool: penNib, star, hexagon, warning, info, goto: arrowLine, fn: fnIcon, repeat, tree, textT, bezier, paint, circle: circleIcon, square, hash, constrain: compassTool, lock, ruler, keyboard, code, image, play, lightning, cursor, point, line, polyline, polygon, fit, grid, snap, eye, download, console, details, help, book, gear, sun, moon, contrast, text, close, trash, pencil, copy: copyIcon };
 
 export function icon(name) {
   const svg = ICONS[name];
