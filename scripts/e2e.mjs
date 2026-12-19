@@ -408,9 +408,17 @@ await settle();
 let b = await page.evaluate(() => window.__trazo.run.scene.bounds);
 ok(b.x === 80 && b.y === 30 && b.w === 240 && b.h === 140, `sin size(): documento = contenido + margen 20 (${JSON.stringify(b)})`);
 await page.click('#settings');
+await page.evaluate(() => {
+  const ed = window.__trazo.editor;
+  ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'stroke(null);\nrect([100, 50], 200, 100);' }]);
+});
+await settle();
 await page.fill('#set-margin', '0');
+await page.waitForFunction(() => window.__trazo.run.scene.bounds.w === 200, null, { timeout: 5000 }).catch(() => {});
 b = await page.evaluate(() => window.__trazo.run.scene.bounds);
 ok(b.w === 200 && b.h === 100, 'el margen se cambia en Ajustes');
+// la escena se construye igual que en una ejecución normal: el rect conserva sus tiradores
+ok(await page.evaluate(() => window.__trazo.run.scene.items.some((i) => i.kind === 'path' && i.handleCall != null)), 'con el margen nuevo, el rect sigue teniendo sus tiradores');
 
 // 12) temas, alto contraste y tamaño grande
 // por defecto, el tema sigue al del sistema (y cambia con él)

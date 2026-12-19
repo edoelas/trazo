@@ -34,7 +34,7 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
 ## A. Errores reales
 
 - **A1.** Cambiar el margen en Ajustes reconstruye la escena sin `lib` ni
-  tiradores (`main.js`, `rebuildScene`). — pendiente
+  tiradores (`main.js`, `rebuildScene`). — hecho
 - **A2.** Un fallo del Worker de blob pasa a modo eval sin avisar, y nada
   comprueba que el Worker se monta bien (`runner.js`). En páginas que prohíben
   eval dejaría de funcionar. — pendiente

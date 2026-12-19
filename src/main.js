@@ -2,7 +2,7 @@ import './style.css';
 import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, useLF, monaco } from './editor.js';
 import { icon } from './icons.js';
 import { escapeHtml } from './html.js';
-import { buildScene, siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
+import { siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
 import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
@@ -2074,7 +2074,8 @@ $('#set-margin').addEventListener('input', (e) => {
   if (!Number.isFinite(m) || m < 0) return;
   settings.margin = m;
   saveSettings();
-  rebuildScene();
+  // la escena se construye siempre igual (runner): se vuelve a ejecutar con el margen nuevo
+  requestRun();
 });
 $('#set-grid-size').addEventListener('change', (e) => {
   settings.gridSize = Number(e.target.value);
@@ -2106,14 +2107,6 @@ $('#set-scale').addEventListener('change', (e) => {
   settings.scale = Number(e.target.value);
   saveSettings();
 });
-
-// Recalcula la escena con el margen nuevo sin volver a ejecutar el código
-function rebuildScene() {
-  if (!lastRun || !lastRun.trace) return;
-  lastRun.scene = buildScene(lastRun.trace, { margin: settings.margin });
-  viewer.setScene(lastRun.scene);
-  viewer.setSelection(selectedId, [...multiSel]);
-}
 
 // Exportar
 async function exportImage() {
