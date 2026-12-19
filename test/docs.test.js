@@ -46,6 +46,19 @@ describe('dibujos guardados', () => {
     d.restore(gone);
     expect(d.load(a)).toBe('cambiado');
   });
+  it('las pestañas siguen el orden de creación y lo recuperado vuelve a su sitio', () => {
+    let t = 0;
+    const d = new DocStore(mem(), { now: () => ++t });
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => d.create(n, n));
+    d.save(a, 'cambiado'); // cambiar no reordena las pestañas
+    expect(d.tabs().map((x) => x.name)).toEqual(['A', 'B', 'C']);
+    const gone = d.remove(b);
+    expect(d.tabs().map((x) => x.id)).toEqual([a, c]);
+    d.restore(gone);
+    expect(d.tabs().map((x) => x.name)).toEqual(['A', 'B', 'C']);
+    expect(d.get(b)).not.toHaveProperty('index');
+    expect(d.load(b)).toBe('B');
+  });
   it('un ejemplo sin tocar se reutiliza', () => {
     const d = new DocStore(mem());
     const id = d.create('Rosetón', 'code', { example: 'roseton' });

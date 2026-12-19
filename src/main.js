@@ -923,11 +923,23 @@ function revealLine(line) {
 // ---- consola y estado ----------------------------------------------------------------------
 
 let hintTimer = null;
-function hint(text) {
+/** Aviso breve en la barra de estado; `action` ({ label, run }) añade un botón (p. ej. «Recuperar»). */
+function hint(text, action) {
   const el = $('#hint');
   el.textContent = text || '';
+  if (text && action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hint-act';
+    b.textContent = action.label;
+    b.addEventListener('click', () => {
+      hint('');
+      action.run();
+    });
+    el.append(' ', b);
+  }
   clearTimeout(hintTimer);
-  if (text) hintTimer = setTimeout(() => (el.textContent = ''), 6000);
+  if (text) hintTimer = setTimeout(() => (el.textContent = ''), action ? 10000 : 6000);
 }
 
 function setStatus(text, error = false) {
@@ -1269,27 +1281,6 @@ function chooseVariant(slot, v) {
 // Cada grupo se separa con una línea vertical; `key` es el atajo que se
 // muestra en el tooltip, `match` comprueba la tecla pulsada.
 const TOOLBAR = [
-  { id: 'file', title: 'Dibujos y ejemplos', items: [
-    {
-      id: 'docs',
-      icon: 'folder',
-      label: 'Mis dibujos: nuevo, abrir y guardar .js, renombrar, duplicar, borrar',
-      short: 'Mis dibujos',
-      key: 'Mayús+D',
-      match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyD',
-      pressed: () => !docsMenu.hidden,
-      run: () => toggleDocs(),
-    },
-    {
-      id: 'examples',
-      icon: 'books',
-      label: 'Abrir un ejemplo (como dibujo nuevo: el tuyo no se pierde)',
-      key: 'Mayús+O',
-      match: (e) => e.shiftKey && e.code === 'KeyO',
-      pressed: () => !examplesMenu.hidden,
-      run: () => toggleExamples(),
-    },
-  ] },
   { id: 'run', title: 'Ejecutar', items: [
     { id: 'run', icon: 'play', label: 'Ejecutar', key: `${MOD}+Intro`, run: () => requestRun(true) },
     {
@@ -1435,7 +1426,7 @@ function renderToolbar(sync = true) {
     (g) => g === 'spacer' || ((tbVisible(g.id) || g.items.some((a) => a.fixed)) && g.items.length),
   );
   $('#toolbar').innerHTML =
-    `<span class="brand">Trazo</span><button type="button" id="doc-name" class="doc-name" title="Mis dibujos (Mayús+D)">${escapeHtml(docs.get(currentDoc)?.name || 'Dibujo')}</button>` +
+    '<span class="brand">Trazo</span>' +
     groups
       .map((g, k) => {
         if (g === 'spacer') return '<span class="spacer"></span>';
@@ -1464,7 +1455,6 @@ $('#toolbar').addEventListener('click', (e) => {
     toggleVariantMenu(more);
     return;
   }
-  if (e.target.closest('#doc-name')) return toggleDocs();
   const b = e.target.closest('button[id]');
   const a = b && ACTIONS.find((x) => x.id === b.id);
   if (a) a.run();
@@ -1542,7 +1532,8 @@ document.addEventListener(
   'keydown',
   (e) => {
     const t = e.target;
-    const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable]');
+    // las pestañas y sus menús tienen sus propias teclas (Supr cierra la pestaña, no borra la figura)
+    const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable], #doc-tabs, #new-menu, #tab-menu');
     const mod = e.ctrlKey || e.metaKey;
     if (typing && !mod) return;
     if (document.querySelector('dialog[open]') && !mod) return;
@@ -1689,7 +1680,7 @@ insertMenu.innerHTML = INSERTS.map(
 function toggleInsert(show = insertMenu.hidden) {
   insertMenu.hidden = !show;
   if (show) {
-    const btn = document.getElementById('insert') || document.querySelector('#toolbar [data-group="components"]') || $('#toolbar');
+    const btn = document.getElementById('insert') || $('#toolbar');
     const r = btn.getBoundingClientRect();
     insertMenu.style.left = Math.max(8, Math.min(window.innerWidth - insertMenu.offsetWidth - 8, r.left)) + 'px';
     insertMenu.style.top = r.bottom + 6 + 'px';
@@ -1740,80 +1731,57 @@ document.addEventListener('pointerdown', (e) => {
   if (!insertMenu.hidden && !e.target.closest('#insert-menu, #insert')) toggleInsert(false);
 });
 
-// Menú de ejemplos: cargar uno sustituye el código (Ctrl+Z vuelve al anterior)
+// ---- Dibujos: una pestaña por dibujo y «+» para crear otro -------------------------------------
+// Los dibujos se guardan solos en este navegador (docs.js). Cerrar una pestaña
+// borra el dibujo; «Recuperar» (en la barra de estado y en el menú «+») lo
+// devuelve a su sitio.
 let fitNext = false;
-const examplesMenu = $('#examples-menu');
-examplesMenu.innerHTML = EXAMPLES.map(
-  (ex) => `<button type="button" role="menuitem" data-example="${ex.id}"><b>${ex.title}</b><span>${ex.text}</span></button>`,
-).join('');
-function toggleExamples(show = examplesMenu.hidden) {
-  examplesMenu.hidden = !show;
-  if (show) {
-    const r = (document.getElementById('examples') || $('#toolbar')).getBoundingClientRect();
-    examplesMenu.style.left = r.left + 'px';
-    examplesMenu.style.top = r.bottom + 6 + 'px';
-    examplesMenu.querySelector('button').focus();
-  }
-  syncToolbar();
-}
-function loadExample(id) {
-  const ex = EXAMPLES.find((e) => e.id === id);
-  if (!ex) return;
-  toggleExamples(false);
-  select(null);
-  setTool('select');
-  if (isMobile()) setPane('view');
-  // se abre como un dibujo nuevo (o el que ya se abrió y no se ha tocado): el tuyo sigue en Mis dibujos
-  const again = docs.pristineExample(ex.id, ex.code);
-  const prev = docs.get(currentDoc)?.name;
-  openDoc(again ? again.id : docs.create(ex.title, ex.code, { example: ex.id }));
-  hint(`Ejemplo «${ex.title}» abierto como dibujo aparte${prev ? ` · «${prev}» sigue en Mis dibujos (Mayús+D)` : ''}`);
-}
-examplesMenu.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-example]');
-  if (b) loadExample(b.dataset.example);
-});
-examplesMenu.addEventListener('keydown', (e) => {
-  const items = [...examplesMenu.querySelectorAll('button')];
-  const k = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') {
-    toggleExamples(false);
-    document.getElementById('examples')?.focus();
-  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-  }
-  e.stopPropagation();
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!examplesMenu.hidden && !examplesMenu.contains(e.target) && !e.target.closest('#examples')) toggleExamples(false);
-});
-
-// ---- Mis dibujos: varios documentos guardados en el navegador ----------------------------------
-const NEW_DOC = 'size(600, 400);\n\n';
-const docsMenu = document.createElement('div');
-docsMenu.id = 'docs-menu';
-docsMenu.setAttribute('role', 'dialog');
-docsMenu.setAttribute('aria-label', 'Mis dibujos');
-docsMenu.hidden = true;
-document.body.appendChild(docsMenu);
+const NEW_DOC = ''; // sin size(): el lienzo se ajusta a lo que se dibuje
+const docTabs = $('#doc-tabs');
+const newBtn = $('#doc-new');
+const newMenu = $('#new-menu');
+const tabMenu = $('#tab-menu');
 const fileInput = document.createElement('input');
 fileInput.type = 'file';
 fileInput.accept = '.js,.txt,.mjs,text/javascript,text/plain';
 fileInput.hidden = true;
 document.body.appendChild(fileInput);
-let lastDeleted = null; // el último dibujo borrado, para «Recuperar»
-let renaming = null;
-let confirmDel = null;
+let lastClosed = null; // el último dibujo cerrado (con su código), para «Recuperar»
+let renaming = null; // id del dibujo cuya pestaña se está renombrando
+let tabMenuFor = null; // id del dibujo del menú contextual
 
 function docName() {
   return docs.get(currentDoc)?.name || 'Dibujo';
 }
 function syncDocName() {
-  const b = document.getElementById('doc-name');
-  if (b) b.textContent = docName();
+  renderTabs();
   document.title = `${docName()} · Trazo`;
 }
+
+function renderTabs() {
+  docTabs.innerHTML = docs
+    .tabs()
+    .map((d) => {
+      const cur = d.id === currentDoc;
+      const name = escapeHtml(d.name);
+      const label =
+        renaming === d.id
+          ? `<input class="dt-input" value="${name}" aria-label="Nombre del dibujo" spellcheck="false">`
+          : `<span class="dt-name">${name}</span>`;
+      return (
+        `<div class="doc-tab${cur ? ' cur' : ''}" role="tab" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" data-id="${d.id}" ` +
+        `title="${name} · doble clic: renombrar · clic derecho: más opciones"><span class="dt-ico" aria-hidden="true">${icon('bezier')}</span>${label}` +
+        `<button type="button" class="dt-close" tabindex="-1" aria-label="Cerrar ${name}" title="Cerrar">${icon('close')}</button></div>`
+      );
+    })
+    .join('');
+  const inp = docTabs.querySelector('.dt-input');
+  if (inp) {
+    inp.focus();
+    inp.select();
+  } else docTabs.querySelector('.doc-tab.cur')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+const focusCurrentTab = () => docTabs.querySelector('.doc-tab.cur')?.focus();
 
 /** Abre otro dibujo: su código sustituye al del editor (el anterior ya está guardado). */
 function openDoc(id) {
@@ -1826,23 +1794,60 @@ function openDoc(id) {
   solvePin = [];
   writeBackDue = false;
   fitNext = true;
-  if (isMobile()) setPane('view');
   model.setValue(docs.load(id)); // el historial de deshacer empieza de nuevo
+  useLF(model);
   editor.setPosition({ lineNumber: 1, column: 1 });
   editor.revealLine(1);
   requestRun(true);
   syncDocName();
-  if (!docsMenu.hidden) renderDocs();
 }
 
-function newDoc(name = 'Dibujo', code = NEW_DOC) {
-  openDoc(docs.create(name, code));
+function newDoc() {
+  openDoc(docs.create('Dibujo', NEW_DOC));
   editor.setPosition({ lineNumber: model.getLineCount(), column: 1 });
-  hint(`Dibujo nuevo «${docName()}» · el anterior sigue en Mis dibujos (Mayús+D)`);
+  hint(`Dibujo nuevo «${docName()}»`);
 }
 
-function saveDocFile() {
-  saveFile(new Blob([model.getValue()], { type: 'text/javascript' }), fileName(docName()));
+function loadExample(id) {
+  const ex = EXAMPLES.find((e) => e.id === id);
+  if (!ex) return;
+  // si ya se abrió y no se ha tocado, se vuelve a esa pestaña en vez de repetirla
+  const again = docs.pristineExample(ex.id, ex.code);
+  openDoc(again ? again.id : docs.create(ex.title, ex.code, { example: ex.id }));
+  hint(`Ejemplo «${ex.title}» abierto en una pestaña nueva`);
+}
+
+/** Cierra la pestaña: borra el dibujo y abre el de al lado (o uno vacío si era el único). */
+function closeDoc(id) {
+  const tabs = docs.tabs();
+  const i = tabs.findIndex((d) => d.id === id);
+  if (i < 0) return;
+  lastClosed = docs.remove(id);
+  if (id === currentDoc) {
+    const next = tabs[i + 1] || tabs[i - 1];
+    openDoc(next ? next.id : docs.create('Dibujo', NEW_DOC));
+  } else renderTabs();
+  hint(`Cerrado «${lastClosed.name}»`, { label: 'Recuperar', run: restoreClosed });
+}
+
+function restoreClosed() {
+  if (!lastClosed) return;
+  const id = docs.restore(lastClosed);
+  lastClosed = null;
+  openDoc(id);
+  hint(`Recuperado «${docName()}»`);
+}
+
+function duplicateDoc(id) {
+  const n = docs.duplicate(id);
+  if (!n) return;
+  openDoc(n);
+  hint(`Copia «${docName()}» abierta en una pestaña nueva`);
+}
+
+function saveDocFile(id = currentDoc) {
+  const code = id === currentDoc ? model.getValue() : docs.load(id);
+  saveFile(new Blob([code], { type: 'text/javascript' }), fileName(docs.get(id)?.name));
 }
 
 async function openDocFile(file) {
@@ -1850,8 +1855,7 @@ async function openDocFile(file) {
   if (file.size > 2e6) return hint('El archivo es demasiado grande para ser un dibujo');
   const text = await file.text();
   openDoc(docs.create(file.name.replace(/\.[^.]+$/, '') || 'Dibujo', text));
-  toggleDocs(false);
-  hint(`Abierto «${file.name}» como dibujo nuevo`);
+  hint(`Abierto «${file.name}» en una pestaña nueva`);
 }
 fileInput.addEventListener('change', () => {
   openDocFile(fileInput.files[0]);
@@ -1868,137 +1872,174 @@ window.addEventListener('drop', (e) => {
   openDocFile(f);
 });
 
-function renderDocs() {
-  const now = Date.now();
-  const rows = docs
-    .list()
-    .map((d) => {
-      const cur = d.id === currentDoc;
-      const name =
-        renaming === d.id
-          ? `<input class="dm-input" data-rename="${d.id}" value="${escapeHtml(d.name)}" aria-label="Nombre del dibujo" spellcheck="false">`
-          : `<button type="button" class="dm-open" data-act="open" data-id="${d.id}"${cur ? ' aria-current="true"' : ''}><b>${escapeHtml(d.name)}</b><span>${cur ? 'abierto · ' : ''}${ago(d.updated, now)}</span></button>`;
-      const del = confirmDel === d.id ? `<button type="button" class="dm-act dm-confirm" data-act="del" data-id="${d.id}">¿Borrar?</button>` : `<button type="button" class="dm-act" data-act="del" data-id="${d.id}" title="Borrar" aria-label="Borrar ${escapeHtml(d.name)}">${icon('trash')}</button>`;
-      return `<li class="dm-row${cur ? ' cur' : ''}">${name}<button type="button" class="dm-act" data-act="rename" data-id="${d.id}" title="Renombrar" aria-label="Renombrar ${escapeHtml(d.name)}">${icon('pencil')}</button><button type="button" class="dm-act" data-act="dup" data-id="${d.id}" title="Duplicar" aria-label="Duplicar ${escapeHtml(d.name)}">${icon('copy')}</button>${del}</li>`;
-    })
-    .join('');
-  docsMenu.innerHTML =
-    `<div class="dm-head"><b>Mis dibujos</b><span>se guardan solos en este navegador</span></div>` +
-    `<div class="dm-tools"><button type="button" data-act="new">${icon('filePlus')}Nuevo</button><button type="button" data-act="file">${icon('upload')}Abrir .js…</button><button type="button" data-act="save">${icon('download')}Guardar .js</button></div>` +
-    (lastDeleted ? `<div class="dm-undo">Borrado «${escapeHtml(lastDeleted.name)}» <button type="button" data-act="restore">${icon('undo')}Recuperar</button></div>` : '') +
-    `<ul class="dm-list">${rows}</ul>`;
-  const inp = docsMenu.querySelector('.dm-input');
-  if (inp) {
-    inp.focus();
-    inp.select();
-  }
+// Renombrar en la propia pestaña
+function startRename(id) {
+  renaming = id;
+  renderTabs();
 }
-
-function toggleDocs(show = docsMenu.hidden) {
-  docsMenu.hidden = !show;
-  renaming = null;
-  confirmDel = null;
-  if (show) {
-    toggleExamples(false);
-    renderDocs();
-    const r = (document.getElementById('doc-name') || document.getElementById('docs') || $('#toolbar')).getBoundingClientRect();
-    docsMenu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - docsMenu.offsetWidth - 4))}px`;
-    docsMenu.style.top = `${r.bottom + 6}px`;
-    (docsMenu.querySelector('[aria-current="true"]') || docsMenu.querySelector('button'))?.focus();
-  }
-  syncToolbar();
-}
-
-function finishRename(input, save) {
-  const id = input.dataset.rename;
-  if (save) docs.rename(id, input.value);
-  renaming = null;
+function finishRename(save) {
+  const inp = docTabs.querySelector('.dt-input');
+  if (!renaming || !inp) return;
+  if (save) docs.rename(renaming, inp.value);
+  renaming = null; // antes de repintar: quitar el campo dispara su focusout
   syncDocName();
-  renderDocs();
-  docsMenu.querySelector(`[data-act="rename"][data-id="${id}"]`)?.focus();
+  focusCurrentTab();
 }
 
-docsMenu.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  const id = b.dataset.id;
-  const act = b.dataset.act;
-  if (act !== 'del') confirmDel = null;
-  if (act === 'new') {
-    toggleDocs(false);
-    newDoc();
-  } else if (act === 'file') fileInput.click();
-  else if (act === 'save') saveDocFile();
-  else if (act === 'open') {
-    toggleDocs(false);
-    if (id !== currentDoc) {
-      openDoc(id);
-      hint(`Abierto «${docName()}»`);
-    }
-  } else if (act === 'rename') {
-    renaming = id;
-    renderDocs();
-  } else if (act === 'dup') {
-    const n = docs.duplicate(id);
-    renderDocs();
-    docsMenu.querySelector(`[data-act="open"][data-id="${n}"]`)?.focus();
-  } else if (act === 'del') {
-    // dos clics: el primero pide confirmación
-    if (confirmDel !== id) {
-      confirmDel = id;
-      renderDocs();
-      docsMenu.querySelector(`[data-act="del"][data-id="${id}"]`)?.focus();
-      return;
-    }
-    confirmDel = null;
-    lastDeleted = docs.remove(id);
-    if (id === currentDoc) {
-      const next = docs.list()[0];
-      if (next) openDoc(next.id);
-      else openDoc(docs.create('Dibujo', NEW_DOC));
-    }
-    renderDocs();
-  } else if (act === 'restore' && lastDeleted) {
-    const rid = docs.restore(lastDeleted);
-    lastDeleted = null;
-    renderDocs();
-    docsMenu.querySelector(`[data-act="open"][data-id="${rid}"]`)?.focus();
-  }
+docTabs.addEventListener('click', (e) => {
+  const tab = e.target.closest('.doc-tab');
+  if (!tab || e.target.closest('.dt-input')) return;
+  if (e.target.closest('.dt-close')) closeDoc(tab.dataset.id);
+  else if (tab.dataset.id !== currentDoc) openDoc(tab.dataset.id);
 });
-docsMenu.addEventListener('keydown', (e) => {
-  const inp = e.target.closest('.dm-input');
-  if (inp) {
-    // preventDefault: si no, el mismo Enter activaría el botón que recibe el foco y reabriría el campo
+docTabs.addEventListener('auxclick', (e) => {
+  const tab = e.target.closest('.doc-tab');
+  if (tab && e.button === 1) closeDoc(tab.dataset.id); // botón central, como en el navegador
+});
+docTabs.addEventListener('dblclick', (e) => {
+  const tab = e.target.closest('.doc-tab');
+  if (tab && !e.target.closest('.dt-close, .dt-input')) startRename(tab.dataset.id);
+});
+docTabs.addEventListener('contextmenu', (e) => {
+  const tab = e.target.closest('.doc-tab');
+  if (!tab || e.target.closest('.dt-input')) return;
+  e.preventDefault();
+  const r = tab.getBoundingClientRect();
+  // con la tecla de menú no hay posición del puntero: bajo la pestaña
+  openTabMenu(tab.dataset.id, e.clientX || r.left, e.clientX ? e.clientY : r.bottom);
+});
+docTabs.addEventListener('keydown', (e) => {
+  if (e.target.closest('.dt-input')) {
+    // preventDefault: si no, el mismo Enter llegaría a la pestaña que recibe el foco
     if (e.key === 'Enter' || e.key === 'Escape') {
       e.preventDefault();
-      finishRename(inp, e.key === 'Enter');
+      finishRename(e.key === 'Enter');
     }
-    e.stopPropagation();
     return;
   }
+  const tabs = docs.tabs();
+  const i = tabs.findIndex((d) => d.id === currentDoc);
+  const go = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (go != null) {
+    e.preventDefault();
+    const t = tabs[Math.max(0, Math.min(tabs.length - 1, go))];
+    if (t.id !== currentDoc) openDoc(t.id);
+    focusCurrentTab();
+  } else if (e.key === 'F2' || e.key === 'Enter') {
+    e.preventDefault();
+    startRename(currentDoc);
+  } else if (e.key === 'Delete') {
+    e.preventDefault();
+    closeDoc(currentDoc);
+    focusCurrentTab();
+  }
+});
+docTabs.addEventListener('focusout', (e) => {
+  if (e.target.closest?.('.dt-input')) setTimeout(() => finishRename(true), 0);
+});
+// la rueda del ratón desplaza las pestañas en horizontal
+docTabs.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    docTabs.scrollLeft += e.deltaY;
+    e.preventDefault();
+  },
+  { passive: false },
+);
+
+// Menús emergentes de las pestañas: «+» (nuevo dibujo) y el contextual
+function placeMenu(menu, x, y) {
+  menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4))}px`;
+}
+function menuKeys(menu, e, close) {
+  const items = [...menu.querySelectorAll('button')];
+  const k = items.indexOf(document.activeElement);
   if (e.key === 'Escape') {
-    toggleDocs(false);
-    document.getElementById('doc-name')?.focus();
+    e.preventDefault();
+    close();
   } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const items = [...docsMenu.querySelectorAll('.dm-open')];
-    const k = items.indexOf(document.activeElement);
     e.preventDefault();
     items[(k + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-  } else if (e.key === 'F2') {
-    const o = document.activeElement?.closest?.('.dm-open');
-    if (o) {
-      renaming = o.dataset.id;
-      renderDocs();
-    }
   }
-  e.stopPropagation();
+}
+
+function toggleNewMenu(show = newMenu.hidden) {
+  newMenu.hidden = !show;
+  newBtn.setAttribute('aria-expanded', String(show));
+  if (!show) return;
+  closeTabMenu();
+  const item = (attrs, title, text) => `<button type="button" role="menuitem" ${attrs}><b>${title}</b><span>${text}</span></button>`;
+  newMenu.innerHTML =
+    item('data-new="empty"', 'Vacío', 'Sin código: el lienzo se ajusta a lo que dibujes') +
+    '<div class="menu-label">A partir de un ejemplo</div>' +
+    EXAMPLES.map((ex) => item(`data-new="ex:${ex.id}"`, escapeHtml(ex.title), escapeHtml(ex.text))).join('') +
+    '<div class="menu-sep"></div>' +
+    item('data-new="file"', 'Abrir un archivo .js…', 'De tu equipo (también puedes soltarlo en la ventana)') +
+    (lastClosed ? item('data-new="restore"', `Recuperar «${escapeHtml(lastClosed.name)}»`, 'El último dibujo cerrado') : '');
+  const r = newBtn.getBoundingClientRect();
+  placeMenu(newMenu, r.left, r.bottom + 4);
+  newMenu.querySelector('button').focus();
+}
+newBtn.addEventListener('click', () => toggleNewMenu());
+newMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-new]');
+  if (!b) return;
+  const what = b.dataset.new;
+  toggleNewMenu(false);
+  if (what === 'empty') newDoc();
+  else if (what === 'file') fileInput.click();
+  else if (what === 'restore') restoreClosed();
+  else loadExample(what.slice(3));
 });
-docsMenu.addEventListener('focusout', (e) => {
-  const inp = e.target.closest?.('.dm-input');
-  if (inp && renaming) setTimeout(() => renaming && document.activeElement !== inp && finishRename(inp, true), 0);
+newMenu.addEventListener('keydown', (e) =>
+  menuKeys(newMenu, e, () => {
+    toggleNewMenu(false);
+    newBtn.focus();
+  }),
+);
+
+function openTabMenu(id, x, y) {
+  toggleNewMenu(false);
+  tabMenuFor = id;
+  const item = (act, ico, label) => `<button type="button" role="menuitem" data-act="${act}">${icon(ico)}<b>${label}</b></button>`;
+  tabMenu.innerHTML =
+    item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + '<div class="menu-sep"></div>' + item('close', 'close', 'Cerrar');
+  tabMenu.hidden = false;
+  placeMenu(tabMenu, x, y);
+  tabMenu.querySelector('button').focus();
+}
+function closeTabMenu() {
+  tabMenu.hidden = true;
+  tabMenuFor = null;
+}
+tabMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  const id = tabMenuFor;
+  if (!b || !id) return;
+  closeTabMenu();
+  const act = b.dataset.act;
+  if (act === 'rename') startRename(id);
+  else if (act === 'dup') duplicateDoc(id);
+  else if (act === 'save') saveDocFile(id);
+  else if (act === 'close') closeDoc(id);
 });
+tabMenu.addEventListener('keydown', (e) =>
+  menuKeys(tabMenu, e, () => {
+    closeTabMenu();
+    focusCurrentTab();
+  }),
+);
 document.addEventListener('pointerdown', (e) => {
-  if (!docsMenu.hidden && !docsMenu.contains(e.target) && !e.target.closest('#docs, #doc-name')) toggleDocs(false);
+  // el visor no toma el foco: sin esto, Supr tras tocar una figura cerraría la pestaña
+  if (docTabs.contains(document.activeElement) && !docTabs.contains(e.target)) document.activeElement.blur();
+  if (!newMenu.hidden && !newMenu.contains(e.target) && !newBtn.contains(e.target)) toggleNewMenu(false);
+  if (!tabMenu.hidden && !tabMenu.contains(e.target)) closeTabMenu();
+});
+window.addEventListener('resize', () => {
+  toggleNewMenu(false);
+  closeTabMenu();
 });
 syncDocName();
 
@@ -2137,7 +2178,7 @@ async function exportImage() {
 }
 
 // Dentro de claude.ai las descargas pasan por la capacidad "downloads"; si no
-// está disponible, se muestra la imagen para guardarla a mano.
+// está disponible, una imagen se muestra para guardarla a mano (lo demás se descarga).
 async function saveFile(blob, filename) {
   if (!window.claude?.use) {
     download(blob, filename);
@@ -2156,6 +2197,10 @@ async function saveFile(blob, filename) {
         return;
       }
     }
+  }
+  if (!blob.type.startsWith('image/')) {
+    download(blob, filename);
+    return;
   }
   const dlg = $('#export-dialog');
   const img = dlg.querySelector('img');

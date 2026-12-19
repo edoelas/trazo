@@ -178,11 +178,13 @@ await page.tap('#delete');
 await settle();
 ok(!(await code()).includes('lineTo([430, -150]);'), 'el botón Eliminar borra la forma tocada');
 
-// 8) menú de ejemplos dentro de la pantalla
-await page.tap('#examples');
-const menu = await page.locator('#examples-menu').boundingBox();
-ok(menu.x >= 0 && menu.x + menu.width <= page.viewportSize().width, 'el menú de ejemplos cabe en la pantalla');
-await page.tap('[data-example="roseton"]');
+// 8) pestañas de los dibujos y «+» dentro de la pantalla
+await page.tap('#mobile-tabs [data-pane="code"]');
+ok(await visible('#doc-tabs .doc-tab.cur'), 'en Código se ven las pestañas de los dibujos');
+await page.tap('#doc-new');
+const menu = await page.locator('#new-menu').boundingBox();
+ok(menu.x >= 0 && menu.x + menu.width <= page.viewportSize().width, 'el menú «+» cabe en la pantalla');
+await page.tap('[data-new="ex:roseton"]');
 await settle();
 ok(await visible('#viewer'), 'cargar un ejemplo muestra el dibujo');
 if (shots) await page.screenshot({ path: `${shots}/m5-ejemplo.png` });

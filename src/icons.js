@@ -4,7 +4,6 @@
 import play from '@phosphor-icons/core/regular/play.svg?raw';
 import lightning from '@phosphor-icons/core/regular/lightning.svg?raw';
 import cursor from '@phosphor-icons/core/regular/cursor.svg?raw';
-import books from '@phosphor-icons/core/regular/books.svg?raw';
 import compassTool from '@phosphor-icons/core/regular/compass-tool.svg?raw';
 import lock from '@phosphor-icons/core/regular/lock-simple.svg?raw';
 import ruler from '@phosphor-icons/core/regular/ruler.svg?raw';
@@ -31,12 +30,8 @@ import contrast from '@phosphor-icons/core/regular/circle-half.svg?raw';
 import text from '@phosphor-icons/core/regular/text-aa.svg?raw';
 import close from '@phosphor-icons/core/regular/x.svg?raw';
 import trash from '@phosphor-icons/core/regular/trash.svg?raw';
-import folderOpen from '@phosphor-icons/core/regular/folder-open.svg?raw';
 import pencil from '@phosphor-icons/core/regular/pencil-simple.svg?raw';
 import copyIcon from '@phosphor-icons/core/regular/copy.svg?raw';
-import filePlus from '@phosphor-icons/core/regular/file-plus.svg?raw';
-import upload from '@phosphor-icons/core/regular/upload-simple.svg?raw';
-import undoIcon from '@phosphor-icons/core/regular/arrow-counter-clockwise.svg?raw';
 
 import fnIcon from '@phosphor-icons/core/regular/function.svg?raw';
 import repeat from '@phosphor-icons/core/regular/repeat.svg?raw';

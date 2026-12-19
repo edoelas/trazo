@@ -264,13 +264,21 @@ const ref = await page.textContent('#help-body');
 ok(/Núcleo/.test(ref) && /Biblioteca estándar/.test(ref) && /circle\(c, r, \[estilo\]\)/.test(ref) && /star\(/.test(ref), 'la referencia muestra el núcleo y la biblioteca (generada del JSDoc)');
 await page.keyboard.press('Escape');
 
-// 8e) botón de ejemplos
-await page.click('#examples');
-ok(await page.isVisible('#examples-menu'), 'el botón Ejemplos abre el menú');
-await page.click('[data-example="casitas"]');
+// 8e) «+» de las pestañas: vacío o un ejemplo
+const tabNames = async () => page.$$eval('#doc-tabs .doc-tab', (ts) => ts.map((t) => t.querySelector('.dt-name, .dt-input')?.textContent ?? t.querySelector('input')?.value));
+const curTab = async () => (await page.textContent('#doc-tabs .doc-tab.cur')).trim();
+const tabsBefore = (await tabNames()).length;
+ok(tabsBefore >= 1 && (await page.isVisible('#doc-tabs .doc-tab.cur')), 'el código tiene una pestaña por dibujo, con la abierta marcada');
+ok(!(await page.$('#docs, #examples, #doc-name')), 'ya no hay botones de Mis dibujos ni Ejemplos en la barra');
+await page.click('#doc-new');
+ok(await page.isVisible('#new-menu'), 'el «+» abre la lista de opciones');
+const opts = await page.$$eval('#new-menu [data-new]', (bs) => bs.map((b) => b.dataset.new));
+ok(opts[0] === 'empty' && opts.includes('ex:casitas'), 'la lista empieza por «Vacío» y sigue con los ejemplos');
+await page.click('[data-new="ex:casitas"]');
 await page.waitForTimeout(300);
 await settle();
-ok((await code()).includes('function casa(') && !(await page.isVisible('#examples-menu')), 'cargar «Casitas» sustituye el código y cierra el menú');
+ok((await code()).includes('function casa(') && !(await page.isVisible('#new-menu')), 'elegir «Casitas» lo abre y cierra el menú');
+ok((await tabNames()).length === tabsBefore + 1 && (await curTab()) === 'Casitas', 'el ejemplo se abre en una pestaña nueva, a la derecha');
 ok((await page.evaluate(() => window.__trazo.run.scene.items.length)) === 28, 'el ejemplo se ejecuta (28 objetos)');
 p = await toScreen(110, 180);
 await page.mouse.click(p.x, p.y);
@@ -285,48 +293,54 @@ await page.evaluate(() => {
 });
 await settle();
 ok((await code()).includes('casa(60, 300, 100, "#f1faee", { fill: "#e63946" });'), 'Ctrl+Z deshace el cambio de estilo');
-ok((await page.textContent('#doc-name')).trim() === 'Casitas', 'el ejemplo se abre como dibujo propio («Casitas»)');
 
-// 8f) Mis dibujos
-await page.click('#doc-name');
-ok(await page.isVisible('#docs-menu'), 'el nombre del dibujo abre Mis dibujos');
-const docNames = async () => page.$$eval('#docs-menu .dm-open b', (bs) => bs.map((b) => b.textContent));
-ok((await docNames()).length >= 2 && (await docNames()).includes('Casitas'), `la lista tiene el dibujo anterior y el ejemplo (${(await docNames()).join(', ')})`);
-const prevName = (await docNames()).find((n) => n !== 'Casitas');
-await page.click(`#docs-menu .dm-open:has(b:text-is("${prevName}"))`);
+// 8f) pestañas de los dibujos
+const prevName = (await tabNames()).find((n) => n !== 'Casitas');
+await page.click(`#doc-tabs .doc-tab:has(.dt-name:text-is("${prevName}"))`);
 await settle();
-ok((await code()).includes('function montana(') && !(await page.isVisible('#docs-menu')), 'volver al dibujo anterior recupera su código intacto');
-await page.keyboard.press('Shift+D');
-ok(await page.isVisible('#docs-menu'), 'Mayús+D abre Mis dibujos');
-await page.click('#docs-menu [data-act="new"]');
+ok((await code()).includes('function montana(') && (await curTab()) === prevName, 'volver a la pestaña anterior recupera su código intacto');
+await page.mouse.click(5, 5);
+await page.keyboard.press('Shift+O');
+ok(await page.isVisible('#new-menu'), 'Mayús+O abre el «+»');
+await page.click('[data-new="empty"]');
 await settle();
-ok((await code()) === 'size(600, 400);\n\n' && /^Dibujo/.test((await page.textContent('#doc-name')).trim()), 'Nuevo crea un dibujo vacío');
+ok((await code()) === '' && /^Dibujo/.test(await curTab()), '«Vacío» crea un dibujo sin código (ni size())');
+ok((await page.evaluate(() => window.__trazo.editor.getModel().getEOL())) === '\n', 'el dibujo vacío usa saltos de línea \\n (también en Windows)');
 await page.evaluate(() => {
   const ed = window.__trazo.editor;
   ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'size(600, 400);\ncircle([300, 200], 50);\n' }]);
 });
 await settle();
-await page.click('#doc-name');
-await page.click('#docs-menu .dm-row.cur [data-act="rename"]');
-await page.fill('#docs-menu .dm-input', 'Círculo');
+await page.dblclick('#doc-tabs .doc-tab.cur .dt-name');
+await page.fill('#doc-tabs .dt-input', 'Círculo');
 await page.keyboard.press('Enter');
 await page.waitForTimeout(100);
-ok(!(await page.isVisible('#docs-menu .dm-input')), 'Enter termina de renombrar (el campo no se reabre)');
-ok((await page.textContent('#doc-name')).trim() === 'Círculo' && (await page.title()).startsWith('Círculo'), 'renombrar cambia el nombre y el título de la pestaña');
-await page.click('#docs-menu .dm-row.cur [data-act="dup"]');
-ok((await docNames()).some((n) => /Círculo \(copia|Círculo 2|copia/.test(n)), `duplicar añade una copia (${(await docNames()).join(', ')})`);
-const nBefore = (await docNames()).length;
-await page.click('#docs-menu .dm-row.cur [data-act="del"]');
-ok((await docNames()).length === nBefore && (await page.isVisible('#docs-menu .dm-confirm')), 'borrar pide confirmación');
-await page.click('#docs-menu .dm-confirm');
+ok(!(await page.isVisible('#doc-tabs .dt-input')), 'doble clic renombra en la pestaña; Enter termina (el campo no se reabre)');
+ok((await curTab()) === 'Círculo' && (await page.title()).startsWith('Círculo'), 'renombrar cambia la pestaña y el título de la ventana');
+ok((await page.$eval('main', (m) => m.dataset.work)) === 'both', 'el doble clic en la pestaña no cambia lo que se ve');
+await page.click('#doc-tabs .doc-tab.cur', { button: 'right' });
+ok(await page.isVisible('#tab-menu'), 'clic derecho en la pestaña abre sus opciones');
+await page.click('#tab-menu [data-act="dup"]');
 await settle();
-ok((await docNames()).length === nBefore - 1 && !(await docNames()).includes('Círculo') && (await page.isVisible('#docs-menu .dm-undo')), 'el segundo clic lo borra y ofrece recuperarlo');
-await page.click('#docs-menu [data-act="restore"]');
-ok((await docNames()).includes('Círculo'), 'Recuperar lo devuelve a la lista');
+ok(/Círculo \(copia\)/.test(await curTab()) && (await code()).includes('circle([300, 200], 50)'), `Duplicar abre la copia en otra pestaña (${(await tabNames()).join(', ')})`);
+const nBefore = (await tabNames()).length;
+const order = await tabNames();
+const iCirc = order.indexOf('Círculo');
+await page.click('#doc-tabs .doc-tab:has(.dt-name:text-is("Círculo")) .dt-close');
+await settle();
+ok((await tabNames()).length === nBefore - 1 && !(await tabNames()).includes('Círculo') && (await page.isVisible('#hint .hint-act')), 'la × cierra la pestaña y ofrece recuperarla');
+await page.click('#hint .hint-act');
+await settle();
+ok((await tabNames()).indexOf('Círculo') === iCirc && (await curTab()) === 'Círculo' && (await code()).includes('circle([300, 200], 50)'), 'Recuperar la devuelve a su sitio, con su código');
 const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('trazo.docs')).length);
-ok(stored === nBefore, `la lista se guarda en el navegador (${stored})`);
-await page.keyboard.press('Escape');
-ok(!(await page.isVisible('#docs-menu')), 'Esc cierra Mis dibujos');
+ok(stored === nBefore, `los dibujos se guardan en el navegador (${stored})`);
+await page.focus('#doc-tabs .doc-tab.cur');
+await page.keyboard.press('ArrowLeft');
+await settle();
+ok((await curTab()) === order[iCirc - 1], 'con el foco en las pestañas, ← abre la de la izquierda');
+await page.keyboard.press('ArrowRight');
+await settle();
+ok((await curTab()) === 'Círculo', '→ vuelve a la de la derecha');
 
 // 9a) eliminar con Supr una figura suelta
 await page.evaluate(() => {
@@ -487,8 +501,8 @@ const dragTo = async (from, to) => {
   await dragTo({ x: 400, y: 140 }, { x: 420, y: 170 });
   ok((await code()).includes('rect([320, 100], 100, 70);'), 'la esquina del rectángulo cambia ancho y alto');
 }
-await page.click('#examples');
-await page.click('[data-example="geometria"]');
+await page.click('#doc-new');
+await page.click('[data-new="ex:geometria"]');
 await settle();
 await page.click('#fit');
 await page.waitForTimeout(300);
@@ -791,13 +805,13 @@ await page.waitForTimeout(100);
   await page.mouse.click(s1.x, s1.y);
   await page.waitForTimeout(250);
   const t = await inspText();
-  ok(/Texto/.test(t) && /Inter · normal/.test(t) && (await tpGet('[data-geo="m.size"]'))?.value === '40', 'panel: un texto muestra fuente y tamaño');
+  ok(/text\(\)/.test(t) && /Inter · normal/.test(t) && (await tpGet('[data-geo="m.size"]'))?.value === '40', 'panel: un texto muestra fuente y tamaño');
   await setColor('fill', '#ff0000');
   await settle();
   ok((await code()).includes('text([20, 150], "Hola", { size: 40, fill: "#ff0000" });'), 'panel: «este objeto» escribe el relleno en las opciones de text()');
   // el ejemplo de texto se carga sin errores
-  await page.click('#examples');
-  await page.click('[data-example="texto"]');
+  await page.click('#doc-new');
+  await page.click('[data-new="ex:texto"]');
   await page.waitForFunction(() => window.__trazo.run.scene && window.__trazo.run.scene.items.filter((i) => i.kind === 'text').length > 20);
   ok(!(await page.evaluate(() => window.__trazo.run.error)), 'el ejemplo «Texto» se ejecuta sin errores');
   if (shots) await page.screenshot({ path: `${shots}/8-texto.png` });

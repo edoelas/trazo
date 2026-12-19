@@ -411,9 +411,11 @@ ligaduras.
 
 ## Ejemplos
 
-El botón **Ejemplos** (Mayús+O) carga uno de estos: Montañas al atardecer,
-Texto, Geometría, Biblioteca estándar, Primeros pasos, Casitas, Rosetón y Noche estrellada. Sustituye el código del
-editor; Ctrl+Z vuelve al código anterior. Están en `src/examples.js`.
+El **+** de las pestañas de los dibujos (Mayús+O) ofrece empezar un dibujo vacío o
+copiar uno de estos ejemplos: Montañas al atardecer, Texto, Geometría,
+Biblioteca estándar, Primeros pasos, Casitas, Rosetón y Noche estrellada. Cada
+uno se abre en una pestaña nueva, sin pisar tus dibujos. Están en
+`src/examples.js`.
 
 ## Funciones del usuario
 
@@ -459,15 +461,18 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   añade o quita objetos; Mayús + arrastrar en el fondo selecciona con un
   recuadro; Ctrl+A, todo. Mover, Supr y Relleno/Trazo actúan sobre todos a la
   vez, con un solo Ctrl+Z.
-- **Mis dibujos.** Varios dibujos guardados en el navegador (se guardan solos
-  mientras se escribe). Clic en el nombre que hay junto a «Trazo», o Mayús+D:
-  nuevo, abrir otro, renombrar (F2), duplicar, borrar con confirmación y
-  «Recuperar» el último borrado, abrir un `.js` del disco (también soltándolo
-  en la ventana) y guardar el actual como `.js`. Los ejemplos se abren como un
-  dibujo aparte, sin pisar el tuyo.
+- **Pestañas de dibujos.** Cada dibujo es una pestaña, como en un editor de
+  código, en la cabecera común de código y dibujo (siempre a la vista, se vea
+  lo que se vea); se guardan solos en el navegador mientras se escribe. El **+** crea
+  uno nuevo (vacío o desde un ejemplo) o abre un `.js` del disco (también
+  soltándolo en la ventana). Doble clic (o F2) renombra; clic derecho ofrece
+  Renombrar, Duplicar, Descargar `.js` y Cerrar. Cerrar una pestaña (×, botón
+  central o Supr con el foco en ella) borra el dibujo, con «Recuperar» en la
+  barra de estado y en el +. Con el foco en las pestañas, ← y → cambian de una
+  a otra.
 - **Deshacer.** Ctrl+Z y Ctrl+Mayús+Z (o Ctrl+Y) funcionan también desde el
   visor, no solo en el editor.
-- **Barra de herramientas**, de izquierda a derecha: dibujos y ejemplos, ejecución;
+- **Barra de herramientas**, de izquierda a derecha: ejecución;
   edición (Seleccionar, Eliminar); **Dibujo**, con lo básico y la biblioteca
   estándar juntos; **Estilo** (Relleno y Trazo); **Restricciones**, un botón
   por relación; vista, exportar y, al fondo, ayuda y ajustes.

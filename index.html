@@ -82,7 +82,7 @@
             <dt>Imán</dt><dd>Al dibujar o arrastrar, el cursor se pega a vértices, centros, puntos medios y cruces de lo ya dibujado (se ve una marca naranja con su nombre). Si el punto tiene nombre, se escribe el nombre. Alt lo suspende; Mayús+S lo apaga</dd>
             <dt>Arrastrar una forma</dt><dd>La mueve entera: cambian todos sus puntos en el código (en el móvil, primero selecciónala)</dd>
             <dt>Mayús/Ctrl + clic · Mayús + arrastrar</dt><dd>Añadir o quitar de la selección · seleccionar con un recuadro. Ctrl+A selecciona todo. Mover, borrar y Relleno/Trazo actúan sobre todos</dd>
-            <dt>Mis dibujos</dt><dd>Clic en el nombre junto a Trazo (o Mayús+D): varios dibujos guardados en el navegador, con nuevo, renombrar, duplicar, borrar (y recuperar), abrir y guardar .js. Los ejemplos se abren como dibujo aparte; soltar un .js en la ventana lo abre</dd>
+            <dt>Dibujos</dt><dd>Una pestaña por dibujo, en la cabecera (se guardan solos en el navegador). El + (Mayús+O) crea uno vacío o desde un ejemplo; doble clic renombra, clic derecho duplica o descarga el .js, la × lo cierra (con «Recuperar»). Soltar un .js en la ventana lo abre</dd>
             <dt>Ctrl+Z · Ctrl+Mayús+Z</dt><dd>Deshacer y rehacer, también desde el visor</dd>
             <dt>Botones</dt><dd>Pasa el ratón por encima para ver su nombre y su atajo</dd>
             <dt>Línea</dt><dd>Dos clics: begin … lineTo … end()</dd>
@@ -210,9 +210,9 @@
       </div>
     </dialog>
 
-    <div id="examples-menu" role="menu" aria-label="Ejemplos" hidden></div>
+    <div id="new-menu" class="pop-menu" role="menu" aria-label="Nuevo dibujo" hidden></div>
+    <div id="tab-menu" class="pop-menu" role="menu" aria-label="Opciones del dibujo" hidden></div>
     <div id="insert-menu" role="menu" aria-label="Insertar" hidden></div>
-    <div id="layout-menu" class="menu" role="menu" aria-label="Disposición" hidden></div>
     <div id="tip" role="tooltip" hidden><span class="tip-label"></span><kbd class="tip-key"></kbd></div>
 
     <dialog id="export-dialog">

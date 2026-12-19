@@ -57,12 +57,13 @@ export class DocStore {
     return [...this.docs].sort((a, b) => b.updated - a.updated);
   }
 
-  get(id) {
-    return this.docs.find((d) => d.id === id) || null;
+  /** Los dibujos en el orden de sus pestañas (el de creación). */
+  tabs() {
+    return [...this.docs];
   }
 
-  get current() {
-    return this.store.get(CURRENT);
+  get(id) {
+    return this.docs.find((d) => d.id === id) || null;
   }
 
   setCurrent(id) {
@@ -124,14 +125,14 @@ export class DocStore {
     const code = this.load(id);
     this.store.remove?.(codeKey(id));
     this._write();
-    return { ...d, code };
+    return { ...d, code, index: i };
   }
 
-  /** Vuelve a poner un dibujo borrado (con su id, nombre y código). */
+  /** Vuelve a poner un dibujo borrado (con su id, nombre y código) en su sitio. */
   restore(doc) {
     if (this.get(doc.id)) return doc.id;
-    const { code, ...meta } = doc;
-    this.docs.push(meta);
+    const { code, index, ...meta } = doc;
+    this.docs.splice(index ?? this.docs.length, 0, meta);
     this.store.set(codeKey(doc.id), code);
     this._write();
     return doc.id;

@@ -1136,7 +1136,6 @@ dialog::backdrop {
     display: none;
   }
   .brand,
-  .doc-name,
   .spacer,
   #toggle-details {
     display: none;
@@ -1313,7 +1312,7 @@ dialog::backdrop {
   #quick-help dl {
     grid-template-columns: 1fr;
   }
-  #examples-menu {
+  #new-menu {
     left: 8px !important;
     right: 8px;
     min-width: 0;
