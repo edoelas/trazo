@@ -134,7 +134,9 @@ const viewer = new Viewer($('#viewer'), {
       else anchorTarget(item.anchors[k], lastRun);
       return { ok: true };
     } catch (e) {
-      return { ok: false, reason: e instanceof EditNotPossible ? e.message : String(e) };
+      if (e instanceof EditNotPossible) return { ok: false, reason: e.message };
+      internalError(e, 'preparar la edición');
+      return { ok: false, reason: 'Error interno: no se puede editar' };
     }
   },
   dragStart() {
@@ -683,8 +685,7 @@ function flushPending() {
       if (e instanceof EditNotPossible) {
         inspector.setMessage(e.message);
         hint(e.message);
-      }
-      else console.error(e);
+      } else internalError(e, 'aplicar la edición');
     }
     if (edits.length) {
       applyEdits(edits);
@@ -987,6 +988,13 @@ function hint(text, action) {
   }
   clearTimeout(hintTimer);
   if (text) hintTimer = setTimeout(() => ((el.textContent = ''), (el.title = '')), action ? 10000 : 6000);
+}
+
+// Un fallo del programa (no del dibujo ni una edición imposible): se avisa en
+// la interfaz, no solo en la consola del navegador.
+function internalError(e, what) {
+  console.error(e);
+  hint(`Error interno al ${what}: ${e?.message || e}`, { label: 'Entendido', run: () => {} });
 }
 
 function setStatus(text, error = false) {
@@ -1828,7 +1836,12 @@ function saveDocFile(id = currentDoc) {
 async function openDocFile(file) {
   if (!file) return;
   if (file.size > 2e6) return hint('El archivo es demasiado grande para ser un dibujo');
-  const text = await file.text();
+  let text;
+  try {
+    text = await file.text();
+  } catch (e) {
+    return hint(`No se pudo leer «${file.name}»: ${e.message}`);
+  }
   openDoc(docs.create(file.name.replace(/\.[^.]+$/, '') || 'Dibujo', text));
   hint(`Abierto «${file.name}» en una pestaña nueva`);
 }
@@ -2261,7 +2274,8 @@ function deleteSelection() {
   try {
     edits = deleteItemEdits(item, lastRun);
   } catch (e) {
-    hint(e.message);
+    if (e instanceof EditNotPossible) hint(e.message);
+    else internalError(e, 'borrar');
     return;
   }
   const outer = outerCall(item, lastRun);
@@ -2290,7 +2304,8 @@ function deleteMany() {
     try {
       edits.push(...deleteItemEdits(it, lastRun));
     } catch (e) {
-      hint(`No se puede borrar ${inspector.title(it, lastRun)}: ${e.message}. No se ha borrado nada.`);
+      if (e instanceof EditNotPossible) hint(`No se puede borrar ${inspector.title(it, lastRun)}: ${e.message}. No se ha borrado nada.`);
+      else internalError(e, 'borrar');
       return;
     }
   }

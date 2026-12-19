@@ -44,7 +44,7 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   nuevo y se puede editar sobre posiciones que ya no corresponden (`main.js`,
   `onResult`). — hecho
 - **A5.** Errores que solo van a la consola del navegador o se muestran como
-  «motivo» aunque sean fallos del programa (`runner.js`, `main.js`). — pendiente
+  «motivo» aunque sean fallos del programa (`runner.js`, `main.js`). — hecho
 
 ## B. Base para la fase 2 y las booleanas
 

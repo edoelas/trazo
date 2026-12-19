@@ -98,13 +98,17 @@ export class Runner {
       const hcalls = ev.data.hcalls || [];
       const scopes = ev.data.scopes || [];
       const sketch = ev.data.sketch || null;
-      const error = userError(ev.data.error, ins.lib);
+      let error = userError(ev.data.error, ins.lib);
       let scene = null;
       try {
         scene = buildScene(trace, { margin: this.margin(), lib: ins.lib.ids });
         attachHandles(scene, hcalls);
       } catch (e) {
+        // fallo del programa, no del dibujo: se enseña como error para no ver
+        // una imagen vacía sin explicación
         console.error(e);
+        scene = null;
+        error = error || { name: 'Error', message: `Error interno al construir la escena: ${e.message}` };
       }
       // las letras se dibujan con los contornos de la fuente: cargar los que falten
       if (scene) {
