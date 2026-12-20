@@ -1442,6 +1442,26 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// la esquina escrita y la figura reciben nombre a la vez, al principio de la misma línea
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([100, 80], 160, 90);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await page.click('#cons-distance');
+  let q = await toScreen(100, 80);
+  await page.mouse.click(q.x, q.y);
+  q = await toScreen(260, 80);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  await settle();
+  const c = await code();
+  ok(c.includes('const p1 = point(100, 80);\nconst r1 = rect(p1, 160, 90);\nkeepDistance(p1, r1.points[1], 160);'), 'dar nombre a una esquina escrita y a su figura a la vez deja el código bien');
+  ok(!(await page.evaluate(() => window.__trazo.run.error)), 'y se ejecuta sin errores');
+  await page.click('#tool-select');
+}
+
 // una ejecución que no termina: se ve la imagen anterior, pero no se edita sobre ella
 {
   await page.keyboard.press('Escape');

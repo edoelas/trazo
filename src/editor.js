@@ -6,6 +6,7 @@ import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 import { API_DTS } from './api.d.js';
 import { parseColor, formatColor } from './color.js';
+import { mergeInserts } from './core/edits.js';
 
 self.MonacoEnvironment = {
   getWorker(_id, label) {
@@ -106,7 +107,7 @@ export function setEditorAppearance(editor, { dark, contrast, large }) {
 /** Aplica cambios {start,end,text} expresados como desplazamientos. */
 export function applyOffsetEdits(editor, edits, source = 'trazo') {
   const model = editor.getModel();
-  const ops = edits.map((e) => {
+  const ops = mergeInserts(edits).map((e) => {
     const a = model.getPositionAt(e.start);
     const b = model.getPositionAt(e.end);
     return {

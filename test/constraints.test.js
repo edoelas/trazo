@@ -4,7 +4,7 @@ import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
 import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js';
-import { applyEdits } from '../src/core/edits.js';
+import { applyEdits, mergeInserts } from '../src/core/edits.js';
 import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
 import { constraintList, writeBackEdits } from '../src/core/sketch.js';
@@ -490,5 +490,29 @@ describe('los números resueltos se escriben en el código (fase 2)', () => {
     const r = exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 80);');
     expect(r.sketch.numbers.map((n) => [n.x0, n.dof])).toEqual([[100, 1], [50, 0]]);
     expect(r.sketch.total).toBe(1);
+  });
+});
+
+describe('ediciones que caen en el mismo sitio', () => {
+  it('dar nombre a la esquina escrita y a la figura a la vez', () => {
+    // la esquina [100, 80] recibe nombre (const p1 = …) y el rect también (const r1 = …),
+    // las dos al principio de la misma línea: el editor tiene que escribir lo mismo que applyEdits
+    const r = exec('rect([100, 80], 300, 170);');
+    const [plan] = planConstraint('distance', [pick(r, 100, 80), pick(r, 400, 80)], r);
+    const merged = mergeInserts(plan.edits);
+    const starts = merged.map((e) => e.start);
+    expect(new Set(starts).size).toBe(starts.length);
+    const want = 'const p1 = point(100, 80);\nconst r1 = rect(p1, 300, 170);\nkeepDistance(p1, r1.points[1], 300);';
+    expect(applyEdits(r.code, plan.edits)).toBe(want);
+    // aplicadas en el orden de la lista, una tras otra en su sitio (como hace el editor)
+    let out = r.code;
+    let shift = 0;
+    for (const e of [...merged].sort((a, b) => a.start - b.start)) {
+      out = out.slice(0, e.start + shift) + e.text + out.slice(e.end + shift);
+      shift += e.text.length - (e.end - e.start);
+    }
+    expect(out).toBe(want);
+    const r2 = exec(want);
+    expect(constraintList(r2)[0].ok).toBe(true);
   });
 });

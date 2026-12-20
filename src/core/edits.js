@@ -503,6 +503,31 @@ export function nextName(code, prefix = 'p') {
   return `${prefix}${max + 1}`;
 }
 
+/**
+ * Une en una sola las inserciones que caen en el mismo sitio, en el orden en que
+ * las aplica applyEdits (la que va después en la lista queda delante). Así el
+ * editor, que las ordena a su manera, escribe lo mismo que applyEdits (p. ej.
+ * `const p1 = point(…);` antes de la línea y `const r1 = ` delante de `rect(`).
+ */
+export function mergeInserts(edits) {
+  const out = [];
+  const at = new Map();
+  for (const e of edits) {
+    if (e.start !== e.end) {
+      out.push(e);
+      continue;
+    }
+    const prev = at.get(e.start);
+    if (prev) prev.text = e.text + prev.text;
+    else {
+      const m = { ...e };
+      at.set(e.start, m);
+      out.push(m);
+    }
+  }
+  return out;
+}
+
 /** Aplica cambios {start,end,text} a una cadena (para tests y vista previa). */
 export function applyEdits(code, edits) {
   const sorted = [...edits].sort((a, b) => b.start - a.start);
