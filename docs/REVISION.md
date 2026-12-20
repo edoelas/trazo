@@ -52,7 +52,8 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   medida, escritura, qué admite) en un registro sin dependencias que también
   usa el Worker, y otra para la interfaz (etiqueta, icono, ayuda, marca). Hoy
   añadir un tipo toca unos 10 sitios y la interfaz y el motor usan nombres
-  distintos. — pendiente
+  distintos. — hecho (fichas en `src/core/kinds.js`, formas con su tipo en
+  `constraints.js`, `test/kinds.test.js` comprueba que cada tipo está completo)
 - **B2.** Reglas repetidas: la lista de puntos de una restricción (4 veces), la
   distancia de un punto a una recta (5), «un punto calculado depende de algo
   que se mueve» (2), el formato de las claves de los puntos. — hecho (`refKeys`,

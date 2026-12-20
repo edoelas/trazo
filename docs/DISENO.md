@@ -253,10 +253,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   y las que fallan se marcan en rojo.
 - **Grados de libertad**: a partir del núcleo de la jacobiana. Un punto
   definido del todo se pinta en verde.
-- **Cada restricción es una función de error** con su inicialización. Añadir
-  una restricción es añadir su función de error, su entrada en `CONSTRAINTS` /
-  `CONSTRAINT_TOOLS` (qué elementos admite y cómo se escribe), su etiqueta,
-  icono y marca en `sketch.js`, y sus tests.
+- **Cada tipo de restricción es una ficha** en `src/core/kinds.js`: su función
+  de error y lo que se fija al empezar, su etiqueta, su icono, la función
+  `keep…()` que la escribe y, si tiene un número, en qué argumento va, cómo se
+  mide y su cota de referencia (`measure…()`). El motor, la lista de
+  restricciones y la interfaz leen las fichas; los nombres de los tipos son
+  los mismos en todas partes.
+- **Las formas de la interfaz** (`CONSTRAINTS` en `constraints.js`) dicen qué
+  hay que elegir y qué tipo escriben; las herramientas de la barra
+  (`CONSTRAINT_TOOLS`) agrupan formas y llevan su ayuda.
 - **Cotas de referencia**: si una cota ya está fijada por lo demás, se escribe
   `measureDistance` / `measureAngle`: mide, pero no impone. Se detecta
   comparando el error con y sin la cota.
@@ -342,7 +347,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Una figura**: una función en `src/std/` construida con las primitivas,
   con JSDoc (`@param`, `@handle`) y estilo opcional al final. Sin tocar la
   escena, el visor ni los exportadores.
-- **Una restricción**: ver §5.
+- **Una restricción**: su ficha en `src/core/kinds.js`, su forma en
+  `CONSTRAINTS` (y en una herramienta de `CONSTRAINT_TOOLS`) con el `case` que
+  la escribe en `planConstraint`, su función `keep…()` en `runtime.js`, su
+  declaración en `api.d.js` y su icono en `icons.js`. `test/kinds.test.js`
+  falla si falta alguna de estas piezas. Y sus tests de comportamiento.
 - **Una herramienta del visor**: una entrada en la barra (`main.js`), su
   traducción a código en `edits.js`/`constraints.js`, y tests e2e.
 - **Un exportador**: un módulo en `src/export/` registrado en su índice.
