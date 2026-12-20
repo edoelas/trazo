@@ -121,7 +121,8 @@ export function buildTree(run) {
   };
 
   for (const item of scene.items) {
-    if (item.guide) continue;
+    // los puntos sueltos no se listan (también llevan item.guide); la construcción sí
+    if (item.guide && item.kind !== 'guide') continue;
     const info = itemInfo(item, run);
     // geometría de construcción: se lista (se puede elegir y restringir) con su etiqueta
     const tags = item.kind === 'guide' ? ['construcción'] : [];

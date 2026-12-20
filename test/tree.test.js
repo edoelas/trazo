@@ -24,6 +24,11 @@ describe('árbol de la escena', () => {
     expect(root.ids).toHaveLength(3);
   });
 
+  it('la geometría de construcción se lista con su etiqueta (los puntos sueltos no)', () => {
+    const { root } = tree('const a = point(0, 0);\nsegment(a, [10, 0]);\nguideX(50);\nrect([0, 0], 4, 4);');
+    expect(show(root)).toBe('Segmento [construcción]\nGuía vertical [construcción]\nRectángulo\n');
+  });
+
   it('funciones, bucles y vueltas; un grupo de un solo hijo se pliega en una etiqueta', () => {
     const { root } = tree(`function fila(y) {
   for (let i = 0; i < 2; i++) circle([i * 10, y], 3);
@@ -74,7 +79,7 @@ marco();`);
   it('funciona con todos los ejemplos', () => {
     for (const ex of EXAMPLES) {
       const { root, scene } = tree(ex.code);
-      expect(root.ids.length, ex.id).toBe(scene.items.filter((i) => !i.guide && i.kind !== 'guide').length);
+      expect(root.ids.length, ex.id).toBe(scene.items.filter((i) => !i.guide || i.kind === 'guide').length);
     }
   });
 });
