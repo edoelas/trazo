@@ -1,8 +1,9 @@
 // El dibujo como boceto, en el hilo principal: lo que la interfaz necesita del
 // resultado del motor de restricciones (run.sketch, ver core/solver.js).
 //
-//   - writeBackEdits: escribe en los point(x, y) las posiciones resueltas, así
-//     el código muestra lo que se ve (tras arrastrar o aplicar una restricción).
+//   - writeBackEdits: escribe en los point(x, y) las posiciones resueltas y en
+//     su sitio los números de las figuras que ha cambiado el motor, así el
+//     código muestra lo que se ve (tras arrastrar o aplicar una restricción).
 //   - constraintList: las restricciones keep…() para el árbol y Detalles.
 //   - sketchDims: cotas de las distancias y los ángulos, para el visor.
 //   - constraintMarks: marcas de las demás restricciones y lo que relaciona
@@ -12,6 +13,7 @@ import { apply } from './scene.js';
 import { constraintKey } from './solver.js';
 import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
+import { HANDLE_SPECS } from './handles.js';
 
 
 /**
@@ -33,7 +35,9 @@ function sketchPoints(run) {
 
 /**
  * Ediciones que escriben en el código las posiciones resueltas (solo los
- * point(x, y) que se ejecutan una vez: en un bucle no hay un único valor).
+ * point(x, y) que se ejecutan una vez: en un bucle no hay un único valor) y
+ * los números de las figuras que ha cambiado el motor (un número escrito es
+ * uno solo aunque se ejecute en un bucle: docs/DISENO.md §4.3).
  */
 export function writeBackEdits(run) {
   const sk = run.sketch;
@@ -52,7 +56,34 @@ export function writeBackEdits(run) {
     if (numericLiteral(ax) !== Number(tx)) edits.push({ start: ax.start, end: ax.end, text: tx });
     if (numericLiteral(ay) !== Number(ty)) edits.push({ start: ay.start, end: ay.end, text: ty });
   }
+  for (const n of sk.numbers || []) {
+    const node = run.nums && run.nums.get(n.k);
+    if (!node || Math.abs(n.x - n.x0) < 0.005) continue;
+    const text = formatNumber(n.x);
+    if (numericLiteral(node) === Number(text)) continue;
+    // a - 20 → a - (-5), no a --5
+    const before = run.code ? run.code.slice(0, node.start).trimEnd().slice(-1) : '';
+    edits.push({ start: node.start, end: node.end, text: text.startsWith('-') && (before === '-' || before === '+') ? '(' + text + ')' : text });
+  }
   return edits;
+}
+
+/**
+ * Si alguno de los puntos es de una figura con una medida que se calcula
+ * (rect(p, w * 2, h)), por qué el motor no la puede cambiar; si no, null.
+ */
+function calculatedMeasure(run, keys) {
+  for (const k of keys) {
+    const g = run.sketch.consts?.find((x) => x.key === k);
+    if (!g || !g.calc || !g.calc.length) continue;
+    const node = run.calls.get(g.loc);
+    const fn = node && node.callee.type === 'Identifier' ? node.callee.name : null;
+    const spec = fn && HANDLE_SPECS[fn];
+    if (!spec) continue;
+    const names = g.calc.map((i) => `«${spec.params[i]}»`).join(' y ');
+    return `${g.calc.length > 1 ? 'Las medidas' : 'La medida'} ${names} de ${fn}() (línea ${lineOf(node)}) ${g.calc.length > 1 ? 'se calculan' : 'se calcula'}: el motor solo puede cambiar números escritos`;
+  }
+  return null;
 }
 
 /** Nombre con el que se muestra un punto: su constante, r.points[i], o (x, y). */
@@ -111,6 +142,7 @@ export function constraintList(run) {
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
     if (c.pending) reason = c.pending;
+    if (!c.ok && !reason) reason = calculatedMeasure(run, keys);
     if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
       const args = node.arguments;
       drivenEdit = c.driven

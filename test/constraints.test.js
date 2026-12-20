@@ -7,7 +7,7 @@ import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js'
 import { applyEdits } from '../src/core/edits.js';
 import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
-import { constraintList } from '../src/core/sketch.js';
+import { constraintList, writeBackEdits } from '../src/core/sketch.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -436,5 +436,48 @@ describe('números de las figuras como incógnitas (fase 2)', () => {
     expect(constraintList(r)[0].ok).toBe(true);
     expect(nums(r)).toEqual([[20, 40]]);
     expect(pathPts(r).map((p) => p[2][1])).toEqual([40, 40, 40]);
+  });
+});
+
+describe('los números resueltos se escriben en el código (fase 2)', () => {
+  /** Escribe lo resuelto, vuelve a ejecutar y comprueba que ya no hay nada que escribir. */
+  function writeBack(code) {
+    const r = exec(code);
+    const out = applyEdits(code, writeBackEdits(r));
+    const r2 = exec(out);
+    expect(r2.error).toBeNull();
+    expect(writeBackEdits(r2)).toEqual([]);
+    return { out, r2 };
+  }
+
+  it('el alto de un rect', () => {
+    const { out, r2 } = writeBack('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 80);');
+    expect(out).toBe('const r = rect([0, 0], 100, 80);\nkeepDistance(r.points[1], r.points[2], 80);');
+    expect(constraintList(r2)[0].ok).toBe(true);
+  });
+
+  it('en la llamada a la función del usuario', () => {
+    const { out } = writeBack('function tarjeta(p, alto) { return rect(p, 30, alto); }\nconst t = tarjeta([0, 0], 20);\nkeepDistance(t.points[1], t.points[2], 45);');
+    expect(out).toContain('const t = tarjeta([0, 0], 45);');
+    expect(out).toContain('return rect(p, 30, alto);');
+  });
+
+  it('un número de un bucle se escribe una vez', () => {
+    const { out } = writeBack('const rs = [];\nfor (let i = 0; i < 3; i++) rs.push(rect([i * 50, 0], 30, 20));\nkeepDistance(rs[0].points[1], rs[0].points[2], 40);');
+    expect(out).toContain('rect([i * 50, 0], 30, 40)');
+  });
+
+  it('una medida calculada explica por qué no cambia', () => {
+    const r = exec('const h = 10;\nconst r = rect([0, 0], 30, h * 2);\nkeepDistance(r.points[1], r.points[2], 45);');
+    const [c] = constraintList(r);
+    expect(c.ok).toBe(false);
+    expect(c.reason).toBe('La medida «alto» de rect() (línea 2) se calcula: el motor solo puede cambiar números escritos');
+    expect(writeBackEdits(r)).toEqual([]);
+  });
+
+  it('las medidas cuentan como grados de libertad', () => {
+    const r = exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 80);');
+    expect(r.sketch.numbers.map((n) => [n.x0, n.dof])).toEqual([[100, 1], [50, 0]]);
+    expect(r.sketch.total).toBe(1);
   });
 });

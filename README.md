@@ -259,12 +259,14 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 números escritos que llegan tal cual a una medida de una figura: el ancho y el
 alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
 `rect` de dentro. Así se acota, por ejemplo, el alto de un rectángulo.
-- Un número calculado (`rect(p, w * 2, h)`) no cambia.
+- El número resuelto se escribe en su sitio, como las posiciones de los puntos.
+- Un número calculado (`rect(p, w * 2, h)`) no cambia: la restricción sale en
+  rojo y explica qué medida se calcula y en qué línea.
 - Un número escrito una vez es uno solo: en un bucle, cambia en todas las
   figuras que lo usan.
 - El motor prefiere mover puntos: una medida solo cambia si con los puntos no
   basta.
-- Todavía no se escriben en el código: el dibujo usa el valor resuelto.
+- Las medidas cuentan en los grados de libertad del dibujo.
 
 **El motor** está en `src/core/solver.js`, es propio y solo depende de las ecuaciones de cada restricción (`src/core/kinds.js`) y de la geometría básica (`src/core/geom.js`). Por dentro resuelve números con nombre: cada punto libre son dos, su x y su y.
 1. Busca la posición más cercana a la de partida que cumple todo, por

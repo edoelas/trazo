@@ -491,10 +491,11 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     const deps = figureDeps(raw);
     // los números escritos que llegan a las medidas de la figura (rect(p, 30, 20))
     const nums = hStack.length ? hStack[hStack.length - 1].nums : [];
+    const calc = hStack.length ? hStack[hStack.length - 1].calc : [];
     const points = raw.slice(0, n).map(([v, q], i) => {
       if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
       const g = new GeomPoint(q.x, q.y, figurePointKey(entry.i, i));
-      Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums }, enumerable: false });
+      Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums, calc }, enumerable: false });
       return g;
     });
     return {
@@ -826,14 +827,16 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
 
   /**
    * Números escritos que llegan a las medidas de la llamada id (sus argumentos
-   * g en numArgs): [{ k, v }], k de la tabla nums y v su valor. Se siguen los
-   * parámetros de las funciones del usuario hacia arriba por la pila, como
-   * followParams en edits.js. Un argumento calculado no aparece.
+   * g en numArgs): { nums: [{ k, v }] (k de la tabla nums y v su valor), calc:
+   * [índices de las medidas que se calculan] }. Se siguen los parámetros de las
+   * funciones del usuario hacia arriba por la pila, como followParams en
+   * edits.js.
    */
   function numSources(id, args) {
     const t = numArgs && numArgs[id];
-    if (!t || !t.g) return [];
+    if (!t || !t.g) return { nums: [], calc: [] };
     const out = [];
+    const calc = [];
     for (const idx of t.g) {
       if (typeof args[idx] !== 'number') continue;
       let call = id;
@@ -854,9 +857,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         j = s.p;
         depth--;
       }
-      if (k != null && !out.some((o) => o.k === k)) out.push({ k, v: args[idx] });
+      if (k == null) calc.push(idx);
+      else if (!out.some((o) => o.k === k)) out.push({ k, v: args[idx] });
     }
-    return out;
+    return { nums: out, calc };
   }
 
   // ---- ganchos de la instrumentación -------------------------------------
@@ -868,7 +872,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         // llamada escrita por el usuario a una función de la biblioteca con tiradores
         const h =
           f.__trazo && id >= userStart && hcalls.length < 20000
-            ? { id, fn: f.__trazo, args: args.map((a) => plainArg(a)), stack: callStack.slice(), from: trace.length, to: trace.length, nums: numSources(id, args) }
+            ? { id, fn: f.__trazo, args: args.map((a) => plainArg(a)), stack: callStack.slice(), from: trace.length, to: trace.length, ...numSources(id, args) }
             : null;
         if (h) {
           hcalls.push(h);
@@ -1045,13 +1049,16 @@ function numberUnknowns(res, act, run) {
 /**
  * Resuelve prefiriendo mover puntos: las medidas de las figuras solo cambian si
  * con los puntos no basta, y entonces se parte de lo que ya consiguieron los
- * puntos, para que solo cambie lo que hace falta (docs/DISENO.md §4.3).
+ * puntos, para que solo cambie lo que hace falta (docs/DISENO.md §4.3). Si
+ * bastan los puntos, los grados de libertad se cuentan igual con los números.
  */
 function solvePreferringPoints(unk, act, pin) {
   const points = solveSketch(unk.vars, act, { pin });
-  if (!unk.scalars.length || points.converged) return points;
+  if (!unk.scalars.length) return points;
   const vars = unk.vars.map((v) => (points.positions[v.key] ? { ...v, x: points.positions[v.key][0], y: points.positions[v.key][1] } : v));
-  return solveSketch(vars, act, { pin, scalars: unk.scalars });
+  const all = solveSketch(vars, act, { pin, scalars: unk.scalars });
+  if (!points.converged) return all;
+  return { ...points, values: {}, dof: all.dof, scalarDof: all.scalarDof, total: all.total };
 }
 
 /**
@@ -1063,7 +1070,8 @@ function solvePreferringPoints(unk, act, pin) {
  * siempre se mueven en línea recta con sus números. Sin restricciones, una sola
  * pasada.
  * Devuelve lo mismo que run() más `sketch`: { vars, constraints (con
- * residual y ok), numbers: [{ k, x0 (el escrito), x (el resuelto) }], total,
+ * residual y ok), numbers: [{ k, x0 (el escrito), x (el resuelto), dof }]
+ * (los números de las figuras que el motor puede mover), total,
  * passes, unstable } o null.
  */
 export function runSketch(rtOpts, code, runOpts = {}) {
@@ -1112,7 +1120,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     sketch: {
       vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
       consts: res.consts,
-      numbers: [...written].map(([k, x0]) => ({ k, x0, x: numbers[k] ?? x0 })),
+      numbers: [...written].map(([k, x0]) => ({ k, x0, x: numbers[k] ?? x0, dof: sol.scalarDof[numberKey(k)] ?? 1 })),
       constraints: (() => {
         let k = 0;
         return res.constraints.map((c) => {

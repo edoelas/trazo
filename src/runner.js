@@ -63,7 +63,7 @@ export class Runner {
   }
 
   _execute(req, ins) {
-    const base = { version: req.version, code: req.code, ast: ins.ast, calls: ins.calls, loops: ins.loops, fns: ins.fns };
+    const base = { version: req.version, code: req.code, ast: ins.ast, calls: ins.calls, loops: ins.loops, fns: ins.fns, nums: ins.nums };
     const started = performance.now();
     const id = ++this.seq;
     let worker;
