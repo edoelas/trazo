@@ -19,13 +19,6 @@ const near = (p, q) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
  * @returns {{ n: number, sides: { a: number, b: number, curve: boolean }[] }}
  *   n: cuántos puntos tiene la figura (los n primeros de pts)
  */
-/**
- * Lo que aún no se puede hacer con los puntos que calcula una figura
- * (docs/DISENO.md §4.3): el motor los trata como fijos. Lo dicen el runtime y la
- * interfaz.
- */
-export const FIGURE_LIMIT = 'el motor aún no sigue a los puntos que calcula una figura a partir de puntos que se mueven';
-
 export function figureShape(pts, types, closed) {
   let n = pts.length;
   const dup = closed && n > 2 && near(pts[n - 1], pts[0]);

@@ -17,10 +17,10 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch, movingKeys, figurePointKey } from './solver.js';
+import { solveSketch, figurePointKey, numberKey } from './solver.js';
 import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
-import { figureShape, FIGURE_LIMIT } from './figure.js';
+import { figureShape } from './figure.js';
 import { signedDistance } from './geom.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
@@ -567,13 +567,7 @@ export function planConstraint(kind, picks, run) {
     default:
       throw new EditNotPossible(`«${CONSTRAINTS[kind]?.label ?? kind}» no se puede aplicar a esto`);
   }
-  // un punto que calcula una figura no se mueve todavía (docs/DISENO.md §4.3): si
-  // la restricción mueve un punto del que sale esa figura, no se podría cumplir
-  if (figureConflict(picks, run)) {
-    if (!DIMENSIONS.has(kind)) throw new EditNotPossible(`Todavía no se puede: ${FIGURE_LIMIT_HERE}`);
-    text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
-    desc = `${desc}, como cota de referencia: ${FIGURE_LIMIT_HERE}`;
-  } else if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
+  if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
     // una cota que sobra (el dibujo ya la define) se escribe como cota de
     // referencia: solo mide, no manda
     text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
@@ -581,8 +575,6 @@ export function planConstraint(kind, picks, run) {
   }
   return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
 }
-
-const FIGURE_LIMIT_HERE = `${FIGURE_LIMIT}, y este punto lo calcula la figura a partir de otro que se movería`;
 
 const DIMENSIONS = new Set(['distance', 'distanceLine', 'distanceLines', 'angle']);
 
@@ -601,28 +593,14 @@ function figureDeps(item, run) {
 }
 
 /**
- * ¿La restricción usa un punto calculado por una figura y, a la vez, mueve un
- * punto del que sale esa figura? Se mueven los puntos libres que usa alguna
- * restricción (las que hay y esta). Un [x, y] escrito de la misma figura cuenta:
- * al restringirlo recibe nombre y pasa a ser libre.
+ * ¿Se mueve la figura? Sí si alguna de sus medidas es un número escrito que el
+ * motor puede cambiar o si sale de un punto que no es fijo (docs/DISENO.md §4.3).
  */
-function figureConflict(picks, run) {
-  const pts = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'edge' ? [p.e.a, p.e.b] : [p.c.c]));
-  const geoms = pts.filter((p) => p.src.type === 'geom');
-  if (!geoms.length) return false;
-  const sk = run.sketch;
-  const moving = new Set();
-  if (sk) {
-    const keys = movingKeys(sk.vars, sk.constraints);
-    for (const v of sk.vars) if (keys.has(v.key)) moving.add(v.op);
-  }
-  const fixedPick = (p) => p.src.type === 'name' && isFixedCall(p.src.decl.init);
-  const movers = pts.filter((p) => p.src.type !== 'geom' && !fixedPick(p));
-  for (const p of movers) if (p.ref != null) moving.add(p.ref);
-  return geoms.some((g) => {
-    const deps = figureDeps(g.item, run);
-    return [...deps].some((op) => moving.has(op)) || movers.some((p) => p.item === g.item);
-  });
+function figureMoves(item, run) {
+  const hc = item && item.handleCall != null ? run.scene.hcalls[item.handleCall] : null;
+  if (!hc) return false;
+  if (hc.nums && hc.nums.length) return true;
+  return [...figureDeps(item, run)].some((op) => !run.trace[op]?.data?.fixed);
 }
 
 /**
@@ -635,9 +613,12 @@ function overdefines(kind, picks, run) {
   const pts = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'edge' ? [p.e.a, p.e.b] : []));
   const sk = run.sketch;
   if (!sk) {
-    // sin restricciones: solo sobra si todos sus puntos son fijos (o los calcula una figura)
-    return pts.every((p) => p.gkey || (p.src.type === 'name' && isFixedCall(p.src.decl.init)));
+    // sin restricciones: solo sobra si todos sus puntos son fijos (o los calcula una figura que no se mueve)
+    return pts.every((p) => (p.gkey && !figureMoves(p.item, run)) || (p.src.type === 'name' && isFixedCall(p.src.decl.init)));
   }
+  // un punto de una figura que se mueve y que aún no usa ninguna restricción: no
+  // se sabe todavía cómo se mueve, así que la cota no sobra
+  if (pts.some((p) => p.gkey && !sk.consts?.some((g) => g.key === p.gkey) && figureMoves(p.item, run))) return false;
   const keyOf = (p) => p.gkey ?? (p.ref == null ? null : sk.vars.find((v) => v.op === p.ref)?.key ?? null);
   if (pts.some((p) => keyOf(p) == null)) return false; // un punto aún sin nombre: es libre del todo
   const P = (p) => ({ type: 'p', key: keyOf(p) });
@@ -647,15 +628,16 @@ function overdefines(kind, picks, run) {
   if (kind === 'distance') refs = [P(A.p), P(B.p)];
   else if (kind === 'distanceLine') refs = A.type === 'point' ? [P(A.p), L(B.e)] : [P(B.p), L(A.e)];
   else refs = [L(A.e), L(B.e)];
-  const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed }));
+  const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed, depends: v.depends }));
+  const scalars = (sk.numbers || []).map((n) => ({ key: numberKey(n.k), value: n.x }));
   for (const p of pts) if (p.gkey && !vars.some((v) => v.key === p.gkey)) vars.push({ key: p.gkey, x: p.x, y: p.y, fixed: true });
   const pos = new Map(vars.map((v) => [v.key, [v.x, v.y]]));
   const solverKind = kind === 'angle' ? 'angle' : 'distance';
   // el valor que tiene ahora (se cumple: el motor no mueve nada)
   const value = kindMeasure({ kind: solverKind, refs }, (k) => pos.get(k));
   const existing = sk.constraints.filter((c) => !c.driven).map((c) => ({ kind: c.kind, refs: c.refs, value: c.value }));
-  const before = solveSketch(vars, existing).total;
-  const after = solveSketch(vars, [...existing, { kind: solverKind, refs, value }]).total;
+  const before = solveSketch(vars, existing, { scalars }).total;
+  const after = solveSketch(vars, [...existing, { kind: solverKind, refs, value }], { scalars }).total;
   if (before == null || after == null) return false;
   return after >= before;
 }

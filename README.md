@@ -322,10 +322,10 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
     `polygon`), se escribe ese punto.
   - Si lo calcula la figura, se escribe `r1.points[i]` o `r1.sides[i]`, y la
     figura recibe nombre si no lo tiene: `const r1 = rect(…)`.
-  - Por ahora, el motor no mueve los puntos que calcula una figura: cuentan
-    como fijos. Por eso la altura de un `rect` se acota como cota de referencia
-    (`measureDistance(r1.points[1], r1.points[2])`), y un punto libre sí se
-    puede poner sobre el lado de un `rect`.
+  - Los puntos que calcula una figura se mueven con ella: acotar la altura de
+    un `rect` escribe `keepDistance(r1.points[1], r1.points[2], 90)`, y al
+    cambiar la cota se reescribe el alto del `rect`. Si la figura sale de un
+    punto libre (`rect(p, …)`), sus esquinas siguen a `p`.
 - **Fijo** añade `{ fixed: true }`; otra vez, lo quita.
 - **Liberar** quita todas las restricciones de un punto.
 
@@ -389,11 +389,6 @@ generados. Sus números también aparecen como cotas y en Detalles.
   dentro de un `scale(2)`, una distancia de 50 se ve como 100.
 - Todavía no hay radios variables: la tangencia mueve los centros y los lados,
   no el radio.
-- El motor aún no mueve los puntos que calcula una figura a partir de un punto
-  libre. Una restricción que usa uno de esos puntos y a la vez mueve un punto
-  del que sale la figura no se resuelve: sale en rojo y
-  explica por qué. Desde el visor, la cota se escribe de referencia y las demás
-  restricciones no se escriben.
 
 ## Texto
 

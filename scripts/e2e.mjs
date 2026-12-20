@@ -1405,7 +1405,7 @@ await page.waitForTimeout(100);
   await settle();
   await page.click('#fit');
   await page.waitForTimeout(150);
-  // altura del rect: dos esquinas que calcula la figura → cota de referencia
+  // altura del rect: dos esquinas que calcula la figura → cota que manda sobre el alto (fase 2)
   await page.click('#cons-distance');
   let q = await toScreen(260, 80);
   await page.mouse.click(q.x, q.y);
@@ -1413,8 +1413,23 @@ await page.waitForTimeout(100);
   await page.mouse.click(q.x, q.y);
   await settle();
   const c1 = await code();
-  ok(c1.includes('const r1 = rect([100, 80], 160, 90);') && c1.includes('measureDistance(r1.points[1], r1.points[2]);'), 'la altura de un rect se acota con sus esquinas (cota de referencia)');
-  ok((await page.evaluate(() => window.__trazo.viewer.dims.map((d) => d.text))).includes('(90)'), 'la cota muestra la altura (90)');
+  ok(c1.includes('const r1 = rect([100, 80], 160, 90);') && c1.includes('keepDistance(r1.points[1], r1.points[2], 90);'), 'la altura de un rect se acota con sus esquinas');
+  ok((await page.evaluate(() => window.__trazo.viewer.dims.map((d) => d.text))).includes('90'), 'la cota muestra la altura (90)');
+  // cambiar la cota en el visor reescribe el alto del rect
+  await page.click('#tool-select');
+  const cr = await page.evaluate(() => { const r = window.__trazo.viewer.canvas.getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  const h = await page.evaluate(() => window.__trazo.viewer._dimHits.map((d) => ({ x: d.x + d.w / 2, y: d.y + d.h / 2 }))[0]);
+  await page.mouse.click(cr.x + h.x, cr.y + h.y);
+  await page.waitForTimeout(150);
+  await page.mouse.click(cr.x + h.x, cr.y + h.y);
+  await page.waitForSelector('.dim-input');
+  await page.keyboard.type('120');
+  await page.keyboard.press('Enter');
+  await settle();
+  await settle();
+  const c2 = await code();
+  ok(c2.includes('const r1 = rect([100, 80], 160, 120);') && c2.includes('keepDistance(r1.points[1], r1.points[2], 120);'), 'cambiar la cota de la altura reescribe el alto del rect en el código');
+  await page.keyboard.press('Escape');
   // un punto libre sobre el lado derecho del rect
   await page.click('#cons-coincident');
   q = await toScreen(300, 120);

@@ -16,9 +16,9 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, movingKeys, freePointKey, figurePointKey, numberKey } from './solver.js';
+import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey } from './solver.js';
 import { refKeys } from './kinds.js';
-import { figureShape, FIGURE_LIMIT } from './figure.js';
+import { figureShape } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
 // Posición del argumento de estilo en cada orden que crea una figura
@@ -509,8 +509,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   /**
    * Puntos libres de los que sale la figura: los point() del trazo y los de los
    * argumentos de la llamada a la biblioteca que la dibuja (el centro de un
-   * regularPolygon…). Mientras el motor no mueva figuras, una restricción no
-   * puede usar a la vez un punto calculado de la figura y uno de estos.
+   * regularPolygon…). Si se mueven, el motor mueve con ellos los puntos que
+   * calcula la figura (runSketch).
    */
   function figureDeps(raw) {
     const out = new Set();
@@ -978,71 +978,69 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   return { api, run, trace, logs, names, hcalls };
 }
 
-/**
- * Por qué una restricción no se puede resolver todavía, o null. Pasa cuando usa
- * un punto calculado de una figura que sale de un punto libre que las
- * restricciones mueven: al moverlo, la figura se movería con él, y el motor aún
- * no sabe tratar los puntos calculados como algo que cambia
- * (docs/DISENO.md §4.3).
- */
-const movingCache = new WeakMap();
-function pendingWhy(c, res) {
-  const consts = refKeys(c).map((k) => res.consts.find((g) => g.key === k)).filter(Boolean);
-  if (!consts.length) return null;
-  let moving = movingCache.get(res);
-  if (!moving) {
-    moving = movingKeys(res.vars, res.constraints);
-    movingCache.set(res, moving);
-  }
-  const g = consts.find((x) => x.deps.some((d) => moving.has(d)));
-  if (!g) return null;
-  return `Usa un punto que la figura calcula a partir de un punto que se mueve con las restricciones. Todavía no se puede cumplir: ${FIGURE_LIMIT}. Mientras tanto, usa una cota de referencia.`;
-}
-
 /** Estructura de las restricciones de una pasada (para ver si cambia entre pasadas). */
 function sketchSignature(res) {
   return JSON.stringify(res.constraints.map((c) => [c.kind, c.refs, c.value, c.id, c.n, !!c.driven]));
 }
 
-const NUMBER_LIMIT = 40; // números del código que se analizan como mucho en cada pasada
-const NUMBER_TOL = 1e-6; // por debajo, el motor ya no mueve un número
+const FIGURE_INPUT_LIMIT = 40; // números del código y puntos libres que se analizan como mucho en cada pasada
+const MOVE_TOL = 1e-6; // por debajo, el motor ya no mueve un número ni un punto
 
 /**
- * Números del código que mueven los puntos calculados de las figuras que usan
- * las restricciones (docs/DISENO.md §4.3): cada uno es una incógnita del motor
- * y esos puntos dependen de ellos. Cuánto mueve cada número a cada punto se
- * mide volviendo a ejecutar el dibujo con el número un poco cambiado. Devuelve
- * { vars (los puntos para el motor), scalars, values: { k: valor } }.
+ * Lo que mueve los puntos calculados de las figuras que usan las restricciones
+ * (docs/DISENO.md §4.3): los números del código que llegan a sus medidas (cada
+ * uno, una incógnita más del motor) y los puntos libres de los que salen. Cuánto
+ * mueve cada uno a cada punto se mide volviendo a ejecutar el dibujo con él un
+ * poco cambiado. Devuelve { vars (los puntos para el motor; los de las figuras,
+ * con depends), scalars, values: { k: valor }, linear (si algún punto depende
+ * de algo: la solución es aproximada y hay que comprobarla) }.
  */
-function numberUnknowns(res, act, run) {
+function figureUnknowns(res, act, rerun) {
   const used = new Set(act.flatMap(refKeys));
-  const consts = res.consts.filter((g) => used.has(g.key) && g.nums && g.nums.length);
+  const free = new Map(res.vars.filter((v) => !v.fixed).map((v) => [v.key, v]));
+  const consts = res.consts.filter((g) => used.has(g.key) && ((g.nums && g.nums.length) || g.deps.some((d) => free.has(d))));
   const values = new Map();
-  for (const g of consts) for (const { k, v } of g.nums) if (!values.has(k) && values.size < NUMBER_LIMIT) values.set(k, v);
+  const points = new Set();
+  for (const g of consts) {
+    for (const { k, v } of g.nums || []) if (!values.has(k) && values.size + points.size < FIGURE_INPUT_LIMIT) values.set(k, v);
+    for (const d of g.deps) if (free.has(d) && values.size + points.size < FIGURE_INPUT_LIMIT) points.add(d);
+  }
   const vars = [...res.vars, ...res.consts];
-  if (!values.size) return { vars, scalars: [], values: {} };
+  if (!values.size && !points.size) return { vars, scalars: [], values: {}, linear: false };
   const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
-  for (const [k, v] of values) {
-    const h = 1e-3 * Math.max(1, Math.abs(v));
-    const r = run({ [k]: v + h });
-    if (r.error) continue;
+  const measure = (r, h, key) => {
+    if (r.error) return;
     const moved = new Map(r.consts.map((g) => [g.key, g]));
     for (const g of consts) {
       const g2 = moved.get(g.key);
       if (!g2) continue;
       const dx = (g2.x - g.x) / h;
       const dy = (g2.y - g.y) / h;
-      if (dx) depends.get(g.key).x.push([numberKey(k), dx]);
-      if (dy) depends.get(g.key).y.push([numberKey(k), dy]);
+      if (dx) depends.get(g.key).x.push([key, dx]);
+      if (dy) depends.get(g.key).y.push([key, dy]);
+    }
+  };
+  for (const [k, v] of values) {
+    const h = 1e-3 * Math.max(1, Math.abs(v));
+    measure(rerun({ numbers: { [k]: v + h } }), h, numberKey(k));
+  }
+  for (const key of points) {
+    const v = free.get(key);
+    for (const axis of ['x', 'y']) {
+      const h = 1e-3 * Math.max(1, Math.abs(v[axis]));
+      const pos = axis === 'x' ? [v.x + h, v.y] : [v.x, v.y + h];
+      measure(rerun({ overrides: { [key]: pos } }), h, pointScalarKey(key, axis));
     }
   }
+  const withDeps = vars.map((g) => {
+    const d = depends.get(g.key);
+    return d && (d.x.length || d.y.length) ? { ...g, fixed: false, depends: d } : g;
+  });
   return {
-    vars: vars.map((g) => {
-      const d = depends.get(g.key);
-      return d && (d.x.length || d.y.length) ? { ...g, fixed: false, depends: d } : g;
-    }),
+    vars: withDeps,
     scalars: [...values].map(([k, v]) => ({ key: numberKey(k), value: v })),
     values: Object.fromEntries(values),
+    linear: withDeps.some((g) => g.depends),
   };
 }
 
@@ -1065,14 +1063,16 @@ function solvePreferringPoints(unk, act, pin) {
  * Ejecuta el dibujo como un boceto: una primera pasada recoge los puntos libres
  * y las restricciones; el motor las resuelve; una segunda pasada dibuja con los
  * puntos resueltos. Si las restricciones dependen de las posiciones y cambian,
- * se repite (hasta 4 pasadas). Si el motor cambia números del código, se repite
- * mientras los siga moviendo (hasta 8 pasadas): los puntos de una figura no
- * siempre se mueven en línea recta con sus números. Sin restricciones, una sola
+ * se repite (hasta 4 pasadas). Si usan puntos que calcula una figura, el motor
+ * los mueve con una aproximación (ver figureUnknowns) y se repite mientras siga
+ * moviendo algo (hasta 8 pasadas): los puntos de una figura no siempre se mueven
+ * en línea recta con sus números o sus puntos. Sin restricciones, una sola
  * pasada.
- * Devuelve lo mismo que run() más `sketch`: { vars, constraints (con
- * residual y ok), numbers: [{ k, x0 (el escrito), x (el resuelto), dof }]
- * (los números de las figuras que el motor puede mover), total,
- * passes, unstable } o null.
+ * Devuelve lo mismo que run() más `sketch`: { vars, consts (los puntos de las
+ * figuras que usan las restricciones, con depends si se mueven), constraints
+ * (con residual y ok), numbers: [{ k, x0 (el escrito), x (el resuelto), dof }]
+ * (los números de las figuras que el motor puede mover), total, passes,
+ * unstable } o null.
  */
 export function runSketch(rtOpts, code, runOpts = {}) {
   let res = createRuntime(rtOpts).run(code, runOpts);
@@ -1080,27 +1080,35 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   let sig = sketchSignature(res);
   let passes = 1;
   let sol = null;
+  let unk = null;
   let unstable = false;
   let overrides = rtOpts.overrides || null;
   const numbers = {}; // números del código con el valor que les da el motor
   const written = new Map(); // k -> el número escrito en el código
-  // las cotas de referencia no entran en el motor: solo miden; las que usan un
-  // punto calculado de una figura junto con un punto libre del que sale la
-  // figura, tampoco (el motor aún no sigue a esos puntos: docs/DISENO.md §4.3)
-  const active = (r) => r.constraints.filter((c) => !c.driven && !pendingWhy(c, r));
-  const rerun = (extra = {}) => createRuntime({ ...rtOpts, overrides, numbers: { ...numbers, ...extra } }).run(code, runOpts);
+  let approx = false; // si en algún momento se ha resuelto con la aproximación
+  // las cotas de referencia no entran en el motor: solo miden
+  const active = (r) => r.constraints.filter((c) => !c.driven);
+  const rerun = (extra = {}) =>
+    createRuntime({ ...rtOpts, overrides: { ...overrides, ...extra.overrides }, numbers: { ...numbers, ...extra.numbers } }).run(code, runOpts);
   for (;;) {
     const act = active(res);
-    const unk = numberUnknowns(res, act, rerun);
+    unk = figureUnknowns(res, act, rerun);
     for (const [k, v] of Object.entries(unk.values)) if (!written.has(Number(k))) written.set(Number(k), v);
     sol = solvePreferringPoints(unk, act, runOpts.pin || []);
     if (!act.length) break; // solo cotas de referencia: nada que mover
-    let numbersMoved = false;
+    let moved = false;
     for (const [k, v] of Object.entries(unk.values)) {
       const x = sol.values[numberKey(k)];
-      if (x === undefined || Math.abs(x - v) < NUMBER_TOL) continue;
+      if (x === undefined || Math.abs(x - v) < MOVE_TOL) continue;
       numbers[k] = x;
-      numbersMoved = true;
+      moved = true;
+    }
+    if (unk.linear) {
+      approx = true;
+      for (const v of res.vars) {
+        const p = sol.positions[v.key];
+        if (p && Math.hypot(p[0] - v.x, p[1] - v.y) > MOVE_TOL) moved = true;
+      }
     }
     overrides = sol.positions;
     const next = rerun();
@@ -1108,25 +1116,24 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     if (next.error) return { ...next, sketch: null };
     const s2 = sketchSignature(next);
     res = next;
-    if (s2 === sig && !numbersMoved) break;
-    if (passes >= (written.size ? 8 : 4)) {
+    if (s2 === sig && !moved) break;
+    if (passes >= (approx ? 8 : 4)) {
       unstable = true;
       break;
     }
     sig = s2;
   }
+  const depends = new Map(unk.vars.filter((v) => v.depends).map((v) => [v.key, v.depends]));
   return {
     ...res,
     sketch: {
       vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
-      consts: res.consts,
+      consts: res.consts.map((g) => (depends.has(g.key) ? { ...g, fixed: false, depends: depends.get(g.key) } : g)),
       numbers: [...written].map(([k, x0]) => ({ k, x0, x: numbers[k] ?? x0, dof: sol.scalarDof[numberKey(k)] ?? 1 })),
       constraints: (() => {
         let k = 0;
         return res.constraints.map((c) => {
           if (c.driven) return { ...c, residual: 0, ok: true };
-          const why = pendingWhy(c, res);
-          if (why) return { ...c, residual: 0, ok: false, pending: why };
           const i = k++;
           return { ...c, residual: sol.residuals[i] ?? 0, ok: unstable ? false : sol.ok[i] ?? true };
         });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
-import { movingKeys, freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
+import { freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
 import { refKeys } from '../src/core/kinds.js';
 import FONTS from '../src/fonts/metrics.json';
 
@@ -21,14 +21,6 @@ describe('motor de restricciones', () => {
   it('los puntos de una restricción: punto, los dos de un lado y el centro, en orden', () => {
     const refs = [{ type: 'p', key: 'a' }, { type: 'l', a: 'b', b: 'c' }, { type: 'c', c: 'd', r: 5 }];
     expect(refKeys({ refs })).toEqual(['a', 'b', 'c', 'd']);
-  });
-  it('se mueven los puntos libres que usa una restricción que manda', () => {
-    const vars = [{ key: 'a' }, { key: 'b' }, { key: 'f', fixed: true }, { key: 'suelto' }];
-    const constraints = [
-      { kind: 'horizontal', refs: [{ type: 'p', key: 'a' }, { type: 'p', key: 'f' }] },
-      { kind: 'distance', driven: true, refs: [{ type: 'p', key: 'b' }, { type: 'p', key: 'a' }] },
-    ];
-    expect([...movingKeys(vars, constraints)]).toEqual(['a']);
   });
   it('las claves de puntos y restricciones salen de un solo sitio', () => {
     expect(freePointCall(freePointKey(12, 3))).toBe('12');

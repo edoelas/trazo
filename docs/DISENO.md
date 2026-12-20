@@ -192,10 +192,16 @@ ver §10).
 - [Vigente] **El motor prefiere mover puntos**: las medidas de las figuras solo
   cambian si con los puntos no basta, y entonces se parte de lo que ya
   consiguieron los puntos, para que solo cambie lo que hace falta.
-- [Vigente] Si una restricción usa un punto que calcula una figura y la figura
-  sale de un punto libre que mueven las restricciones, no se resuelve: se marca en rojo con el motivo, para que no mueva nada a medias.
-  Desde el visor, esas cotas se escriben de referencia y las demás restricciones
-  no se escriben.
+- [Vigente] Los números resueltos se escriben en su sitio, como las posiciones
+  de los puntos. Si una medida se calcula, la restricción sale en rojo y dice
+  qué medida es y en qué línea.
+- [Vigente] Los puntos que calcula una figura **se mueven con los puntos libres
+  de los que sale** (la esquina de `rect(p, …)` sigue a `p`), con el mismo
+  método: se cambia un poco la x y la y de cada punto libre y se mide.
+- [Vigente] Desde el visor, una cota sobre puntos de una figura que se mueve
+  manda; solo se escribe de referencia si ya sobra (el dibujo ya la define) o
+  si la figura no se puede mover (sus medidas se calculan y no sale de puntos
+  libres).
 - [Vigente] **Por dentro, el motor resuelve números con nombre**, no puntos:
   un punto libre son dos números (su x y su y), y la base admite números
   sueltos y puntos que dependen de ellos de forma lineal desde su posición de

@@ -360,13 +360,22 @@ describe('geometría de las figuras (fase 1)', () => {
     expect(pick(r, 100, 50).p.src).toMatchObject({ type: 'geom', index: 0 });
   });
 
-  it('la altura de un rect se acota como cota de referencia (el motor aún no cambia alto)', () => {
+  it('la altura de un rect se acota desde el visor y manda (fase 2)', () => {
     const r = exec('rect([0, 0], 100, 50);');
     const { code, r2 } = applyFirst(r, 'distance', [pick(r, 100, 0), pick(r, 100, 50)]);
-    expect(code).toBe('const r1 = rect([0, 0], 100, 50);\nmeasureDistance(r1.points[1], r1.points[2]);');
+    expect(code).toBe('const r1 = rect([0, 0], 100, 50);\nkeepDistance(r1.points[1], r1.points[2], 50);');
     const [d] = constraintList(r2);
-    expect(d).toMatchObject({ driven: true, value: 50, ok: true });
+    expect(d).toMatchObject({ driven: false, value: 50, ok: true });
     expect(d.names).toBe('r1.points[1] · r1.points[2]');
+    // una segunda cota del mismo alto ya sobra: se escribe de referencia
+    const again = applyFirst(r2, 'distance', [pick(r2, 100, 0), pick(r2, 100, 50)]);
+    expect(again.code).toContain('measureDistance(r1.points[1], r1.points[2]);');
+  });
+
+  it('si la figura no se puede mover, la cota es de referencia', () => {
+    const r = exec('const w = 100;\nconst h = 50;\nrect([0, 0], w, h);');
+    const { code } = applyFirst(r, 'distance', [pick(r, 100, 0), pick(r, 100, 50)]);
+    expect(code).toContain('measureDistance(r1.points[1], r1.points[2]);');
   });
 
   it('un lado de un rect sirve de referencia para un punto libre', () => {
@@ -377,20 +386,22 @@ describe('geometría de las figuras (fase 1)', () => {
     expect(constraintList(r2)[0].ok).toBe(true);
   });
 
-  it('si la figura sale de un punto que se movería, se explica que aún no se puede', () => {
+  it('los puntos de una figura se mueven con el punto libre del que sale', () => {
     const r = exec('const p = point(0, 0);\nrect(p, 100, 50);');
-    // cota entre la esquina p (libre) y otra esquina: solo mide
     const { code } = applyFirst(r, 'distance', [pick(r, 0, 0), pick(r, 100, 50)]);
-    expect(code).toContain('measureDistance(p, r1.points[2]);');
-    // una restricción sin número no se escribe
-    expect(() => planConstraint('onLine', [pick(r, 0, 0), pick(r, 100, 25)], r)).toThrow(/Todavía no se puede/);
-    // escrita a mano: no se resuelve, sale en rojo con el motivo
-    const w = exec('const p = point(0, 0);\nconst r = rect(p, 100, 50);\nkeepDistance(p, r.points[2], 200);');
+    expect(code).toContain('keepDistance(p, r1.points[2], 112);');
+    // prefiere mover el punto: la esquina llega al punto fijo y el rect no cambia de tamaño
+    const w = exec('const p = point(0, 0);\nconst r = rect(p, 100, 50);\nconst a = point(200, 100, { fixed: true });\nkeepCoincident(r.points[2], a);');
     expect(w.error).toBeNull();
-    const [c] = constraintList(w);
-    expect(c.ok).toBe(false);
-    expect(c.reason).toMatch(/aún no sigue a los puntos que calcula una figura/);
-    expect(at(w, 'p')).toEqual({ x: 0, y: 0 }); // no se ha movido nada
+    expect(constraintList(w)[0].ok).toBe(true);
+    const p = w.sketch.vars.find((v) => !v.fixed);
+    expect([p.x, p.y].map((v) => Math.round(v * 1000) / 1000)).toEqual([100, 50]);
+    expect(w.sketch.numbers.every((n) => n.x === n.x0)).toBe(true);
+    // si mover el punto no sirve, cambian las medidas
+    const m = exec('const p = point(0, 0);\nconst r = rect(p, 100, 50);\nkeepDistance(p, r.points[2], 200);');
+    expect(constraintList(m)[0].ok).toBe(true);
+    const [ancho, alto] = m.sketch.numbers.map((n) => n.x);
+    expect(Math.hypot(ancho, alto)).toBeCloseTo(200, 3);
   });
 
   it('un lado curvo no vale como lado de una restricción', () => {

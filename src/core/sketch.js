@@ -141,7 +141,6 @@ export function constraintList(run) {
       });
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
-    if (c.pending) reason = c.pending;
     if (!c.ok && !reason) reason = calculatedMeasure(run, keys);
     if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
       const args = node.arguments;
