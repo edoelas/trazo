@@ -186,6 +186,17 @@ Reglas:
 - [Vigente] Un punto que se pasó como `point()` sigue siendo ese punto dentro
   de la figura (`polygon([a, b, c]).points[0]` es `a`). Los demás son puntos
   calculados.
+- [Vigente] **Una figura puede tener varios contornos**: un solo objeto cuyo
+  borde son varias líneas cerradas (piezas separadas o agujeros), como un
+  `<path>` de SVG con varios subtrazos. Es lo que necesita el resultado de una
+  booleana (un anillo, dos piezas): un solo valor en el código, un solo objeto
+  en la escena. En la escena es un trazo cerrado con un `M … Z` por contorno;
+  sus puntos y lados se numeran seguidos, contorno a contorno, y cada contorno
+  se cierra sobre sí mismo (`figure.js`). El relleno sigue la regla
+  `nonzero`: un agujero va en sentido contrario a su contorno exterior. Hoy
+  solo los crea la orden interna `__shape` (para las booleanas); sus puntos se
+  calculan y no se arrastran. No hay forma de escribirlos a mano: se decidirá
+  si hace falta.
 
 Descartado: **descomponer las figuras en puntos y restricciones** (opción B,
 ver §10).

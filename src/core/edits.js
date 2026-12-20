@@ -150,6 +150,7 @@ export function isFixedPoint(call) {
  */
 export function resolveAnchor(anchor, run) {
   const { trace, calls } = run;
+  if (anchor.calc) throw new EditNotPossible('Este punto lo calcula la figura: se mueve cambiando aquello de lo que sale');
   // 1) El punto viene de point(x, y): se editan sus argumentos.
   if (anchor.ref != null) {
     const pointOp = trace[anchor.ref];

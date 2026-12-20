@@ -33,7 +33,7 @@ const PARSE_OPTIONS = {
   allowAwaitOutsideFunction: false,
 };
 
-const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n'];
+const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n', '__shape'];
 
 export class SketchSyntaxError extends Error {
   constructor(message, line, column) {

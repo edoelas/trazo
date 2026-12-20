@@ -54,12 +54,23 @@ function shapeType(item, cs) {
   if (fn === 'ellipse') return 'ellipse';
   if (fn === 'rect' || fn === 'roundRect') return 'rect';
   if (fn === 'polyline') return 'polyline';
-  if (fn === 'polygon' || fn === 'regularPolygon' || fn === 'star') return 'polygon';
+  if (fn === 'polygon' || fn === 'regularPolygon' || fn === 'star' || item.op === 'shape') return 'polygon';
   if (fn) return 'shape';
   if (item.kind !== 'path') return 'shape';
   const n = item.anchors.filter((a) => a.role !== 'control').length;
   if (item.closed) return 'polygon';
   return n === 2 && item.anchors.length === 2 ? 'line' : 'polyline';
+}
+
+/** Vértices de cada contorno (un 'M' empieza uno), sin repetir el de cierre. */
+function contoursOf(item) {
+  const out = [];
+  for (const sg of item.segs || []) {
+    if (sg.type === 'M') out.push([sg.p]);
+    else if (sg.p && out.length) out[out.length - 1].push(sg.p);
+  }
+  if (item.closed) for (const c of out) if (c.length > 2 && Math.abs(c[0].x - c[c.length - 1].x) < 1e-9 && Math.abs(c[0].y - c[c.length - 1].y) < 1e-9) c.pop();
+  return out;
 }
 
 /** Vértices de la forma (sin puntos de control), en coordenadas locales. */
@@ -133,12 +144,17 @@ function measureRows(type, item, rows, run) {
     const closed = type !== 'polyline';
     let per = 0;
     let area = 0;
-    for (let k = 0; k < vs.length; k++) {
-      const p = vs[k];
-      const q = vs[(k + 1) % vs.length];
-      if (k < vs.length - 1 || closed) per += Math.hypot(q.x - p.x, q.y - p.y);
-      area += p.x * q.y - q.x * p.y;
+    // contorno a contorno (un agujero va en sentido contrario y resta área)
+    const cs = contoursOf(item);
+    for (const c of cs) {
+      for (let k = 0; k < c.length; k++) {
+        const p = c[k];
+        const q = c[(k + 1) % c.length];
+        if (k < c.length - 1 || closed) per += Math.hypot(q.x - p.x, q.y - p.y);
+        area += p.x * q.y - q.x * p.y;
+      }
     }
+    if (cs.length > 1) out.push(ro('m.contours', 'contornos', cs.length, 'Líneas cerradas que forman su borde: piezas separadas o agujeros'));
     const why = curved ? `${calc} (aproximado: no tiene en cuenta las curvas)` : calc;
     if (type !== 'rect') out.push(ro('m.n', 'vértices', vs.length, 'Cuántos puntos tiene: añade o quita puntos en el código'));
     out.push(ro('m.per', closed ? 'perímetro' : 'longitud', per, why));

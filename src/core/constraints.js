@@ -280,13 +280,14 @@ export function candidates(run, { guides = false } = {}) {
       verts.push(anchors[anchors.length - 1]);
       types.push(s.type);
     }
-    const { n, sides } = figureShape(verts, types, item.closed);
-    const P = verts.slice(0, n).map((a, i) => {
-      if (item.lib) {
+    const { keep, sides } = figureShape(verts, types, item.closed);
+    const P = keep.map((j, i) => {
+      const a = verts[j];
+      if (item.lib || a.calc) {
         // llega por parámetro (un tirador en el mismo sitio) o lo calcula la figura
         const h = hp.find((q) => near(q, a));
         if (h) return h;
-        const src = { type: 'geom', call: callNode, index: i, fn: hc.fn };
+        const src = { type: 'geom', call: callNode || run.calls.get(item.userLoc), index: i, fn: hc ? hc.fn : item.op };
         return { ...pointDesc(item, a, src, a.ref), gkey: figurePointKey(item.from.create, i) };
       }
       // trazo escrito a mano: el argumento de su begin / lineTo / curveTo

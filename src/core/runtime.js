@@ -493,9 +493,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
    * la acción end/close que crea la figura (la misma que usa la escena) y el
    * número de punto.
    */
-  function figure(entry, closed) {
-    const raw = pathRaw;
-    const { n, sides } = figureShape(raw.map((r) => r[1]), pathTypes, closed);
+  function figure(entry, closed, raw = pathRaw, types = pathTypes) {
+    const { keep, sides } = figureShape(raw.map((r) => r[1]), types, closed);
     pathRaw = null;
     pathTypes = null;
     const loc = userCallLoc();
@@ -503,7 +502,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     // los números escritos que llegan a las medidas de la figura (rect(p, 30, 20))
     const nums = hStack.length ? hStack[hStack.length - 1].nums : [];
     const calc = hStack.length ? hStack[hStack.length - 1].calc : [];
-    const points = raw.slice(0, n).map(([v, q], i) => {
+    const points = keep.map((j, i) => {
+      const [v, q] = raw[j];
       if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
       const g = new GeomPoint(q.x, q.y, figurePointKey(entry.i, i));
       Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums, calc }, enumerable: false });
@@ -965,6 +965,25 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         return g;
       };
       return { a: fixed(a, 0), b: fixed(b, 1) };
+    },
+    // figura de varios contornos cerrados, calculada (solo la biblioteca y las
+    // booleanas): contours = [[{ type: 'M' | 'L' | 'C', p, c1?, c2? }, …], …].
+    // Devuelve la figura, como close(): sus puntos y sus lados, contorno a contorno
+    __shape(contours, opts) {
+      if (openPath) fail('ya hay un trazo empezado: termínalo con end() o close() antes de empezar otro');
+      if (!Array.isArray(contours) || !contours.length) fail('la figura no tiene contornos');
+      const list = contours.map((c) => {
+        if (!Array.isArray(c) || !c.length || c[0].type !== 'M' || c.slice(1).some((s) => s.type !== 'L' && s.type !== 'C')) fail('cada contorno empieza con M y sigue con L o C');
+        return c.map((s) => (s.type === 'C' ? { type: 'C', c1: pt(s.c1, 'c1'), c2: pt(s.c2, 'c2'), p: pt(s.p, 'p') } : { type: s.type, p: pt(s.p, 'p') }));
+      });
+      const e = record('shape', { contours: list }, style(opts));
+      const raw = [];
+      const types = [];
+      for (const c of list) for (const s of c) {
+        raw.push([s.p, s.p]);
+        types.push(s.type);
+      }
+      return figure(e, true, raw, types);
     },
     // un número escrito en el código del usuario (K: su número en la tabla nums)
     __n(k, v) {

@@ -266,6 +266,26 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
         add(e, 'path', { segs: path.segs, closed: e.op === 'close' }, path.anchors, { extra: { parts: path.parts } });
         path = null;
         break;
+      // Figura de varios contornos (calculada): un M … Z por contorno, en un solo
+      // objeto; sus puntos se calculan, no se arrastran
+      case 'shape': {
+        const segs = [];
+        const anchors = [];
+        for (const c of d.contours) {
+          for (const s of c) {
+            if (s.type === 'C') {
+              segs.push({ type: 'C', c1: pick(s.c1), c2: pick(s.c2), p: pick(s.p) });
+              anchors.push(calcAnchor(s.c1, e, 'control'), calcAnchor(s.c2, e, 'control'), calcAnchor(s.p, e));
+            } else {
+              segs.push({ type: s.type, p: pick(s.p) });
+              anchors.push(calcAnchor(s.p, e));
+            }
+          }
+          segs.push({ type: 'Z' });
+        }
+        add(e, 'path', { segs, closed: true, contours: d.contours.length }, anchors, { extra: { parts: [e.i] } });
+        break;
+      }
       default:
         break;
     }
@@ -356,6 +376,11 @@ export function contentBounds(items) {
 
 function anchor(p, entry, arg, role = 'vertex') {
   return { x: p.x, y: p.y, ref: p.ref, op: entry.i, arg, role };
+}
+
+/** Punto calculado por la figura (no está escrito en el código: no se arrastra). */
+function calcAnchor(p, entry, role = 'vertex') {
+  return { x: p.x, y: p.y, ref: null, op: entry.i, arg: null, role, calc: true };
 }
 
 function cloneFrom(f) {
