@@ -206,7 +206,7 @@ export function candidates(run, { guides = false } = {}) {
   const near = (p, q) => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
   for (const item of scene.items) {
     if (item.kind === 'background') continue;
-    if (item.kind === 'guide' && !guides) continue;
+    if ((item.kind === 'guide' || item.construction) && !guides) continue;
     const hc = item.handleCall != null ? scene.hcalls[item.handleCall] : null;
     const spec = hc && HANDLE_SPECS[hc.fn];
     const callNode = hc ? run.calls.get(hc.id) : null;

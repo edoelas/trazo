@@ -156,7 +156,7 @@ export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scen
     ctx.fillRect(area.x, area.y, area.w, area.h);
   }
   for (const item of scene.items) {
-    if (item.guide) continue;
+    if (item.guide || item.construction) continue; // construcción: no se pinta
     if (item.kind === 'background') {
       setMatrix(ctx, base);
       ctx.fillStyle = item.style.fill;

@@ -1236,6 +1236,44 @@ await page.waitForTimeout(100);
   await page.keyboard.press('r');
 }
 
+// Cualquier figura puede ser de construcción ({ construction: true }): no se pinta, se elige por su contorno
+{
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([50, 50], 200, 120, { construction: true, fill: "red" });\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  const showing = (await page.getAttribute('#opt-construction', 'aria-pressed')) === 'true';
+  if (!showing) await page.click('#opt-construction');
+  await page.waitForTimeout(100);
+  let q = await toScreen(150, 110);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(150);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.selectedId)), 'por dentro no se elige: no tapa lo de debajo');
+  q = await toScreen(150, 50);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(150);
+  ok(!!(await page.evaluate(() => window.__trazo.viewer.selectedId)), 'por su contorno, sí');
+  ok(/construcción/.test(await page.textContent('#scene-tree')), 'el árbol la marca como construcción');
+  const red = await page.evaluate(() => {
+    const v = window.__trazo.viewer;
+    const d = v.dpr;
+    const x = Math.round((v.view.ox + 150 * v.view.s) * d);
+    const y = Math.round((v.view.oy + 110 * v.view.s) * d);
+    const px = v.ctx.getImageData(x, y, 1, 1).data;
+    return px[0] > 200 && px[1] < 80 && px[2] < 80;
+  });
+  ok(!red, 'no se pinta (su relleno rojo no sale)');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.click('#opt-construction');
+  await page.waitForTimeout(100);
+  q = await toScreen(150, 50);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(150);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.selectedId)), 'con la construcción oculta no se elige');
+  if (showing) await page.click('#opt-construction');
+}
+
 // Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
 {
   await page.evaluate(() => window.__trazo.select(null));

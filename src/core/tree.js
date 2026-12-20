@@ -125,8 +125,9 @@ export function buildTree(run) {
     if (item.guide && item.kind !== 'guide') continue;
     const info = itemInfo(item, run);
     // geometría de construcción: se lista (se puede elegir y restringir) con su etiqueta
-    const tags = item.kind === 'guide' ? ['construcción'] : [];
-    if (item.kind === 'guide') info.icon = 'construction';
+    const cons = item.kind === 'guide' || item.construction;
+    const tags = cons ? ['construcción'] : [];
+    if (cons) info.icon = 'construction';
     const leaf = { type: 'item', key: item.id, itemId: item.id, ...info, tags, children: [], ids: [item.id] };
     scopeNode(item.sc).children.push(leaf);
   }

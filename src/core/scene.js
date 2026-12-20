@@ -13,7 +13,7 @@
 const DEFAULT_SIZE = { w: 600, h: 400 };
 export const DEFAULT_MARGIN = 20;
 const DEFAULT_BACKGROUND = '#ffffff';
-export const DEFAULT_STYLE = { fill: '#ffffff', stroke: '#000000', strokeWidth: 1, dash: null, lineCap: 'round', lineJoin: 'round', strokeAlign: 'center' };
+export const DEFAULT_STYLE = { fill: '#ffffff', stroke: '#000000', strokeWidth: 1, dash: null, lineCap: 'round', lineJoin: 'round', strokeAlign: 'center', construction: false };
 const STYLE_PROPS = Object.keys(DEFAULT_STYLE);
 const fromAll = (via) => Object.fromEntries(STYLE_PROPS.map((k) => [k, { via }]));
 
@@ -122,6 +122,9 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
       ...extra,
       ...override,
     };
+    // geometría de construcción (construction: true): un trazo que no se pinta;
+    // los textos siempre se pintan
+    if (kind === 'path' && style.construction) item.construction = true;
     scene.items.push(item);
     scene.byId.set(id, item);
     return item;
@@ -158,6 +161,7 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
       case 'lineCap':
       case 'lineJoin':
       case 'strokeAlign':
+      case 'construction':
         st.style[e.op] = d.value;
         st.from[e.op] = { via: 'call', op: e.i };
         break;
@@ -333,7 +337,7 @@ export function contentBounds(items) {
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const item of items) {
-    if (item.guide || item.kind === 'background') continue;
+    if (item.guide || item.construction || item.kind === 'background') continue;
     const m = item.matrix;
     const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
     const st = item.style;

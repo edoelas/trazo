@@ -14,7 +14,7 @@ export function outsideCount(scene) {
   const B = scene.bounds;
   let n = 0;
   for (const it of scene.items) {
-    if (it.guide || it.kind === 'guide' || it.kind === 'background') continue;
+    if (it.guide || it.construction || it.kind === 'guide' || it.kind === 'background') continue;
     const b = contentBounds([it]);
     if (b && (b.x < B.x - TOL || b.y < B.y - TOL || b.x + b.w > B.x + B.w + TOL || b.y + b.h > B.y + B.h + TOL)) n++;
   }

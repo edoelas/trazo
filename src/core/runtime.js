@@ -34,7 +34,7 @@ const FONT_DEFAULTS = { family: 'sans', size: 16, weight: 400, style: 'normal', 
 // Opciones de maquetación de textBox
 const TEXT_KEYS = ['padding', 'wrap', 'maxLines', 'align', 'valign', 'fit', 'minSize', 'maxSize', 'overflow', 'markup', 'icons', 'warn'];
 
-const STYLE_KEYS = ['fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
+const STYLE_KEYS = ['fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign', 'construction'];
 // Valores válidos de las propiedades de línea que se eligen de una lista
 const LINE_CAPS = ['butt', 'round', 'square'];
 const LINE_JOINS = ['miter', 'round', 'bevel'];
@@ -213,6 +213,12 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     return out;
   }
 
+  /** Un sí o no (true / false). */
+  function bool(v, name) {
+    if (typeof v !== 'boolean') fail(`${name} debe ser true o false (recibido: ${describe(v)})`);
+    return v;
+  }
+
   /** Valor ya validado de una propiedad de estilo. */
   function styleValue(k, v) {
     switch (k) {
@@ -226,6 +232,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         return oneOf(v, LINE_JOINS, 'lineJoin');
       case 'strokeAlign':
         return oneOf(v, STROKE_ALIGNS, 'strokeAlign');
+      case 'construction':
+        return bool(v, 'construction');
       default:
         return v === null || v === 'none' ? null : color(v, k);
     }
@@ -343,6 +351,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     const o = plainObject(raw, 'las opciones');
     const valid = [...FONT_KEYS, ...TEXT_KEYS, ...STYLE_KEYS];
     for (const k of Object.keys(o)) if (!valid.includes(k)) fail(`opción desconocida "${k}" (válidas: ${valid.join(', ')})`);
+    if ('construction' in o) fail('los textos no pueden ser de construcción: siempre se pintan');
     const f = { ...fontState, ...fontProps(o) };
     const st = {};
     for (const k of STYLE_KEYS) if (k in o) st[k] = styleValue(k, o[k]);
@@ -683,6 +692,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     },
     strokeAlign(v) {
       record('strokeAlign', { value: oneOf(v, STROKE_ALIGNS, 'strokeAlign()') });
+    },
+    // geometría de construcción: lo que se dibuje después no se pinta (sí se elige y se restringe)
+    construction(on) {
+      record('construction', { value: bool(on, 'construction()') });
     },
     push() {
       fontStack.push({ ...fontState });

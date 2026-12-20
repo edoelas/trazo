@@ -417,6 +417,7 @@ export class Viewer {
         if (item.kind === 'guide' && this._guideDistance(item, base, px, py) <= tol) return item;
       }
     }
+    const showCons = this.opts.showHidden || this.opts.showConstruction;
     ctx.save();
     try {
       for (let i = this.scene.items.length - 1; i >= 0; i--) {
@@ -427,13 +428,15 @@ export class Viewer {
           if (this.scene.autoSize || (doc.x >= b.x && doc.y >= b.y && doc.x <= b.x + b.w && doc.y <= b.y + b.h)) return item;
           continue;
         }
+        // construcción: solo si se ve, y solo por su contorno (no tapa lo de debajo)
+        if (item.construction && !showCons) continue;
         const path = hitPath(item);
         if (!path) continue;
         const m = multiply(base, item.matrix);
         setMatrix(ctx, m);
-        if ((item.kind === 'text' || (item.style.fill && isFillable(item))) && ctx.isPointInPath(path, px, py)) return item;
+        if (!item.construction && (item.kind === 'text' || (item.style.fill && isFillable(item))) && ctx.isPointInPath(path, px, py)) return item;
         const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-        ctx.lineWidth = Math.max(item.style.stroke ? item.style.strokeWidth : 0, ((this.touch ? 22 : 8) * this.dpr) / scale);
+        ctx.lineWidth = Math.max(item.style.stroke && !item.construction ? item.style.strokeWidth : 0, ((this.touch ? 22 : 8) * this.dpr) / scale);
         if (ctx.isPointInStroke(path, px, py)) return item;
       }
     } finally {
@@ -1564,10 +1567,18 @@ export class Viewer {
     // geometría de construcción: discontinua con «Ver construcción» o «geometría oculta», o la seleccionada
     const selItem = this.selectedId && this.scene.byId.get(this.selectedId);
     for (const item of this.scene.items) {
-      if (item.kind !== 'guide') continue;
+      if (item.kind !== 'guide' && !item.construction) continue;
       const isSel = item === selItem;
       if (!this.opts.showHidden && !this.opts.showConstruction && !isSel && !this.highlight.has(item.id)) continue;
       const color = isSel ? T.accent : this.highlight.has(item.id) ? T.highlight : T.accent;
+      if (item.construction) {
+        // una figura de construcción: su contorno, fino y discontinuo
+        ctx.save();
+        ctx.globalAlpha = isSel || this.highlight.has(item.id) ? 1 : 0.6;
+        this._outline(item, color, T.line, [6, 4]);
+        ctx.restore();
+        continue;
+      }
       this._drawGuide(item, base, color, isSel ? 2 * T.line : T.line, isSel ? [] : [6, 4], isSel || this.highlight.has(item.id) ? 1 : 0.6);
     }
 

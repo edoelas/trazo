@@ -61,7 +61,7 @@ export function snapTargets(run, { guides = false } = {}) {
   // 2. vértices de todos los trazos (también los de la biblioteca: esquinas de un rect, puntas de una estrella…)
   const segs = [];
   for (const item of run.scene.items) {
-    if (item.kind !== 'path' || item.guide) continue;
+    if (item.kind !== 'path' || item.guide || (item.construction && !guides)) continue;
     const m = item.matrix;
     let start = null;
     let prev = null;

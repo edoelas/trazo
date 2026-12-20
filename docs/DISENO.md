@@ -284,20 +284,31 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   opciones propias en Ajustes para ocultarlas, bloquearlas o quitarlas todas,
   y quitarlas soltándolas en la regla), porque duplicaba lo que ya hace la
   construcción.
-- [Decidido] Ser de construcción pasa a ser **una propiedad de cualquier
-  figura**, no un tipo de función. Así se puede convertir cualquier figura
-  (también `rect`, `polygon`, `star`, una función del usuario…), y la usan
-  también las booleanas. Las funciones de construcción actuales se conservan:
-  `segment(a, b)` es la geometría de una línea sin aspecto.
-- [Abierto] Cómo se escribe en el código. Propuesta: una clave del estilo,
-  `rect(p, 100, 50, { construction: true })`. Como todas las funciones de la
-  biblioteca pasan el estilo a `end`/`close`, funciona en todas sin tocarlas,
-  y también en las funciones del usuario que reciben el estilo. Alternativa:
-  `construction(figura)`.
+- [Vigente] Ser de construcción es **una propiedad del estilo de cualquier
+  figura**, no un tipo de función: `rect(p, 100, 50, { construction: true })`,
+  o la orden global `construction(true)` / `construction(false)`, que se guarda
+  con `push()` / `pop()` como las demás propiedades del estilo. Como todas las
+  funciones de la biblioteca pasan el estilo a `end`/`close`, vale en todas sin
+  tocarlas, y en las funciones del usuario que reciben el estilo. El resto del
+  estilo se conserva (no se pinta), así al volver a trazo recupera su aspecto.
+  Una figura de construcción cerrada se elige solo por su contorno, para no
+  tapar lo que hay debajo. Los textos siempre se pintan: `{ construction: true }`
+  en un texto es un error y la orden global no los toca.
+  Descartado: `construction(figura)`, que tendría que quitarle el pintado a una
+  figura ya pintada y obligaría al visor a envolver llamadas, y una función de
+  construcción por cada figura (duplicaría la biblioteca).
 
 ### 4.5 Operaciones booleanas
 
 [Decidido, sin implementar]
+- **Las entradas se marcan después de pintadas.** En
+  `const a = rect(…); union(a, b)`, `a` ya se pintó al crearse. La figura
+  recuerda la acción que la creó y la booleana añade a la traza una orden «pasan
+  a construcción» con sus entradas, que la escena aplica al montarse. Es
+  interna: no se expone como función. Descartado: obligar a escribir las
+  entradas con `{ construction: true }` (largo, y si se olvida se pinta dos
+  veces) y que las booleanas reciban descripciones de figuras sin pintar
+  (cambiaría la biblioteca entera).
 - Una booleana (`union`, `subtract`, `intersect`…) es **una función más**: recibe
   figuras y devuelve una figura nueva cuyo trazo se calcula.
 - **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su

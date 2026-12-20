@@ -17,14 +17,14 @@ npm run e2e:mobile   # la misma, en un teléfono emulado (táctil)
 
 ## La API: un núcleo mínimo
 
-El núcleo tiene solo 21 órdenes. Todo lo de uso frecuente (círculos,
+El núcleo tiene solo 24 órdenes (más las restricciones). Todo lo de uso frecuente (círculos,
 rectángulos, colores, interpolación…) está en la **biblioteca estándar**,
 escrita encima de ellas (ver más abajo).
 
 | Grupo | Órdenes |
 |---|---|
 | Documento | `size(ancho, alto)`, `background(color)` |
-| Estilo (`null`: ninguno) | `fill(color)`, `stroke(color)`, `strokeWidth(n)`, `dash(patrón)`, `lineCap(extremo)`, `lineJoin(esquina)`, `strokeAlign(posición)` (ver [Líneas](#líneas)) |
+| Estilo (`null`: ninguno) | `fill(color)`, `stroke(color)`, `strokeWidth(n)`, `dash(patrón)`, `lineCap(extremo)`, `lineJoin(esquina)`, `strokeAlign(posición)` (ver [Líneas](#líneas)), `construction(activa)` (ver [Geometría de construcción](#geometría-de-construcción)) |
 | Estado y transformación | `push()`, `pop()`, `translate(x, y)`, `rotate(grados)`, `scale(sx, sy)` |
 | Puntos | `point(x, y)`: punto con nombre que se puede arrastrar |
 | Trazos | `begin(p)`, `lineTo(p)`, `curveTo(c1, c2, p)`, `end(estilo)`, `close(estilo)` |
@@ -45,7 +45,7 @@ begin([0, 0]); lineTo([100, 0]); lineTo([50, -80]); close(); // un triángulo
 begin([0, 0]); curveTo([30, -60], [70, -60], [100, 0]); end({ stroke: "teal" });
 ```
 
-`end()` y `close()` aceptan un estilo propio `{ fill, stroke, strokeWidth, dash, lineCap, lineJoin, strokeAlign }`.
+`end()` y `close()` aceptan un estilo propio `{ fill, stroke, strokeWidth, dash, lineCap, lineJoin, strokeAlign, construction }`.
 
 También **devuelven la figura**: `{ kind: 'figure', closed, points, sides }`.
 - `points`: el inicio y el final de cada tramo, en orden. Si un trazo cerrado
@@ -157,6 +157,25 @@ Cómo funciona:
   comportamiento debe ir en una versión nueva.
 
 ## Geometría de construcción
+
+**Cualquier figura puede ser de construcción**: geometría que no se pinta y
+sirve de apoyo para colocar lo demás. Es una propiedad del estilo, así que vale
+para todas las funciones de la biblioteca y para las tuyas que reciben el estilo:
+
+```js
+const marco = rect([0, 0], 300, 200, { construction: true });
+const c = point(150, 100);
+keepOnLine(c, marco.sides[0]);   // se restringe como cualquier figura
+
+construction(true);              // también como orden global, con push()/pop()
+polygon([[0, 0], [80, 0], [40, 60]]);
+construction(false);
+```
+
+No se pinta ni sale en el PNG, no cuenta para el tamaño automático y se ve en
+discontinua (se oculta con «Ver construcción»). Su estilo se conserva: al volver
+a trazo recupera su aspecto. Una figura cerrada de construcción se elige solo
+por su contorno. Los textos siempre se pintan.
 
 Segmentos, rectas, semirrectas y circunferencias son **datos**: objetos
 `{ kind, a, b }` o `{ kind: 'circle', c, r }`. Las construcciones (paralela,

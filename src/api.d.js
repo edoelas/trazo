@@ -24,7 +24,8 @@ type LineJoin = 'miter' | 'round' | 'bevel';
 /** Dónde va la línea respecto al borde de una figura cerrada: 'center' sobre él (por defecto), 'inside' por dentro, 'outside' por fuera. */
 type StrokeAlign = 'center' | 'inside' | 'outside';
 /** Estilo propio de un trazo (tiene prioridad sobre fill(), stroke(), strokeWidth(), dash()…). null: ninguno. */
-interface Style { fill?: Color | null; stroke?: Color | null; strokeWidth?: number; dash?: Dash; lineCap?: LineCap; lineJoin?: LineJoin; strokeAlign?: StrokeAlign }
+/** construction: true, geometría de construcción (no se pinta; se elige y se restringe). */
+interface Style { fill?: Color | null; stroke?: Color | null; strokeWidth?: number; dash?: Dash; lineCap?: LineCap; lineJoin?: LineJoin; strokeAlign?: StrokeAlign; construction?: boolean }
 /** Segmento de a a b (geometría). */
 interface Segment { readonly kind: 'segment'; readonly a: PointLike; readonly b: PointLike }
 /** Recta infinita que pasa por a y b (geometría). */
@@ -161,6 +162,13 @@ declare function lineCap(extremos: LineCap): void;
 declare function lineJoin(esquinas: LineJoin): void;
 /** Posición de la línea en las figuras cerradas siguientes: 'center' sobre el borde, 'inside' por dentro, 'outside' por fuera. */
 declare function strokeAlign(posicion: StrokeAlign): void;
+/**
+ * Geometría de construcción para las figuras siguientes (true) o no (false): no se pintan ni salen en el PNG, pero se ven en discontinua, se eligen y se restringen. Como propiedad del estilo: { construction: true }.
+ * @example construction(true);
+ * rect([0, 0], 100, 60);   // guía para colocar lo demás
+ * construction(false);
+ */
+declare function construction(activa: boolean): void;
 
 // ## Estado y transformación
 /** Guarda el estado (estilo y transformación). */

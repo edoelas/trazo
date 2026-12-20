@@ -694,7 +694,7 @@ function onResult(run) {
   sceneTree.update(run);
   sceneTree.setSelection(selectedId, [...multiSel]);
   $('#view-info').textContent = run.scene ? (run.scene.autoSize ? 'tamaño automático' : `${run.scene.width} × ${run.scene.height}`) : '';
-  $('#tree-count').textContent = run.scene ? String(run.scene.items.filter((i) => !i.guide && i.kind !== 'guide').length) : '';
+  $('#tree-count').textContent = run.scene ? String(run.scene.items.filter((i) => !i.guide && !i.construction && i.kind !== 'guide').length) : '';
   decorateSelection();
   updateHighlightFromCursor();
   updatePreviewBar();
