@@ -332,7 +332,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   entradas con `{ construction: true }` (largo, y si se olvida se pinta dos
   veces) y que las booleanas reciban descripciones de figuras sin pintar
   (cambiaría la biblioteca entera).
-- Una booleana (`union`, `subtract`, `intersect`…) es **una función más**: recibe
+- Una booleana (`union`, `subtract`, `intersection`, `exclude`) es **una función más**: recibe
   figuras y devuelve una figura nueva cuyo trazo se calcula.
 - **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
   geometría sigue ahí, se puede elegir y restringir, y el motor puede moverla.

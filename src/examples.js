@@ -292,7 +292,7 @@ const b = point(300, 300);
 const p = point(100, 130);
 const base = line(a, b, { construction: true });
 const arriba = parallel(base, p);
-const q = intersect(arriba, perpendicular(base, b));
+const q = intersectionPoint(arriba, perpendicular(base, b));
 fill("#f2cc8f");
 polygon([a, b, q, p]);
 

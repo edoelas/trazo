@@ -45,8 +45,10 @@ const RULES = `## Reglas para escribir un dibujo
   para cumplirlas todas, estén donde estén en el programa. \`point(x, y, { fixed: true })\`
   no se mueve. \`measureDistance\` / \`measureAngle\` solo miden. Las cotas con
   \`{ print: true }\` salen en la imagen.
-- **Construcción:** \`segment\`, \`lineThrough\`, \`parallel\`, \`guideX\`… son datos
-  que no se pintan: sirven para calcular puntos (\`intersect\`) y para restringir.
+- **Construcción:** cualquier figura con \`{ construction: true }\` (o tras
+  \`construction(true)\`) no se pinta, pero se elige y se restringe. Las rectas
+  infinitas (\`lineThrough\`, \`parallel\`, \`guideX\`…) son siempre construcción:
+  sirven para calcular puntos (\`intersectionPoint\`) y para restringir.
 - **Funciones propias:** recibe el estilo como último parámetro y pásalo a
   \`close(estilo)\` / \`end(estilo)\`; pasa los vértices tal cual a \`begin\` /
   \`lineTo\`. Así el visor puede editar cada llamada por separado.

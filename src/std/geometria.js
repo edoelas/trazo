@@ -239,19 +239,19 @@ function mirror(p, l) {
  * @param {LineLike | Circle} e2
  * @returns {Point[]}
  */
-function intersections(e1, e2) {
-  return _cortes(e1, e2, 'intersections').map((p) => point(p.x, p.y));
+function intersectionPoints(e1, e2) {
+  return _cortes(e1, e2, 'intersectionPoints').map((p) => point(p.x, p.y));
 }
 
 /**
  * Primer punto de corte entre dos entidades, o null si no se cortan.
- * Con circunferencias puede haber dos: usa intersections() para elegir.
+ * Con circunferencias puede haber dos: usa intersectionPoints() para elegir.
  * @param {LineLike | Circle} e1
  * @param {LineLike | Circle} e2
  * @returns {Point | null}
  */
-function intersect(e1, e2) {
-  const ps = _cortes(e1, e2, 'intersect');
+function intersectionPoint(e1, e2) {
+  const ps = _cortes(e1, e2, 'intersectionPoint');
   return ps.length ? point(ps[0].x, ps[0].y) : null;
 }
 

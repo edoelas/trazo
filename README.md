@@ -56,7 +56,7 @@ También **devuelven la figura**: `{ kind: 'figure', closed, points, sides }`.
   calculan.
 
 Sirven para restricciones, cotas y construcciones: `keepHorizontal(t.sides[0])`,
-`intersect(r.sides[1], k)`.
+`intersectionPoint(r.sides[1], k)`.
 
 ### Líneas
 
@@ -103,7 +103,7 @@ Funciones de uso frecuente escritas en el propio Trazo, solo con el núcleo
 |---|---|
 | Formas | `line`, `polyline`, `polygon`, `rect`, `roundRect`, `ellipse`, `circle`, `regularPolygon`, `star` |
 | Puntos y números | `lerp`, `polar`, `distance` |
-| Geometría | `lineThrough`, `ray`, `guideX`, `guideY`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
+| Geometría | `lineThrough`, `ray`, `guideX`, `guideY`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `offset`, `angledLine`, `project`, `mirror`, `intersectionPoints`, `intersectionPoint`, `tangents` |
 | Color | `rgb`, `hsl` |
 | Azar | `random`, `pick` |
 
@@ -189,7 +189,7 @@ recalcula y las relaciones se mantienen:
 ```js
 const a = point(70, 340), b = point(300, 300), p = point(100, 130);
 const base = line(a, b, { construction: true });
-const q = intersect(parallel(base, p), perpendicular(base, b));
+const q = intersectionPoint(parallel(base, p), perpendicular(base, b));
 polygon([a, b, q, p]);          // trapecio rectángulo, siempre
 ```
 
@@ -212,13 +212,13 @@ polygon([a, b, q, p]);          // trapecio rectángulo, siempre
   escribe `construction: true` en el estilo propio de cualquier figura (en la
   llamada a tu función si lo recibe por parámetro); **Pasar a trazo** quita la
   propiedad (o escribe `construction: false` si viene de `construction(true)`).
-- Los puntos calculados (`midpoint`, `intersect`, …) son `point()` de la
+- Los puntos calculados (`midpoint`, `intersectionPoint`, …) son `point()` de la
   biblioteca: se ven grises y no se arrastran; se mueven arrastrando los puntos
   de los que dependen.
 - `line()` y `circle()` devuelven su entidad, así lo que dibujas también sirve
   para construir.
 - Los segmentos y semirrectas solo se cortan dentro de su tramo; las rectas,
-  siempre. Con circunferencias puede haber dos cortes: `intersections()`
+  siempre. Con circunferencias puede haber dos cortes: `intersectionPoints()`
   devuelve la lista.
 
 - `pointOn(e, t)` da un punto sobre una entidad (t = distancia con signo desde

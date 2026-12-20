@@ -44,7 +44,7 @@ describe('geometría: construcciones', () => {
       const base = line([0, 0], [100, 50], { construction: true });
       const par = parallel(base, [0, 100]);
       const per = perpendicular(base, [100, 50]);
-      console.log(intersect(par, per));`);
+      console.log(intersectionPoint(par, per));`);
     expect(r.error).toBeNull();
     const q = JSON.parse(r.logs[0].text.replace(/^point\((.*), (.*)\)$/, '{"x":$1,"y":$2}'));
     // la perpendicular por (100,50) a una recta de pendiente 1/2 corta a la paralela por (0,100)
@@ -54,8 +54,8 @@ describe('geometría: construcciones', () => {
 
   it('los segmentos solo se cortan dentro de su tramo; las rectas, siempre', () => {
     const [a, b] = log(`
-      console.log(intersections(line([0, 0], [10, 0], { construction: true }), line([20, -5], [20, 5], { construction: true })).length);
-      console.log(intersections(lineThrough([0, 0], [10, 0]), line([20, -5], [20, 5], { construction: true })).length);`);
+      console.log(intersectionPoints(line([0, 0], [10, 0], { construction: true }), line([20, -5], [20, 5], { construction: true })).length);
+      console.log(intersectionPoints(lineThrough([0, 0], [10, 0]), line([20, -5], [20, 5], { construction: true })).length);`);
     expect(a).toBe(0);
     expect(b).toBe(1);
   });
@@ -63,9 +63,9 @@ describe('geometría: construcciones', () => {
   it('recta y circunferencia, dos circunferencias, tangentes', () => {
     const r = exec(`
       const c = circle([0, 0], 10);
-      const ps = intersections(lineThrough([-20, 0], [20, 0]), c);
+      const ps = intersectionPoints(lineThrough([-20, 0], [20, 0]), c);
       console.log(ps.length, ps[0].x, ps[1].x);
-      const qs = intersections(c, circle([10, 0], 10));
+      const qs = intersectionPoints(c, circle([10, 0], 10));
       console.log(qs.length, qs[0].x);
       const ts = tangents(c, [20, 0]);
       console.log(ts.length, Math.hypot(ts[0].b.x, ts[0].b.y));`);
@@ -205,11 +205,14 @@ describe('documentación', () => {
   it('la referencia y los tipos incluyen la geometría y los tiradores', () => {
     const geo = STD_DOCS.find((m) => m.id === 'geometria');
     expect(geo.functions.map((f) => f.name)).toEqual(
-      expect.arrayContaining(['lineThrough', 'ray', 'circleThrough', 'midpoint', 'parallel', 'perpendicular', 'bisector', 'project', 'mirror', 'intersections', 'intersect', 'tangents']),
+      expect.arrayContaining(['lineThrough', 'ray', 'circleThrough', 'midpoint', 'parallel', 'perpendicular', 'bisector', 'project', 'mirror', 'intersectionPoints', 'intersectionPoint', 'tangents']),
     );
     // el segmento y la circunferencia de apoyo son line() y circle() con { construction: true }
     expect(geo.functions.map((f) => f.name)).not.toContain('segment');
     expect(geo.functions.map((f) => f.name)).not.toContain('circleAround');
+    // intersection es la booleana: los cortes son intersectionPoint(s)
+    expect(geo.functions.map((f) => f.name)).not.toContain('intersect');
+    expect(geo.functions.map((f) => f.name)).not.toContain('intersections');
     const circle = STD_DOCS.flatMap((m) => m.functions).find((f) => f.name === 'circle');
     expect(circle.handles).toBe('c (punto) · r (radio)');
     expect(circle.doc).not.toMatch(/@handle/);
