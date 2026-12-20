@@ -20,6 +20,7 @@ import { apply } from './scene.js';
 import { solveSketch, refKeys } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape } from './figure.js';
+import { signedDistance } from './geom.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
@@ -475,7 +476,7 @@ export function planConstraint(kind, picks, run) {
       const q = pt.p;
       const n = Math.hypot(b.x - a.x, b.y - a.y);
       if (!n) throw new EditNotPossible('el lado no tiene longitud');
-      const d = Math.round(Math.abs((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / n);
+      const d = Math.round(Math.abs(signedDistance(a.x, a.y, b.x, b.y, q.x, q.y)));
       text = `keepDistance(${w.ref(pt.p)}, ${w.side(ed.e)}, ${d})`;
       desc = `distancia ${d} a la recta`;
       break;
@@ -486,7 +487,7 @@ export function planConstraint(kind, picks, run) {
       const m = { x: (B.e.a.x + B.e.b.x) / 2, y: (B.e.a.y + B.e.b.y) / 2 };
       const n = Math.hypot(b.x - a.x, b.y - a.y);
       if (!n) throw new EditNotPossible('el lado no tiene longitud');
-      const d = Math.round(Math.abs((b.x - a.x) * (m.y - a.y) - (b.y - a.y) * (m.x - a.x)) / n);
+      const d = Math.round(Math.abs(signedDistance(a.x, a.y, b.x, b.y, m.x, m.y)));
       text = `keepDistance(${w.side(A.e)}, ${w.side(B.e)}, ${d})`;
       desc = `los lados quedan paralelos, a distancia ${d}`;
       break;
@@ -647,7 +648,7 @@ function overdefines(kind, picks, run) {
     const a = at(l.a);
     const b = at(l.b);
     const q = refs[0].type === 'p' ? at(refs[0].key) : { x: (at(refs[1].a).x + at(refs[1].b).x) / 2, y: (at(refs[1].a).y + at(refs[1].b).y) / 2 };
-    value = Math.abs((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+    value = Math.abs(signedDistance(a.x, a.y, b.x, b.y, q.x, q.y));
   }
   const existing = sk.constraints.filter((c) => !c.driven).map((c) => ({ kind: c.kind, refs: c.refs, value: c.value }));
   const solverKind = kind === 'angle' ? 'angle' : 'distance';

@@ -10,6 +10,7 @@
 
 import { apply } from './scene.js';
 import { refKeys } from './solver.js';
+import { signedDistance } from './geom.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 
 const KEEP_LABEL = {
@@ -124,9 +125,9 @@ function measure(c, pts) {
   const line = (r) => {
     const a = P(r.a);
     const b = P(r.b);
-    return a && b ? { a, b, ux: b.x - a.x, uy: b.y - a.y, n: Math.hypot(b.x - a.x, b.y - a.y) || 1e-9 } : null;
+    return a && b ? { a, b, ux: b.x - a.x, uy: b.y - a.y } : null;
   };
-  const dist = (p, l) => Math.abs(l.ux * (p.y - l.a.y) - l.uy * (p.x - l.a.x)) / l.n;
+  const dist = (p, l) => Math.abs(signedDistance(l.a.x, l.a.y, l.b.x, l.b.y, p.x, p.y));
   if (c.kind === 'angle') {
     const u = line(R[0]);
     const v = line(R[1]);

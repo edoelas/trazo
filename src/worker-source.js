@@ -8,6 +8,7 @@
 // que no está aquí, el test falla (antes, el fallo solo se veía en el navegador).
 
 import textSource from './core/text.js?raw';
+import geomSource from './core/geom.js?raw';
 import solverSource from './core/solver.js?raw';
 import figureSource from './core/figure.js?raw';
 import runtimeSource from './core/runtime.js?raw';
@@ -15,6 +16,7 @@ import { wrapperSource, libLines } from './core/runtime.js';
 
 export const WORKER_MODULES = [
   ['text.js', textSource],
+  ['geom.js', geomSource],
   ['solver.js', solverSource],
   ['figure.js', figureSource],
   ['runtime.js', runtimeSource],

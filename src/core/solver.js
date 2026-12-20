@@ -8,7 +8,9 @@
 // lo menos posible; el punto que se está arrastrando («pin») pesa más, así se
 // adaptan los demás.
 //
-// Sin import/export: este archivo también se pega tal cual en el Worker.
+// También va en el Worker de blob (worker-source.js), con geom.js delante.
+
+import { signedDistance } from './geom.js';
 
 const SOLVER_TOL = 1e-3; // por encima, la restricción no se cumple (px o grados·px)
 
@@ -20,6 +22,8 @@ function solverResiduals(c, P, init) {
     const b = P(r.b);
     return { a, b, ux: b[0] - a[0], uy: b[1] - a[1] };
   };
+  // distancia con signo de p a la recta del lado l
+  const sd = (l, p) => signedDistance(l.a[0], l.a[1], l.b[0], l.b[1], p[0], p[1]);
   switch (c.kind) {
     case 'coincident': {
       const p = pt(R[0]);
@@ -38,16 +42,10 @@ function solverResiduals(c, P, init) {
       if (R[0].type === 'l') {
         // dos lados: los dos extremos del segundo, a esa distancia del primero (paralelos)
         const l = ln(R[0]);
-        const n = Math.hypot(l.ux, l.uy) || 1e-9;
-        const s = (p) => (l.ux * (p[1] - l.a[1]) - l.uy * (p[0] - l.a[0])) / n;
-        return [s(P(R[1].a)) - init.side * c.value, s(P(R[1].b)) - init.side * c.value];
+        return [sd(l, P(R[1].a)) - init.side * c.value, sd(l, P(R[1].b)) - init.side * c.value];
       }
       if (R[1].type === 'l') {
-        const p = pt(R[0]);
-        const l = ln(R[1]);
-        const n = Math.hypot(l.ux, l.uy) || 1e-9;
-        const s = (l.ux * (p[1] - l.a[1]) - l.uy * (p[0] - l.a[0])) / n;
-        return [s - init.side * c.value];
+        return [sd(ln(R[1]), pt(R[0])) - init.side * c.value];
       }
       const p = pt(R[0]);
       const q = pt(R[1]);
@@ -70,10 +68,7 @@ function solverResiduals(c, P, init) {
       return [(val / n) * init.scale];
     }
     case 'onLine': {
-      const p = pt(R[0]);
-      const l = ln(R[1]);
-      const n = Math.hypot(l.ux, l.uy) || 1e-9;
-      return [(l.ux * (p[1] - l.a[1]) - l.uy * (p[0] - l.a[0])) / n];
+      return [sd(ln(R[1]), pt(R[0]))];
     }
     case 'onCircle': {
       const p = pt(R[0]);
@@ -99,11 +94,7 @@ function solverResiduals(c, P, init) {
         return [Math.hypot(q[0] - p[0], q[1] - p[1]) - want];
       }
       // lado y circunferencia: el centro, a un radio de la recta (del lado en que estaba)
-      const l = ln(R[0]);
-      const q = P(R[1].c);
-      const n = Math.hypot(l.ux, l.uy) || 1e-9;
-      const s = (l.ux * (q[1] - l.a[1]) - l.uy * (q[0] - l.a[0])) / n;
-      return [s - init.side * Math.abs(R[1].r)];
+      return [sd(ln(R[0]), P(R[1].c)) - init.side * Math.abs(R[1].r)];
     }
     case 'midpoint': {
       const p = pt(R[0]);
@@ -117,7 +108,7 @@ function solverResiduals(c, P, init) {
       const l = ln(R[2]);
       const n = Math.hypot(l.ux, l.uy) || 1e-9;
       const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      return [(l.ux * (m[1] - l.a[1]) - l.uy * (m[0] - l.a[0])) / n, (l.ux * (q[0] - p[0]) + l.uy * (q[1] - p[1])) / n];
+      return [sd(l, m), (l.ux * (q[0] - p[0]) + l.uy * (q[1] - p[1])) / n];
     }
   }
   return [];
@@ -244,20 +235,17 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
       const a = P0(R[0].a);
       const b = P0(R[0].b);
       const m = [(P0(R[1].a)[0] + P0(R[1].b)[0]) / 2, (P0(R[1].a)[1] + P0(R[1].b)[1]) / 2];
-      const s = (b[0] - a[0]) * (m[1] - a[1]) - (b[1] - a[1]) * (m[0] - a[0]);
-      init.side = s < 0 ? -1 : 1;
+      init.side = signedDistance(a[0], a[1], b[0], b[1], m[0], m[1]) < 0 ? -1 : 1;
     } else if (c.kind === 'distance' && R[1] && R[1].type === 'l') {
       const p = P0(R[0].key);
       const a = P0(R[1].a);
       const b = P0(R[1].b);
-      const s = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
-      init.side = s < 0 ? -1 : 1;
+      init.side = signedDistance(a[0], a[1], b[0], b[1], p[0], p[1]) < 0 ? -1 : 1;
     } else if (c.kind === 'tangent' && R[0].type === 'l') {
       const q = P0(R[1].c);
       const a = P0(R[0].a);
       const b = P0(R[0].b);
-      const s = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
-      init.side = s < 0 ? -1 : 1;
+      init.side = signedDistance(a[0], a[1], b[0], b[1], q[0], q[1]) < 0 ? -1 : 1;
     } else if (c.kind === 'tangent') {
       const p = P0(R[0].c);
       const q = P0(R[1].c);

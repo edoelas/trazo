@@ -23,11 +23,11 @@ describe('Worker de blob', () => {
 
   it('se monta y ejecuta un dibujo (con figuras, texto y restricciones)', () => {
     const res = runInBlobWorker(
-      'const a = point(0, 0);\nconst b = point(100, 10);\nkeepHorizontal(a, b);\nconst r = rect([10, 20], 100, 50);\nconsole.log(r.points.length);\ntext([0, 0], "hola");\nline(a, b);',
+      'const a = point(0, 0);\nconst b = point(100, 10);\nkeepHorizontal(a, b);\nconst c = point(50, 30);\nkeepDistance(c, [a, b], 25);\nconst r = rect([10, 20], 100, 50);\nconsole.log(r.points.length);\ntext([0, 0], "hola");\nline(a, b);',
     );
     expect(res.error).toBeNull();
     expect(res.logs.map((l) => l.text)).toContain('4');
-    expect(res.sketch.constraints[0].ok).toBe(true);
+    expect(res.sketch.constraints.every((c) => c.ok)).toBe(true);
     expect(res.trace.length).toBeGreaterThan(5);
   });
 });

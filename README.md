@@ -255,7 +255,7 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 - **Literales sueltos:** un `[x, y]` escrito en una llamada tampoco. La
   herramienta del visor le da nombre (`const p1 = point(x, y)`).
 
-**El motor** está en `src/core/solver.js`, es propio y no tiene dependencias:
+**El motor** está en `src/core/solver.js`, es propio y solo depende de la geometría básica (`src/core/geom.js`):
 1. Busca la posición más cercana a la de partida que cumple todo, por
    proyecciones sucesivas con mínimos cuadrados.
 2. Así un giro grande no estira los lados, y el punto que se arrastra pesa más
@@ -720,6 +720,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/program.js`, `src/std/` | Biblioteca estándar: se instrumenta una vez (nodos marcados `__lib`) y se une al código del usuario; sitúa sus errores en la línea del usuario. |
 | `src/core/constraints.js` | Restricciones desde el visor: qué relaciones caben y cómo se escriben (o quitan) las líneas `keep…()`. |
 | `src/core/solver.js` | Motor de restricciones: resuelve el boceto, detecta conflictos y cuenta grados de libertad. |
+| `src/core/geom.js` | Geometría básica común (distancia con signo a una recta…), sin dependencias: la usan el motor, el runtime y la interfaz, para que todos midan igual. |
 | `src/core/sketch.js` | Lista de restricciones, cotas, marcas para el visor y escritura de las posiciones resueltas en los `point(x, y)`. |
 | `src/core/guidelines.js` | Líneas guía (`guideX` / `guideY`): dónde se inserta una nueva, qué literal cambia al moverla y qué sentencia se borra al quitarla. |
 | `src/core/handles.js` | Tiradores declarados (`@handle` en el JSDoc de la biblioteca): dónde se dibujan y qué argumento reescribe cada arrastre. |
