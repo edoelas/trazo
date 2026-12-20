@@ -1013,15 +1013,23 @@ footer {
 :root[data-contrast='high'] .monaco-editor .deco-create {
   outline: 2px solid var(--accent);
 }
-/* un número escrito que una restricción ha cambiado: tachado suave y el valor resuelto detrás */
+/* un número escrito que mandan las restricciones: tachado en rojo (no vale lo
+   escrito) y el valor calculado detrás, como una etiqueta */
 .monaco-editor .solved-literal {
-  text-decoration: line-through;
-  text-decoration-color: var(--muted);
-  opacity: 0.75;
+  text-decoration: line-through 2px var(--error);
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+  border-radius: 2px;
 }
 .monaco-editor .solved-after {
   color: var(--accent);
-  font-style: italic;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 3px;
+  padding: 0 3px;
+  margin-left: 3px;
+}
+:root[data-contrast='high'] .monaco-editor .solved-after {
+  outline: 1px solid var(--accent);
 }
 
 /* ---- diálogos -------------------------------------------------------------------------- */

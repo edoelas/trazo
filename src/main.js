@@ -111,9 +111,11 @@ function markSolved(run) {
         range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
         options: {
           inlineClassName: 'solved-literal',
-          after: { content: ` → ${m.text}`, inlineClassName: 'solved-after' },
+          after: { content: `→ ${m.text}`, inlineClassName: 'solved-after' },
           hoverMessage: { value: solvedHover(m) },
           stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+          // también en la barra de desplazamiento, para verlas en un código largo
+          overviewRuler: { color: 'rgba(255, 107, 107, 0.8)', position: monaco.editor.OverviewRulerLane.Right },
         },
       };
     }),

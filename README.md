@@ -260,8 +260,9 @@ números escritos que llegan tal cual a una medida de una figura: el ancho y el
 alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
 `rect` de dentro. Así se acota, por ejemplo, el alto de un rectángulo.
 - El número resuelto se escribe en su sitio, como las posiciones de los puntos.
-- El editor tacha los números que mandan las restricciones y muestra detrás el
-  valor calculado: `rect(p1, 300 → 200, 151)`. Se tachan si una restricción
+- El editor tacha en rojo los números que mandan las restricciones y muestra
+  detrás, resaltado, el valor calculado (también hay una marca roja en la
+  regla de la derecha): `rect(p1, 300 → 200, 151)`. Se tachan si una restricción
   los cambia y también si los fija del todo, aunque coincidan, porque cambiarlos
   ahí no tendría efecto. Al pasar el ratón dice qué restricción manda. Si no
   coinciden, Ctrl+. escribe el valor; «Escribir los valores resueltos», en el

@@ -193,7 +193,8 @@ ver §10).
   cambian si con los puntos no basta, y entonces se parte de lo que ya
   consiguieron los puntos, para que solo cambie lo que hace falta.
 - [Vigente] **Un número escrito que mandan las restricciones se marca en el
-  editor**: tachado, con el valor calculado detrás (`300 → 200`) y, al pasar el
+  editor**: tachado en rojo sobre fondo rojizo, con el valor calculado detrás
+  como una etiqueta del color de acento, una marca en la regla de la derecha (`300 → 200`) y, al pasar el
   ratón, qué restricción manda. Se marca si lo cambian y también **si lo fijan
   del todo** (no le queda ningún grado de libertad) aunque coincida, porque
   cambiarlo ahí no tendría efecto. Un número libre no se marca. Vale para las medidas de las figuras y para
