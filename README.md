@@ -790,6 +790,68 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
 | `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (la geometría del panel de detalles usa Tweakpane). |
 
+### Módulos y cómo se relacionan
+
+El ciclo completo: el código se ejecuta y da una escena; el visor y los paneles
+la enseñan; cada gesto se convierte en un cambio mínimo de texto, y el código
+cambiado vuelve a ejecutarse. Nada guarda estado aparte del código. Cada caja
+agrupa módulos que trabajan juntos; las flechas son datos que pasan de unos a
+otros.
+
+```mermaid
+flowchart TB
+  editor["<b>Editor</b><br/>editor.js · monaco.js<br/>el código: lo único que manda"]
+
+  subgraph RUN["Ejecución"]
+    direction LR
+    runner["<b>runner.js</b><br/>una ejecución a la vez,<br/>límite de tiempo"]
+    program["<b>Instrumentar</b><br/>core/program.js · core/instrument.js<br/>std/ (biblioteca, JSDoc @handle)"]
+    worker["<b>Worker aislado</b><br/>worker.js · core/runtime.js<br/>core/solver.js · core/kinds.js · core/text.js"]
+    runner -->|"código"| program
+    program -->|"código instrumentado"| worker
+    worker -->|"traza + boceto resuelto"| runner
+  end
+
+  subgraph MODEL["Escena y ediciones · puro, sin DOM"]
+    direction LR
+    scene["<b>Escena</b><br/>core/scene.js · core/handles.js<br/>core/printdims.js"]
+    sketch["<b>Lectura</b><br/>core/sketch.js · core/params.js<br/>core/snap.js · core/tree.js · core/preview.js"]
+    edits["<b>Ediciones</b><br/>core/edits.js · core/constraints.js<br/>core/guidelines.js"]
+  end
+
+  main["<b>main.js</b><br/>orquesta: estado, barra, atajos, pestañas (docs.js)"]
+
+  subgraph UI["Interfaz"]
+    direction LR
+    viewer["<b>Visor</b><br/>viewer.js"]
+    panels["<b>Paneles</b><br/>inspector.js · tree-view.js<br/>style-pop.js · ayuda"]
+  end
+
+  subgraph OUT["Pintado y exportación"]
+    direction LR
+    canvas["render/canvas.js"]
+    png["export/png.js"]
+    png --> canvas
+  end
+
+  editor -->|"1 · código cambiado"| runner
+  runner -->|"2 · traza → escena"| scene
+  scene -->|"3 · ejecución"| main
+  main -->|"pregunta"| sketch
+  main -->|"4 · escena, cotas, marcas"| viewer
+  main --> panels
+  viewer -->|"5 · gestos"| main
+  panels -->|"valores escritos"| main
+  main -->|"6 · planea el cambio"| edits
+  edits -->|"7 · cambio de texto, lo aplica main.js"| editor
+  viewer --> canvas
+  main -->|"exportar"| png
+```
+
+Los números siguen una vuelta: escribir o arrastrar (5) acaba en un cambio de
+texto (7) que vuelve a ejecutarse (1). `main.js` aplica los cambios al editor
+como una edición normal, así Ctrl+Z los deshace.
+
 ### Pensado para Lottie
 
 La escena guarda las transformaciones como valores (no aplicadas a las
