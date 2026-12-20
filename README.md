@@ -366,7 +366,8 @@ las restricciones, con su valor, lo que relacionan, su línea y si se cumplen.
 línea con flechas y el valor, o un arco con los grados en el cruce de los dos
 lados.
 - Con Seleccionar, un clic en la cota (su número, su línea, sus flechas o su
-  arco) la elige, como en el árbol. Un clic en el número de la ya elegida, o un
+  arco) la elige, como en el árbol. Las líneas de referencia y los puntos
+  medidos no la eligen: un clic ahí elige o mueve la figura acotada. Un clic en el número de la ya elegida, o un
   doble clic, abre un campo: Intro escribe el número en el código, Esc cancela
   y Ctrl+Z deshace.
 - Se colocan como en un plano: las distancias, por fuera de la figura (si dos

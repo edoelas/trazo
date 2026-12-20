@@ -1082,7 +1082,8 @@ export class Viewer {
 
   /**
    * Cota en (x, y) (px CSS del visor): { k, label } (label: sobre su número) o
-   * null. También vale pinchar su línea, sus flechas o su arco.
+   * null. También vale pinchar su línea, sus flechas o su arco, pero no las
+   * líneas de referencia ni lo que está junto a los puntos medidos.
    */
   _dimHit(q) {
     if (!this.opts.dims) return null;
@@ -1090,6 +1091,9 @@ export class Viewer {
     const h = this._dimHits.find((r) => q.x >= r.x - pad && q.x <= r.x + r.w + pad && q.y >= r.y - pad && q.y <= r.y + r.h + pad);
     if (h) return { k: h.k, label: true };
     const tol = this.touch ? 10 : 5;
+    // junto a un punto medido manda el punto (para moverlo o elegir su figura)
+    const near = this.touch ? 16 : 8;
+    if (this._dimLines.some((g) => (g.ends || []).some((p) => Math.hypot(q.x - p.x, q.y - p.y) <= near))) return null;
     for (const g of this._dimLines) {
       for (const [a, b] of g.segs) {
         const dx = b.x - a.x;
@@ -1225,7 +1229,9 @@ export class Viewer {
           ctx.globalAlpha = 1;
         }
         ctx.beginPath();
-        this._dimLines.push({ k, segs: [[A2, B2], [A, A2], [B, B2]] });
+        // solo la línea de cota (con sus flechas) elige la cota, no las de referencia
+        const ext = short ? L + 8 * ui : 0;
+        this._dimLines.push({ k, segs: [[{ x: A2.x - ux * ext, y: A2.y - uy * ext }, { x: B2.x + ux * ext, y: B2.y + uy * ext }]], ends: [A, B] });
         if (short) {
           // flechas por fuera, apuntando hacia dentro
           ctx.moveTo(A2.x - ux * (L + 8 * ui), A2.y - uy * (L + 8 * ui));
@@ -1256,7 +1262,7 @@ export class Viewer {
           r += 16 * ui;
         }
         dashed(dm.ext);
-        this._dimLines.push({ k, segs: [], arc: { c: C, r, a0: dm.a0, a1: dm.a1 } });
+        this._dimLines.push({ k, segs: [], arc: { c: C, r, a0: dm.a0, a1: dm.a1 }, ends: [C] });
         ctx.beginPath();
         ctx.arc(C.x, C.y, r, dm.a0, dm.a1, ccw);
         ctx.stroke();

@@ -1540,6 +1540,35 @@ await page.waitForTimeout(100);
   ok((await code()).includes('const r1 = rect(p1, 200, 90);'), 'Escribir los valores resueltos escribe todos');
 }
 
+// cota: solo su línea (o su número) la elige; en los extremos manda la línea acotada
+{
+  await page.keyboard.press('Escape');
+  await page.click('#tool-select');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = point(100, 150);\nconst b = point(300, 150);\nline(a, b);\nkeepDistance(a, b, 200);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.__trazo.select(null));
+  let q = await toScreen(300, 150);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(200);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.selectedDim)) && (await page.evaluate(() => window.__trazo.run.scene.byId.get(window.__trazo.viewer.selectedId)?.kind)) === 'path', 'clic en el extremo de una línea acotada: elige la línea, no la cota');
+  q = await toScreen(200, 150);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(200);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.selectedDim)), 'clic en la línea acotada: tampoco elige la cota');
+  const on = await page.evaluate(() => {
+    const v = window.__trazo.viewer;
+    const r = v.canvas.getBoundingClientRect();
+    const [a, b] = v._dimLines[0].segs[0];
+    return { x: r.left + a.x + (b.x - a.x) * 0.2, y: r.top + a.y + (b.y - a.y) * 0.2 };
+  });
+  await page.mouse.click(on.x, on.y);
+  await page.waitForTimeout(200);
+  ok(!!(await page.evaluate(() => window.__trazo.viewer.selectedDim)), 'clic en la línea de cota: elige la cota');
+  await page.keyboard.press('Escape');
+}
+
 // una ejecución que no termina: se ve la imagen anterior, pero no se edita sobre ella
 {
   await page.keyboard.press('Escape');
