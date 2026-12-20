@@ -1,0 +1,187 @@
+// Tipos de restricción del motor: una ficha por tipo (docs/REVISION.md, B1).
+//
+// Cada ficha dice cómo se mide el error de la restricción (residual: una o dos
+// ecuaciones que valen 0 cuando se cumple) y, si hace falta, qué se fija con
+// la posición de partida (init: de qué lado de la recta estaba, la escala de
+// los ángulos…). El motor (solver.js) solo recorre las fichas.
+//
+// En las fichas, P(key) da la posición [x, y] de un punto; R son las
+// referencias de la restricción ({ type: 'p', key }, { type: 'l', a, b } o
+// { type: 'c', c, r }) y value su número (distancia, grados), si lo tiene.
+//
+// Sin más dependencias que geom.js: también va en el Worker de blob
+// (worker-source.js). Por eso los nombres sueltos llevan el prefijo «kind».
+
+import { signedDistance } from './geom.js';
+
+/** Un lado: sus extremos y su dirección (sin normalizar). */
+function kindLine(P, r) {
+  const a = P(r.a);
+  const b = P(r.b);
+  return { a, b, ux: b[0] - a[0], uy: b[1] - a[1] };
+}
+/** Distancia con signo de p a la recta del lado l. */
+const kindDist = (l, p) => signedDistance(l.a[0], l.a[1], l.b[0], l.b[1], p[0], p[1]);
+/** El signo con el que se empieza (1 o −1): de qué lado de la recta estaba. */
+const kindSide = (s) => (s < 0 ? -1 : 1);
+/** Los dos puntos que tienen que quedar a la misma altura o en la misma vertical: un lado o dos puntos. */
+const kindPair = (P, R) => (R[0].type === 'l' ? [P(R[0].a), P(R[0].b)] : [P(R[0].key), P(R[1].key)]);
+/**
+ * Escala de las restricciones de ángulo: la longitud media de los dos lados al
+ * empezar, para que un error de ángulo pese como uno de distancia.
+ */
+function kindAngleInit(R, P0) {
+  const len = (r) => {
+    const a = P0(r.a);
+    const b = P0(r.b);
+    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  };
+  return { scale: Math.max(1, (len(R[0]) + len(R[1])) / 2) };
+}
+/** Paralelas o perpendiculares: el seno o el coseno del ángulo entre los lados. */
+function kindCross(R, P, init, perpendicular) {
+  const u = kindLine(P, R[0]);
+  const v = kindLine(P, R[1]);
+  const n = Math.hypot(u.ux, u.uy) * Math.hypot(v.ux, v.uy) || 1e-9;
+  const val = perpendicular ? u.ux * v.ux + u.uy * v.uy : u.ux * v.uy - u.uy * v.ux;
+  return [(val / n) * init.scale];
+}
+
+export const CONSTRAINT_KINDS = {
+  coincident: {
+    residual(R, P) {
+      const p = P(R[0].key);
+      const q = P(R[1].key);
+      return [p[0] - q[0], p[1] - q[1]];
+    },
+  },
+  horizontal: {
+    residual(R, P) {
+      const [p, q] = kindPair(P, R);
+      return [p[1] - q[1]];
+    },
+  },
+  vertical: {
+    residual(R, P) {
+      const [p, q] = kindPair(P, R);
+      return [p[0] - q[0]];
+    },
+  },
+  distance: {
+    // dos puntos; un punto y un lado; o dos lados (el segundo queda paralelo al primero)
+    residual(R, P, init, value) {
+      if (R[0].type === 'l') {
+        const l = kindLine(P, R[0]);
+        return [kindDist(l, P(R[1].a)) - init.side * value, kindDist(l, P(R[1].b)) - init.side * value];
+      }
+      if (R[1].type === 'l') return [kindDist(kindLine(P, R[1]), P(R[0].key)) - init.side * value];
+      const p = P(R[0].key);
+      const q = P(R[1].key);
+      return [Math.hypot(q[0] - p[0], q[1] - p[1]) - value];
+    },
+    init(R, P0) {
+      // de qué lado de la recta empieza: el punto, o el punto medio del segundo lado
+      if (R[0].type === 'l') {
+        const a = P0(R[1].a);
+        const b = P0(R[1].b);
+        return { side: kindSide(kindDist(kindLine(P0, R[0]), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])) };
+      }
+      if (R[1].type === 'l') return { side: kindSide(kindDist(kindLine(P0, R[1]), P0(R[0].key))) };
+      return null;
+    },
+  },
+  angle: {
+    residual(R, P, init, value) {
+      const u = kindLine(P, R[0]);
+      const v = kindLine(P, R[1]);
+      const phi = Math.atan2(u.ux * v.uy - u.uy * v.ux, u.ux * v.ux + u.uy * v.uy);
+      let d = phi - (value * Math.PI) / 180;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      return [d * init.scale];
+    },
+    init: kindAngleInit,
+  },
+  parallel: {
+    residual: (R, P, init) => kindCross(R, P, init, false),
+    init: kindAngleInit,
+  },
+  perpendicular: {
+    residual: (R, P, init) => kindCross(R, P, init, true),
+    init: kindAngleInit,
+  },
+  onLine: {
+    residual: (R, P) => [kindDist(kindLine(P, R[1]), P(R[0].key))],
+  },
+  onCircle: {
+    residual(R, P) {
+      const p = P(R[0].key);
+      const q = P(R[1].c);
+      return [Math.hypot(p[0] - q[0], p[1] - q[1]) - R[1].r];
+    },
+  },
+  equal: {
+    residual(R, P) {
+      const u = kindLine(P, R[0]);
+      const v = kindLine(P, R[1]);
+      return [Math.hypot(u.ux, u.uy) - Math.hypot(v.ux, v.uy)];
+    },
+  },
+  concentric: {
+    residual(R, P) {
+      const p = P(R[0].c);
+      const q = P(R[1].c);
+      return [p[0] - q[0], p[1] - q[1]];
+    },
+  },
+  tangent: {
+    // un lado y una circunferencia, o dos circunferencias
+    residual(R, P, init) {
+      if (R[0].type === 'c') {
+        // por fuera (r1 + r2) o por dentro (|r1 − r2|), lo que estuviera más cerca al empezar
+        const p = P(R[0].c);
+        const q = P(R[1].c);
+        const want = init.inside ? Math.abs(R[0].r - R[1].r) : R[0].r + R[1].r;
+        return [Math.hypot(q[0] - p[0], q[1] - p[1]) - want];
+      }
+      // el centro, a un radio de la recta (del lado en que estaba)
+      return [kindDist(kindLine(P, R[0]), P(R[1].c)) - init.side * Math.abs(R[1].r)];
+    },
+    init(R, P0) {
+      if (R[0].type === 'l') return { side: kindSide(kindDist(kindLine(P0, R[0]), P0(R[1].c))) };
+      const p = P0(R[0].c);
+      const q = P0(R[1].c);
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return { inside: Math.abs(d - Math.abs(R[0].r - R[1].r)) < Math.abs(d - (R[0].r + R[1].r)) };
+    },
+  },
+  midpoint: {
+    residual(R, P) {
+      const p = P(R[0].key);
+      const l = kindLine(P, R[1]);
+      return [p[0] - (l.a[0] + l.b[0]) / 2, p[1] - (l.a[1] + l.b[1]) / 2];
+    },
+  },
+  symmetric: {
+    // el punto medio de p y q, sobre el eje; y pq, perpendicular al eje
+    residual(R, P) {
+      const p = P(R[0].key);
+      const q = P(R[1].key);
+      const l = kindLine(P, R[2]);
+      const n = Math.hypot(l.ux, l.uy) || 1e-9;
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      return [kindDist(l, m), (l.ux * (q[0] - p[0]) + l.uy * (q[1] - p[1])) / n];
+    },
+  },
+};
+
+/** Lo que se fija al empezar para una restricción: { side, scale, inside… }. */
+export function kindInit(c, P0) {
+  const k = CONSTRAINT_KINDS[c.kind];
+  return { side: 1, scale: 1, ...(k && k.init ? k.init(c.refs, P0) : null) };
+}
+
+/** Ecuaciones de una restricción en las posiciones P (vacías si el tipo no existe). */
+export function kindResiduals(c, P, init) {
+  const k = CONSTRAINT_KINDS[c.kind];
+  return k ? k.residual(c.refs, P, init, c.value) : [];
+}

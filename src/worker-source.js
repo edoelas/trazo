@@ -9,6 +9,7 @@
 
 import textSource from './core/text.js?raw';
 import geomSource from './core/geom.js?raw';
+import kindsSource from './core/kinds.js?raw';
 import solverSource from './core/solver.js?raw';
 import figureSource from './core/figure.js?raw';
 import runtimeSource from './core/runtime.js?raw';
@@ -17,6 +18,7 @@ import { wrapperSource, libLines } from './core/runtime.js';
 export const WORKER_MODULES = [
   ['text.js', textSource],
   ['geom.js', geomSource],
+  ['kinds.js', kindsSource],
   ['solver.js', solverSource],
   ['figure.js', figureSource],
   ['runtime.js', runtimeSource],

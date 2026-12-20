@@ -8,9 +8,10 @@
 // lo menos posible; el punto que se está arrastrando («pin») pesa más, así se
 // adaptan los demás.
 //
-// También va en el Worker de blob (worker-source.js), con geom.js delante.
+// Las ecuaciones de cada tipo de restricción están en kinds.js. También va en
+// el Worker de blob (worker-source.js), con geom.js y kinds.js delante.
 
-import { signedDistance } from './geom.js';
+import { kindInit, kindResiduals } from './kinds.js';
 
 // ---- claves: el único sitio que sabe cómo se escriben --------------------------
 
@@ -24,106 +25,6 @@ export const figurePointKey = (op, i) => `g${op}.${i}`;
 export const constraintKey = (c) => `${c.id}:${c.n}`;
 
 const SOLVER_TOL = 1e-3; // por encima, la restricción no se cumple (px o grados·px)
-
-function solverResiduals(c, P, init) {
-  const R = c.refs;
-  const pt = (r) => P(r.key);
-  const ln = (r) => {
-    const a = P(r.a);
-    const b = P(r.b);
-    return { a, b, ux: b[0] - a[0], uy: b[1] - a[1] };
-  };
-  // distancia con signo de p a la recta del lado l
-  const sd = (l, p) => signedDistance(l.a[0], l.a[1], l.b[0], l.b[1], p[0], p[1]);
-  switch (c.kind) {
-    case 'coincident': {
-      const p = pt(R[0]);
-      const q = pt(R[1]);
-      return [p[0] - q[0], p[1] - q[1]];
-    }
-    case 'horizontal': {
-      const [p, q] = R[0].type === 'l' ? [P(R[0].a), P(R[0].b)] : [pt(R[0]), pt(R[1])];
-      return [p[1] - q[1]];
-    }
-    case 'vertical': {
-      const [p, q] = R[0].type === 'l' ? [P(R[0].a), P(R[0].b)] : [pt(R[0]), pt(R[1])];
-      return [p[0] - q[0]];
-    }
-    case 'distance': {
-      if (R[0].type === 'l') {
-        // dos lados: los dos extremos del segundo, a esa distancia del primero (paralelos)
-        const l = ln(R[0]);
-        return [sd(l, P(R[1].a)) - init.side * c.value, sd(l, P(R[1].b)) - init.side * c.value];
-      }
-      if (R[1].type === 'l') {
-        return [sd(ln(R[1]), pt(R[0])) - init.side * c.value];
-      }
-      const p = pt(R[0]);
-      const q = pt(R[1]);
-      return [Math.hypot(q[0] - p[0], q[1] - p[1]) - c.value];
-    }
-    case 'angle': {
-      const u = ln(R[0]);
-      const v = ln(R[1]);
-      const phi = Math.atan2(u.ux * v.uy - u.uy * v.ux, u.ux * v.ux + u.uy * v.uy);
-      let d = phi - (c.value * Math.PI) / 180;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      return [d * init.scale];
-    }
-    case 'parallel':
-    case 'perpendicular': {
-      const u = ln(R[0]);
-      const v = ln(R[1]);
-      const n = Math.hypot(u.ux, u.uy) * Math.hypot(v.ux, v.uy) || 1e-9;
-      const val = c.kind === 'parallel' ? u.ux * v.uy - u.uy * v.ux : u.ux * v.ux + u.uy * v.uy;
-      return [(val / n) * init.scale];
-    }
-    case 'onLine': {
-      return [sd(ln(R[1]), pt(R[0]))];
-    }
-    case 'onCircle': {
-      const p = pt(R[0]);
-      const q = P(R[1].c);
-      return [Math.hypot(p[0] - q[0], p[1] - q[1]) - R[1].r];
-    }
-    case 'equal': {
-      const u = ln(R[0]);
-      const v = ln(R[1]);
-      return [Math.hypot(u.ux, u.uy) - Math.hypot(v.ux, v.uy)];
-    }
-    case 'concentric': {
-      const p = P(R[0].c);
-      const q = P(R[1].c);
-      return [p[0] - q[0], p[1] - q[1]];
-    }
-    case 'tangent': {
-      if (R[0].type === 'c') {
-        // dos circunferencias: por fuera (r1 + r2) o por dentro (|r1 − r2|), la más cercana al empezar
-        const p = P(R[0].c);
-        const q = P(R[1].c);
-        const want = init.inside ? Math.abs(R[0].r - R[1].r) : R[0].r + R[1].r;
-        return [Math.hypot(q[0] - p[0], q[1] - p[1]) - want];
-      }
-      // lado y circunferencia: el centro, a un radio de la recta (del lado en que estaba)
-      return [sd(ln(R[0]), P(R[1].c)) - init.side * Math.abs(R[1].r)];
-    }
-    case 'midpoint': {
-      const p = pt(R[0]);
-      const l = ln(R[1]);
-      return [p[0] - (l.a[0] + l.b[0]) / 2, p[1] - (l.a[1] + l.b[1]) / 2];
-    }
-    case 'symmetric': {
-      // el punto medio de p y q, sobre el eje; y pq, perpendicular al eje
-      const p = pt(R[0]);
-      const q = pt(R[1]);
-      const l = ln(R[2]);
-      const n = Math.hypot(l.ux, l.uy) || 1e-9;
-      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      return [sd(l, m), (l.ux * (q[0] - p[0]) + l.uy * (q[1] - p[1])) / n];
-    }
-  }
-  return [];
-}
 
 /**
  * Claves de los puntos que usa una restricción, en orden: un punto ('p'), los dos
@@ -245,49 +146,15 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
     const v = byKey.get(key);
     return v ? [v.x, v.y] : [0, 0];
   };
-  // datos fijados con la posición de partida: lado de la recta, escala de los ángulos
+  // lo que se fija con la posición de partida (lado de la recta, escala de los ángulos…)
   const P0 = lookup(x);
-  const inits = constraints.map((c) => {
-    const init = { side: 1, scale: 1 };
-    const R = c.refs;
-    if (c.kind === 'distance' && R[0].type === 'l') {
-      // de qué lado del primero está el segundo (por su punto medio)
-      const a = P0(R[0].a);
-      const b = P0(R[0].b);
-      const m = [(P0(R[1].a)[0] + P0(R[1].b)[0]) / 2, (P0(R[1].a)[1] + P0(R[1].b)[1]) / 2];
-      init.side = signedDistance(a[0], a[1], b[0], b[1], m[0], m[1]) < 0 ? -1 : 1;
-    } else if (c.kind === 'distance' && R[1] && R[1].type === 'l') {
-      const p = P0(R[0].key);
-      const a = P0(R[1].a);
-      const b = P0(R[1].b);
-      init.side = signedDistance(a[0], a[1], b[0], b[1], p[0], p[1]) < 0 ? -1 : 1;
-    } else if (c.kind === 'tangent' && R[0].type === 'l') {
-      const q = P0(R[1].c);
-      const a = P0(R[0].a);
-      const b = P0(R[0].b);
-      init.side = signedDistance(a[0], a[1], b[0], b[1], q[0], q[1]) < 0 ? -1 : 1;
-    } else if (c.kind === 'tangent') {
-      const p = P0(R[0].c);
-      const q = P0(R[1].c);
-      const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      init.inside = Math.abs(d - Math.abs(R[0].r - R[1].r)) < Math.abs(d - (R[0].r + R[1].r));
-    }
-    if (c.kind === 'angle' || c.kind === 'parallel' || c.kind === 'perpendicular') {
-      const len = (r) => {
-        const a = P0(r.a);
-        const b = P0(r.b);
-        return Math.hypot(b[0] - a[0], b[1] - a[1]);
-      };
-      init.scale = Math.max(1, (len(R[0]) + len(R[1])) / 2);
-    }
-    return init;
-  });
+  const inits = constraints.map((c) => kindInit(c, P0));
   const residual = (vec) => {
     const P = lookup(vec);
     const out = [];
     const per = [];
     constraints.forEach((c, k) => {
-      const r = solverResiduals(c, P, inits[k]);
+      const r = kindResiduals(c, P, inits[k]);
       per.push(r);
       out.push(...r);
     });
