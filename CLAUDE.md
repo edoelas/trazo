@@ -25,5 +25,9 @@ Lo esencial (el detalle está en `docs/DISENO.md`):
   push a `main` publica la web.
 - Actualiza `README.md` y `docs/DISENO.md` en el mismo cambio cuando cambie lo
   que hace la herramienta o una decisión.
+- Para saber cómo se escriben los dibujos (la API, las restricciones, el
+  texto), lee la guía que se publica para asistentes de IA: la genera
+  `src/llms.js` (en marcha, `/llms-full.txt`). Si cambias la API o una regla
+  básica, comprueba que sigue siendo correcta.
 - No cierres procesos que no hayas abierto (por ejemplo, el `npm run dev` del
   usuario en el puerto 5173).

@@ -685,6 +685,13 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   **Ajustes** (Ctrl+,); Esc con el foco dentro los cierra. Su botón «Abrir en
   una ventana nueva» saca una copia a otra ventana (con el mismo tema; la
   referencia, entera y sin buscador) para tenerla al lado mientras se dibuja.
+- **Guía para asistentes de IA**: la web publica [`llms.txt`](https://edoelas.github.io/trazo/llms.txt)
+  (resumen, reglas e índice de la API, según la propuesta [llmstxt.org](https://llmstxt.org))
+  y [`llms-full.txt`](https://edoelas.github.io/trazo/llms-full.txt) (todo en un
+  texto: reglas, la guía del lenguaje de este README, la referencia completa y
+  ejemplos). Basta con pasarle uno de los dos enlaces a una IA para que sepa
+  escribir dibujos. Se generan al compilar (`src/llms.js`) a partir de la
+  referencia, el README y los ejemplos, así que no se desfasan.
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.
@@ -787,6 +794,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
 | `src/docs.js` | Los dibujos de las pestañas: varios documentos en `localStorage` (sin DOM, se prueba con un almacén en memoria). |
 | `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |
+| `src/llms.js` | `llms.txt` y `llms-full.txt` para asistentes de IA, generados de la referencia, el README y los ejemplos (los publica el plugin de `vite.config.js`). |
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
 | `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (la geometría del panel de detalles usa Tweakpane). |
 

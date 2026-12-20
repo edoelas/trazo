@@ -2,6 +2,8 @@
 <html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
+    <!-- para asistentes de IA: cómo escribir dibujos de Trazo (https://llmstxt.org) -->
+    <link rel="alternate" type="text/plain" title="Guía para asistentes de IA" href="llms.txt" />
     <script>
       // tema antes de pintar nada (sin destello); main.js lo ajusta luego según los ajustes guardados
       try {
@@ -192,6 +194,10 @@
             <p class="pane-note">
               Los puntos pueden escribirse como <code>point(x, y)</code>, <code>[x, y]</code> o <code>{x, y}</code>. Solo se pueden arrastrar los que
               tienen números escritos tal cual. Entre corchetes, los parámetros opcionales.
+            </p>
+            <p class="pane-note" id="ref-llms">
+              Para un asistente de IA, todo esto en un solo texto: <a href="llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a>
+              (resumen en <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>).
             </p>
             <div id="help-body"></div>
             <p id="ref-empty" class="pane-note" hidden>Nada coincide con la búsqueda.</p>

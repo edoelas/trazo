@@ -291,6 +291,15 @@ ok(/de \d+/.test(await page.textContent('#ref-count')), 'y dice cuántas coincid
   ok((await win.title()) === 'Referencia de la API · Trazo' && names.includes('circle') && names.includes('keepDistance'), `la referencia se abre entera en una ventana nueva aunque se esté buscando (${names.length} funciones)`);
   await win.close();
 }
+{
+  const r = await page.evaluate(async () => {
+    const a = await fetch('llms.txt');
+    const b = await fetch('llms-full.txt');
+    return { a: a.status, at: await a.text(), b: b.status, bt: await b.text() };
+  });
+  ok(r.a === 200 && r.at.startsWith('# Trazo') && r.b === 200 && r.bt.includes('#### `keepDistance(a, b, distancia, [opciones])`'), 'la web publica llms.txt y llms-full.txt (guía para asistentes de IA)');
+  ok((await page.isVisible('#ref-llms')) && !!(await page.$('head link[rel="alternate"][href="llms.txt"]')), 'la referencia la enlaza, y la cabecera de la página también');
+}
 await page.fill('#ref-search', 'zzzz');
 ok(await page.isVisible('#ref-empty'), 'sin coincidencias lo dice');
 await page.fill('#ref-search', '');

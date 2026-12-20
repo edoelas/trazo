@@ -406,6 +406,13 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
   teclado salvo que se pida.
 - Todo gesto tiene atajo de teclado, y la ayuda rápida (`?`) los lista.
+- **Documentación para asistentes de IA**: `llms.txt` y `llms-full.txt` en la
+  raíz de la web (propuesta llmstxt.org, lo más parecido a un estándar). Se
+  generan al compilar con `src/llms.js` a partir de la referencia, de las
+  secciones del README sobre el lenguaje y de algunos ejemplos; solo las
+  reglas de la cabecera se escriben a mano. Así una IA aprende a escribir
+  dibujos sin abrir la aplicación. Descartado: escribirla a mano (se
+  desfasaría) y meterla en el bundle de la aplicación (no le hace falta).
 
 ---
 
@@ -445,7 +452,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Un exportador**: un módulo en `src/export/` registrado en su índice.
 - **Siempre**: tests (vitest para el núcleo, `scripts/e2e.mjs` y
   `scripts/e2e-mobile.mjs` para la interfaz), `npm run build` sin errores, y
-  el `README.md` (y este documento, si cambia una decisión) al día.
+  el `README.md` (y este documento, si cambia una decisión) al día. Las
+  secciones del README sobre el lenguaje (`README_SECTIONS` en `src/llms.js`)
+  van tal cual a `llms-full.txt`: si se renombra una, se cambia también allí
+  (los tests lo detectan); y si cambia una regla básica, la cabecera de
+  `src/llms.js`.
 
 ---
 
