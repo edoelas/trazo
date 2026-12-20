@@ -1526,7 +1526,8 @@ await page.waitForTimeout(100);
   await settle();
   ok((await code()).includes('const r1 = rect(p1, 200, 151);'), 'la acción rápida escribe el valor resuelto en el código');
   const struck2 = await page.$$eval('.monaco-editor .solved-literal', (es) => es.map((e) => e.textContent));
-  ok(struck2.join() === '200', `escrito, sigue tachado porque lo fija la restricción (${struck2})`);
+  const same = await page.$$eval('.monaco-editor .solved-same', (es) => es.map((e) => e.textContent));
+  ok(struck2.length === 0 && same.join() === '200' && !(await page.$('.monaco-editor .solved-after')), `escrito, ya no se tacha: el número queda en el recuadro azul porque lo fija la restricción (${struck2} / ${same})`);
   // la acción del menú escribe todos
   await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);\nkeepDistance(r1.points[1], r1.points[2], 90);\n'));
   await settle();

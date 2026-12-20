@@ -262,9 +262,10 @@ alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
 - El número resuelto se escribe en su sitio, como las posiciones de los puntos.
 - El editor tacha en rojo los números que mandan las restricciones y muestra
   detrás, resaltado, el valor calculado (también hay una marca roja en la
-  regla de la derecha): `rect(p1, 300 → 200, 151)`. Se tachan si una restricción
-  los cambia y también si los fija del todo, aunque coincidan, porque cambiarlos
-  ahí no tendría efecto. Al pasar el ratón dice qué restricción manda. Si no
+  regla de la derecha): `rect(p1, 300 → 200, 151)`. Se tachan si el código no dice
+  lo que valen. Si coinciden pero una restricción los fija del todo (por
+  ejemplo, tras arrastrar una esquina de un rectángulo acotado), el número
+  queda en un recuadro azul, sin tachar: cambiarlo ahí no tendría efecto. Al pasar el ratón dice qué restricción manda. Si no
   coinciden, Ctrl+. escribe el valor; «Escribir los valores resueltos», en el
   menú del editor, los escribe todos. Pasa lo mismo con las coordenadas de los
   puntos.

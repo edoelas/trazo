@@ -107,13 +107,16 @@ function markSolved(run) {
     solvedMarks.map((m) => {
       const a = model.getPositionAt(m.start);
       const b = model.getPositionAt(m.end);
+      const range = new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column);
+      const common = { hoverMessage: { value: solvedHover(m) }, stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges };
+      // ya dice lo que vale (p. ej. tras arrastrar, el motor lo reescribió): solo el recuadro azul
+      if (!m.changed) return { range, options: { ...common, inlineClassName: 'solved-same' } };
       return {
-        range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
+        range,
         options: {
+          ...common,
           inlineClassName: 'solved-literal',
           after: { content: `→ ${m.text}`, inlineClassName: 'solved-after' },
-          hoverMessage: { value: solvedHover(m) },
-          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
           // también en la barra de desplazamiento, para verlas en un código largo
           overviewRuler: { color: 'rgba(255, 107, 107, 0.8)', position: monaco.editor.OverviewRulerLane.Right },
         },

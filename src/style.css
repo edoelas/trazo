@@ -1026,6 +1026,14 @@ footer {
   background: color-mix(in srgb, var(--error) 14%, transparent);
   border-radius: 2px;
 }
+/* lo fijan las restricciones pero el código ya dice ese valor: recuadro azul,
+   sin tachar (sin relleno ni margen: es texto del código y el cursor se mide sobre él) */
+.monaco-editor .solved-same {
+  color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 3px;
+}
 .monaco-editor .solved-after {
   color: var(--accent);
   font-weight: 600;
@@ -1034,6 +1042,7 @@ footer {
   padding: 0 3px;
   margin-left: 3px;
 }
+:root[data-contrast='high'] .monaco-editor .solved-same,
 :root[data-contrast='high'] .monaco-editor .solved-after {
   outline: 1px solid var(--accent);
 }

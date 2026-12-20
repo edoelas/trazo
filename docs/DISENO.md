@@ -197,7 +197,9 @@ ver §10).
   como una etiqueta del color de acento, una marca en la regla de la derecha (`300 → 200`) y, al pasar el
   ratón, qué restricción manda. Se marca si lo cambian y también **si lo fijan
   del todo** (no le queda ningún grado de libertad) aunque coincida, porque
-  cambiarlo ahí no tendría efecto. Un número libre no se marca. Vale para las medidas de las figuras y para
+  cambiarlo ahí no tendría efecto; entonces no se tacha, solo va en un
+  recuadro azul (tras arrastrar, el motor ya reescribió el valor y tacharlo en
+  rojo parecía un error). Un número libre no se marca. Vale para las medidas de las figuras y para
   las coordenadas de los puntos. Se escribe con la acción rápida (Ctrl+.) o con
   «Escribir los valores resueltos» del menú del editor; no se reescribe solo
   mientras se teclea, para no corregir al usuario. Así el código no tiene un
