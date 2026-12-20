@@ -682,7 +682,9 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   **referencia de la API** con buscador (F2): todas las funciones del núcleo
   (también las restricciones) y de la biblioteca, generadas de sus
   declaraciones y su JSDoc. Las dos son paneles del lateral, como los
-  **Ajustes** (Ctrl+,); Esc con el foco dentro los cierra.
+  **Ajustes** (Ctrl+,); Esc con el foco dentro los cierra. Su botón «Abrir en
+  una ventana nueva» saca una copia a otra ventana (con el mismo tema; la
+  referencia, entera y sin buscador) para tenerla al lado mientras se dibuja.
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.

@@ -736,6 +736,22 @@ main.no-side > #split-details {
 .side-pane[hidden] {
   display: none;
 }
+/* ayuda abierta en una ventana aparte */
+body.help-window {
+  display: block;
+  overflow: auto;
+}
+body.help-window .help-window-title {
+  font-size: calc(var(--font) + 4px);
+  margin: 16px auto 4px;
+  padding: 0 12px;
+  max-width: 760px;
+}
+body.help-window .pane-body {
+  overflow: visible;
+  max-width: 760px;
+  margin: 0 auto;
+}
 .pane-tools {
   padding: 8px 12px;
   border-bottom: var(--border-w) solid var(--line);

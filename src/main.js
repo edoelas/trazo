@@ -2143,6 +2143,38 @@ syncDocName();
 
 $('#quick-close').addEventListener('click', () => togglePanel('quick', false));
 $('#ref-close').addEventListener('click', () => togglePanel('ref', false));
+$('#quick-popout').addEventListener('click', () => openHelpWindow($('#quick-help'), 'Ayuda rápida'));
+$('#ref-popout').addEventListener('click', () => openHelpWindow($('#help-ref'), 'Referencia de la API'));
+
+/**
+ * Abre una copia de un panel de ayuda en una ventana aparte (para tenerla al
+ * lado mientras se dibuja). Es una copia estática: con los mismos estilos y
+ * tema, sin la búsqueda; la referencia va entera aunque se esté filtrando.
+ */
+function openHelpWindow(pane, title) {
+  const w = window.open('', '_blank', 'popup,width=620,height=800');
+  if (!w) {
+    hint('El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página');
+    return null;
+  }
+  const body = pane.querySelector('.pane-body').cloneNode(true);
+  for (const el of body.querySelectorAll('.ref-fn, .ref-group, .ref-part')) el.hidden = false;
+  body.querySelector('#ref-empty')?.remove();
+  for (const el of body.querySelectorAll('[id]')) el.removeAttribute('id');
+  body.querySelector('.filtered')?.classList.remove('filtered');
+  // estilos: los <style> (desarrollo) y las hojas enlazadas, con su dirección completa
+  const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')]
+    .map((n) => (n.tagName === 'LINK' ? `<link rel="stylesheet" href="${escapeHtml(n.href)}">` : n.outerHTML))
+    .join('');
+  const attrs = [...document.documentElement.attributes].map((a) => ` ${a.name}="${escapeHtml(a.value)}"`).join('');
+  w.document.open();
+  w.document.write(
+    `<!DOCTYPE html><html${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · Trazo</title>${styles}</head>` +
+      `<body class="help-window"><h1 class="help-window-title">${escapeHtml(title)}</h1>${body.outerHTML}</body></html>`,
+  );
+  w.document.close();
+  return w;
+}
 $('#prefs-close').addEventListener('click', () => togglePanel('prefs', false));
 
 // Ajustes

@@ -259,6 +259,13 @@ ok(!(await page.isVisible('#toolbar #quick')) && !(await page.isVisible('#toolba
 await page.click('#toggle-quick');
 ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
 ok((await page.$$('#quick-help .help-sec h3')).length >= 4, 'la ayuda rápida va por temas');
+{
+  const [win] = await Promise.all([page.waitForEvent('popup'), page.click('#quick-popout')]);
+  await win.waitForLoadState();
+  ok((await win.title()) === 'Ayuda rápida · Trazo' && (await win.$$('.help-sec h3')).length >= 4, 'la ayuda rápida se abre en una ventana nueva');
+  ok((await win.evaluate(() => getComputedStyle(document.body).overflow)) !== 'hidden' && (await win.getAttribute('html', 'data-theme')) === (await page.getAttribute('html', 'data-theme')), 'con los mismos estilos y tema, y se puede desplazar');
+  await win.close();
+}
 await page.click('#quick-close');
 ok(!(await page.isVisible('#quick-help')), 'y se cierra');
 
@@ -277,6 +284,13 @@ await page.fill('#ref-search', 'distancia');
 const visibles = await page.$$eval('#help-body .ref-fn:not([hidden]) .ref-sig b', (bs) => bs.map((b) => b.textContent));
 ok(visibles.includes('keepDistance') && visibles.includes('distance') && !visibles.includes('circle'), `el buscador filtra (${visibles.join(', ')})`);
 ok(/de \d+/.test(await page.textContent('#ref-count')), 'y dice cuántas coinciden');
+{
+  const [win] = await Promise.all([page.waitForEvent('popup'), page.click('#ref-popout')]);
+  await win.waitForLoadState();
+  const names = await win.$$eval('.ref-fn:not([hidden]) .ref-sig b', (bs) => bs.map((b) => b.textContent));
+  ok((await win.title()) === 'Referencia de la API · Trazo' && names.includes('circle') && names.includes('keepDistance'), `la referencia se abre entera en una ventana nueva aunque se esté buscando (${names.length} funciones)`);
+  await win.close();
+}
 await page.fill('#ref-search', 'zzzz');
 ok(await page.isVisible('#ref-empty'), 'sin coincidencias lo dice');
 await page.fill('#ref-search', '');
