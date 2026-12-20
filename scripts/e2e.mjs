@@ -1442,6 +1442,31 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// Distancia con un solo lado: su longitud (Enter o otro clic en el lado)
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = point(100, 100);\nconst b = point(220, 100);\nline(a, b);\nrect([100, 160], 160, 90);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await page.click('#cons-distance');
+  let q = await toScreen(160, 100);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(100);
+  ok(/Enter o clic otra vez en el lado: longitud/.test(await page.textContent('#cons-text')), 'con un lado elegido, Distancia ofrece su longitud');
+  await page.keyboard.press('Enter');
+  await settle();
+  ok((await code()).includes('keepDistance(a, b, 120);'), 'Enter acota la longitud de la línea');
+  // la herramienta sigue activa
+  q = await toScreen(260, 200);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(100);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  ok((await code()).includes('keepDistance(r1.points[1], r1.points[2], 90);'), 'otro clic en el mismo lado acota su longitud');
+  await page.click('#tool-select');
+}
+
 // la esquina escrita y la figura reciben nombre a la vez, al principio de la misma línea
 {
   await page.keyboard.press('Escape');

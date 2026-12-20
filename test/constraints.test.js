@@ -47,7 +47,7 @@ describe('restricciones: elegir', () => {
     const e1 = pick(r, 50, 0);
     const e2 = pick(r, 50, 55);
     const pa = pick(r, 0, 0);
-    expect(availableConstraints([e1], r)).toEqual(['horizontal', 'vertical']);
+    expect(availableConstraints([e1], r)).toEqual(['horizontal', 'vertical', 'edgeLength']);
     expect(availableConstraints([e1, e2], r)).toEqual(['parallel', 'perpendicular', 'distanceLines', 'angle', 'equal']);
     expect(availableConstraints([pa, e2], r)).toEqual(['onLine', 'distanceLine', 'midpoint']);
     expect(availableConstraints([e2, pa], r)).toEqual(['onLine', 'distanceLine', 'midpoint']);
@@ -103,7 +103,10 @@ describe('restricciones: se escriben como keep…()', () => {
     expect(constraintToolStep('coincident', [P]).want.sort()).toEqual(['circle', 'edge', 'point']);
     expect(constraintToolStep('coincident', [E, P])).toEqual({ kind: 'onLine' });
     expect(constraintToolStep('coincident', [P, C])).toEqual({ kind: 'onCircle' });
-    expect(constraintToolStep('distance', [E]).want.sort()).toEqual(['edge', 'point']);
+    // un lado ya vale (su longitud), pero también admite otro elemento
+    const one = constraintToolStep('distance', [E]);
+    expect(one.kind).toBe('edgeLength');
+    expect(one.want.sort()).toEqual(['edge', 'point']);
     expect(constraintToolStep('distance', [P, P])).toEqual({ kind: 'distance' });
     expect(constraintToolStep('distance', [E, P])).toEqual({ kind: 'distanceLine' });
     expect(constraintToolStep('distance', [E, E])).toEqual({ kind: 'distanceLines' });
@@ -556,5 +559,24 @@ describe('números que mandan las restricciones (marcas del editor)', () => {
   it('un número libre no se marca', () => {
     const marks = solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 50);'));
     expect(marks.map((m) => [m.was, m.changed, m.determined])).toEqual([[50, false, true]]); // el ancho (100) no
+  });
+});
+
+describe('longitud de un lado (Distancia con un solo lado)', () => {
+  it('un lado de un rect: sus dos esquinas', () => {
+    const r = exec('rect([0, 0], 100, 50);');
+    const { code, r2 } = applyFirst(r, 'edgeLength', [pick(r, 100, 25)]);
+    expect(code).toBe('const r1 = rect([0, 0], 100, 50);\nkeepDistance(r1.points[1], r1.points[2], 50);');
+    expect(constraintList(r2)[0]).toMatchObject({ driven: false, value: 50, ok: true });
+    // otra vez el mismo lado: ya sobra, va de referencia
+    const again = applyFirst(r2, 'edgeLength', [pick(r2, 100, 25)]);
+    expect(again.code).toContain('measureDistance(r1.points[1], r1.points[2]);');
+  });
+
+  it('una línea entre dos puntos con nombre', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(30, 40);\nline(a, b);');
+    const { code, r2 } = applyFirst(r, 'edgeLength', [pick(r, 15, 20)]);
+    expect(code).toContain('keepDistance(a, b, 50);');
+    expect(constraintList(r2)[0].ok).toBe(true);
   });
 });

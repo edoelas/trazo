@@ -46,6 +46,7 @@ export const CONSTRAINTS = {
   alignH: { label: 'Misma altura', needs: 'point+point', kind: 'horizontal' },
   alignV: { label: 'Misma vertical', needs: 'point+point', kind: 'vertical' },
   distance: { label: 'Distancia', needs: 'point+point', kind: 'distance' },
+  edgeLength: { label: 'Longitud', needs: 'edge', kind: 'distance' },
   distanceLine: { label: 'Distancia a la recta', needs: 'point+edge', kind: 'distance' },
   distanceLines: { label: 'Distancia entre lados', needs: 'edge+edge', kind: 'distance' },
   angle: { label: 'Ángulo', needs: 'edge+edge', kind: 'angle' },
@@ -79,8 +80,8 @@ export const CONSTRAINT_TOOLS = {
   perpendicular: { label: 'Perpendicular', forms: [['edge+edge', 'perpendicular']], help: 'elige dos lados y quedan perpendiculares (keepPerpendicular)' },
   distance: {
     label: 'Distancia',
-    forms: [['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']],
-    help: 'elige dos elementos (puntos, centros o lados): su distancia queda fija con el valor que miden ahora; dos lados quedan paralelos (keepDistance). Si el dibujo ya la define, se pone como cota de referencia (measureDistance)',
+    forms: [['edge', 'edgeLength'], ['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']],
+    help: 'elige un lado y pulsa Enter o vuelve a hacer clic en él: su longitud queda fija; o elige dos elementos (puntos, centros o lados): su distancia queda fija con el valor que miden ahora; dos lados quedan paralelos (keepDistance). Si el dibujo ya la define, se pone como cota de referencia (measureDistance)',
   },
   angle: { label: 'Ángulo', forms: [['edge+edge', 'angle']], help: 'elige dos lados: el ángulo entre ellos queda fijo (keepAngle); si el dibujo ya lo define, se pone como cota de referencia (measureAngle)' },
   equal: { label: 'Misma longitud', forms: [['edge+edge', 'equal']], help: 'elige dos lados: miden lo mismo (keepEqual)' },
@@ -105,7 +106,10 @@ export function constraintToolStep(tool, picks) {
     if (rest.length) rest.forEach((t) => want.add(t));
     else kind = k;
   }
-  return kind && !want.size ? { kind } : { want: [...want] };
+  // { kind }: completa; { want }: falta algo; { kind, want }: ya vale (un lado: su
+  // longitud), pero también admite otro elemento (la distancia a él)
+  if (kind && !want.size) return { kind };
+  return kind ? { kind, want: [...want] } : { want: [...want] };
 }
 
 // ---- estructura del código (se calcula una vez por ejecución) ----------------------
@@ -482,6 +486,14 @@ export function planConstraint(kind, picks, run) {
       desc = 'el punto queda sobre la recta';
       break;
     }
+    case 'edgeLength': {
+      const { a, b } = A.e;
+      const d = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+      if (!d) throw new EditNotPossible('el lado no tiene longitud');
+      text = `${fn}(${w.ref(a)}, ${w.ref(b)}, ${d})`;
+      desc = `longitud ${d}`;
+      break;
+    }
     case 'distance': {
       const d = Math.round(Math.hypot(B.p.x - A.p.x, B.p.y - A.p.y));
       text = `${fn}(${w.ref(A.p)}, ${w.ref(B.p)}, ${d})`;
@@ -576,7 +588,7 @@ export function planConstraint(kind, picks, run) {
   return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
 }
 
-const DIMENSIONS = new Set(['distance', 'distanceLine', 'distanceLines', 'angle']);
+const DIMENSIONS = new Set(['distance', 'edgeLength', 'distanceLine', 'distanceLines', 'angle']);
 
 
 /** Acciones (ref) de los point() que recibe la llamada a la biblioteca que dibuja la figura. */
@@ -626,6 +638,7 @@ function overdefines(kind, picks, run) {
   const [A, B] = picks;
   let refs;
   if (kind === 'distance') refs = [P(A.p), P(B.p)];
+  else if (kind === 'edgeLength') refs = [P(A.e.a), P(A.e.b)];
   else if (kind === 'distanceLine') refs = A.type === 'point' ? [P(A.p), L(B.e)] : [P(B.p), L(A.e)];
   else refs = [L(A.e), L(B.e)];
   const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed, depends: v.depends }));

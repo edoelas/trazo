@@ -304,8 +304,9 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
     un lado lo deja horizontal y con dos puntos, a la misma altura;
     **Coincidente** pone un punto sobre otro punto, sobre una recta o sobre una
     circunferencia, y con dos circunferencias las hace concéntricas;
-    **Distancia** vale para dos puntos, un punto y un lado, o dos lados (que
-    quedan paralelos a esa distancia); **Tangente**, para un lado y una
+    **Distancia** vale para un lado solo (su longitud: tras elegirlo, Enter o
+    otro clic en él), dos puntos, un punto y un lado, o dos lados (que quedan
+    paralelos a esa distancia); **Tangente**, para un lado y una
     circunferencia o dos circunferencias.
   - **Punto medio** (un punto y un lado) y **Simétrico** (dos puntos y el lado
     que hace de eje) completan el juego habitual de un CAD en 2D.
@@ -338,7 +339,7 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
 
 | Selección | Herramientas | Código |
 | --- | --- | --- |
-| un lado | Horizontal, Vertical | `keepHorizontal([a, b])` |
+| un lado | Horizontal, Vertical, Distancia (su longitud) | `keepHorizontal([a, b])`, `keepDistance(a, b, 120)` |
 | dos lados | Paralela, Perpendicular, Ángulo, Misma longitud, Distancia | `keepParallel([a, b], [c, d])`, `keepAngle([a, b], [c, d], 30)`, `keepEqual([a, b], [c, d])`, `keepDistance([a, b], [c, d], 40)` |
 | punto + lado | Coincidente, Distancia, Punto medio | `keepOnLine(p, [a, b])`, `keepDistance(p, [a, b], 40)`, `keepMidpoint(p, [a, b])` |
 | punto + circunferencia | Coincidente | `keepOnCircle(p, k)` (si la circunferencia no tiene nombre, recibe uno: `const k1 = circle(…)`) |

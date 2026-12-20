@@ -2584,7 +2584,7 @@ $('#draw-finish').addEventListener('click', () => viewer.finishTool());
 // Cada relación se escribe como una línea keep…() (ver src/core/constraints.js) y el
 // motor de restricciones (src/core/solver.js) coloca los puntos para cumplirla.
 
-var cons = { picks: [], version: null, fixed: null };
+var cons = { picks: [], version: null, fixed: null, pending: null };
 
 // Una herramienta de la barra (cons.fixed, ver CONSTRAINT_TOOLS): se eligen los
 // elementos que admite y, en cuanto están, se escribe la relación que toca.
@@ -2631,8 +2631,13 @@ function consPick(doc) {
     return;
   }
   const tool = cons.fixed;
-  if (cons.version !== lastRun.version || (!tool && cons.picks.length >= 2)) cons.picks = [];
+  if (cons.version !== lastRun.version || (!tool && cons.picks.length >= 2)) {
+    cons.picks = [];
+    cons.pending = null;
+  }
   if (tool) {
+    // otro clic en el mismo lado: lo que ya valía (su longitud)
+    if (cons.pending && sameEdge(p, cons.picks[cons.picks.length - 1])) return consChoose(cons.pending);
     // con una herramienta, solo vale lo que admite: decide la relación al completarse
     const next = constraintToolStep(tool, [...cons.picks, p]);
     if (!next.kind && !next.want.length) {
@@ -2641,7 +2646,9 @@ function consPick(doc) {
     }
     cons.picks.push(p);
     cons.version = lastRun.version;
-    if (next.kind) return consChoose(next.kind);
+    if (next.kind && !next.want) return consChoose(next.kind);
+    // ya vale (un lado: su longitud) pero admite más: se aplica con Enter, otro clic en él o el botón
+    cons.pending = next.kind || null;
     renderCons();
     return;
   }
@@ -2689,10 +2696,22 @@ function consLeaders(kind, picks) {
 function consReset() {
   if (typeof cons === 'undefined') return;
   cons.picks = [];
+  cons.pending = null;
   renderCons();
 }
 
+/** ¿Son el mismo lado? (para el segundo clic que confirma su longitud) */
+function sameEdge(p, q) {
+  if (!p || !q || p.type !== 'edge' || q.type !== 'edge') return false;
+  const eq = (u, v) => Math.abs(u.x - v.x) < 1e-6 && Math.abs(u.y - v.y) < 1e-6;
+  return (eq(p.e.a, q.e.a) && eq(p.e.b, q.e.b)) || (eq(p.e.a, q.e.b) && eq(p.e.b, q.e.a));
+}
+
 function consKey(e) {
+  if (e.key === 'Enter' && cons.pending) {
+    consChoose(cons.pending);
+    return true;
+  }
   if (e.key === 'Escape' && cons.picks.length) {
     consReset();
     return true;
@@ -2715,8 +2734,9 @@ function renderCons() {
       text.innerHTML =
         `<b>${escapeHtml(CONSTRAINT_TOOLS[cons.fixed].label)}</b> · ` +
         names.map((nm, i) => `<b>${i + 1}.</b> ${nm} · `).join('') +
-        `elige ${escapeHtml(nextText(cons.fixed, cons.picks))}`;
-      acts.innerHTML = n ? btn('Vaciar', 'cancel') : '';
+        (cons.pending ? `Enter o clic otra vez en el lado: <b>${escapeHtml(CONSTRAINTS[cons.pending].label.toLowerCase())}</b> · o elige ` : 'elige ') +
+        escapeHtml(nextText(cons.fixed, cons.picks));
+      acts.innerHTML = (cons.pending ? btn(CONSTRAINTS[cons.pending].label, `k:${cons.pending}`) : '') + (n ? btn('Vaciar', 'cancel') : '');
       overlay = n ? { picks: cons.picks.map(pickShape) } : null;
     } else if (cons.picks.length) {
       const kinds = availableConstraints(cons.picks, lastRun);
