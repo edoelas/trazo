@@ -444,8 +444,9 @@ export function deleteCallEdits(locs, run) {
 // ---- insertar sentencias (herramientas del visor) ----------------------------------
 
 /**
- * Inserta una sentencia nueva después de la sentencia en la que está el cursor
- * (o al final si no hay ninguna), con la misma sangría.
+ * Inserta una sentencia nueva donde está el cursor, con la misma sangría: detrás
+ * de la sentencia en la que está, o delante de la que empieza justo en él (con
+ * el cursor al principio de una línea, la nueva ocupa esa línea).
  */
 export function insertStatement(ast, code, offset, statement) {
   const lines = statement.split('\n');
@@ -457,7 +458,15 @@ export function insertStatement(ast, code, offset, statement) {
   const { body, block } = innermostBody(ast, offset);
   let after = null;
   for (const st of body) {
-    if (st.start <= offset) after = st;
+    if (st.start < offset) after = st;
+  }
+  // cursor al principio de una línea (solo espacios delante) y fuera de toda
+  // sentencia: la nueva ocupa esa línea, aunque delante haya comentarios
+  const ls0 = lineStart(code, offset);
+  if (/^[ \t]*$/.test(code.slice(ls0, offset)) && !(after && offset < after.end)) {
+    const ref = body.find((st) => st.start >= offset) || after;
+    const indent = ref ? code.slice(lineStart(code, ref.start), ref.start).match(/^\s*/)[0] : code.slice(lineStart(code, block.start)).match(/^\s*/)[0] + '  ';
+    return [{ start: ls0, end: ls0, text: indent + ind(indent) + '\n' }];
   }
   if (!after) {
     if (body.length) {

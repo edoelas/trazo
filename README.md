@@ -301,7 +301,9 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
 
 - **Barra.** La sección **Restricciones** tiene un botón por herramienta. Pulsas,
   por ejemplo, Perpendicular, eliges los dos lados y la línea `keep…()` se
-  escribe al momento, detrás de la última definición que usa.
+  escribe al momento donde está el cursor. Si el cursor está antes de algo que
+  usa (un punto definido más abajo), va detrás de su última definición y la
+  barra de estado lo dice.
   - Cada herramienta decide la relación según lo que elijas: **Horizontal** con
     un lado lo deja horizontal y con dos puntos, a la misma altura;
     **Coincidente** pone un punto sobre otro punto, sobre una recta o sobre una
@@ -592,7 +594,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   los círculos como `circleAround()` o `circleThrough()`.
 - **Punto, Línea, Varias líneas y Polígono**: hacer clic en el
   visor inserta el código (`point`, o un trazo `begin … end()` /
-  `begin … close()`) después de la sentencia en la que está el cursor, y lo
+  `begin … close()`) donde está el cursor, y lo
   creado queda seleccionado. Varias líneas y Polígono añaden un `lineTo` por
   clic; **Intro** (o doble clic) termina y pone `end()` o `close()` (no hace
   falta volver al primer punto), Retroceso quita el último punto y Esc cancela.
@@ -602,7 +604,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   adaptan al zoom, sombrean el tramo del documento y marcan el puntero.
 - **Líneas guía** escritas en el código: `guideX(x)` (vertical) y `guideY(y)`
   (horizontal), en coordenadas del documento. Arrastrar desde una regla añade
-  la llamada (junto a las demás guías, o tras `size()`); arrastrar la guía
+  la llamada donde está el cursor; arrastrar la guía
   cambia su número; soltarla sobre la regla borra la línea; doble clic permite
   escribir la posición. Todo se deshace con Ctrl+Z. Como con los puntos, solo
   se tocan literales: `guideX(w / 2)` o las guías creadas en un bucle se ven
@@ -685,7 +687,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   botón **Terminar** (o doble toque), sin teclado. Radios de toque más grandes
   y la barra de herramientas en una fila desplazable.
 - **Insertar** (N; su botón está oculto por defecto): un menú con todos los
-  componentes de la biblioteca estándar. Cada uno se escribe detrás de la línea del cursor con valores de
+  componentes de la biblioteca estándar. Cada uno se escribe donde está el cursor con valores de
   ejemplo, centrado en lo que se ve del dibujo, y queda seleccionado.
 - **Barra de herramientas configurable** (Ajustes → Barra de herramientas):
   muestra u oculta secciones enteras o botones sueltos; se recuerda. Los atajos

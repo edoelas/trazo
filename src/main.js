@@ -88,6 +88,8 @@ let pendingSelect = null; // seleccionar lo creado con una herramienta al termin
 
 const editor = createEditor($('#editor'), docs.load(currentDoc));
 const model = editor.getModel();
+// lo que se escriba desde el visor va al cursor: al abrir, al final del código
+editor.setPosition(model.getPositionAt(model.getValue().length));
 const selectionDecos = editor.createDecorationsCollection();
 
 // ---- números que ha cambiado el motor -------------------------------------------
@@ -182,7 +184,7 @@ const viewer = new Viewer($('#viewer'), {
     if (!t.ok) throw new EditNotPossible(t.reason);
     return null;
   }),
-  guideAdd: (axis, v) => guideOp((run) => addGuideLineEdits(axis, v, run)),
+  guideAdd: (axis, v) => guideOp((run) => addGuideLineEdits(axis, v, run, 2, insertOffset())),
   guideMove: (k, v) => guideOp((run) => moveGuideLineEdits(run.scene.guideLines[k], v, run)),
   guideRemove: (k) => guideOp((run) => deleteGuideLineEdits(run.scene.guideLines[k], run)),
   guideClear: () => {
@@ -395,9 +397,8 @@ function shapePreview(kind, pts) {
  * cursor puesto (al principio del todo), lo nuevo va al final: encima de lo demás.
  */
 function insertOffset() {
-  const code = model.getValue();
   const pos = editor.getPosition();
-  return pos && !(pos.lineNumber === 1 && pos.column === 1) ? model.getOffsetAt(pos) : code.length;
+  return pos ? model.getOffsetAt(pos) : model.getValue().length;
 }
 /**
  * Un punto marcado con el ratón, escrito en el código: el nombre de la variable
@@ -791,6 +792,9 @@ function insertAtCursor(stmt) {
 
 model.onDidChangeContent((ev) => {
   docs.save(currentDoc, model.getValue());
+  // código sustituido entero (abrir, setValue): Monaco deja el cursor en 1:1; lo que
+  // se escriba desde el visor iría al principio, así que se lleva al final
+  if (ev.isFlush) queueMicrotask(() => editor.setPosition(model.getPositionAt(model.getValue().length)));
   if (ev.isUndoing && writeBackMarks.has(model.getAlternativeVersionId())) {
     writeBackMarks.delete(model.getAlternativeVersionId());
     setTimeout(() => editor.trigger('trazo', 'undo', null), 0);
@@ -1863,8 +1867,7 @@ function openDoc(id) {
   fitNext = true;
   model.setValue(docs.load(id)); // el historial de deshacer empieza de nuevo
   useLF(model);
-  editor.setPosition({ lineNumber: 1, column: 1 });
-  editor.revealLine(1);
+  editor.revealLine(1); // el cursor queda al final (ver onDidChangeContent)
   requestRun(true);
   syncDocName();
 }
@@ -2624,7 +2627,7 @@ function consChoose(kind) {
   if (!consReady() || cons.version !== lastRun.version) return consStale();
   let plan;
   try {
-    plan = planConstraint(kind, cons.picks, lastRun)[0];
+    plan = planConstraint(kind, cons.picks, lastRun, { at: insertOffset() })[0];
   } catch (e) {
     if (!(e instanceof EditNotPossible)) throw e;
     hint(e.message);
@@ -2635,7 +2638,14 @@ function consChoose(kind) {
   editor.pushUndoStop();
   applyEdits(plan.edits, { pinAt: consLeaders(kind, cons.picks) });
   editor.pushUndoStop();
-  hint(`${CONSTRAINTS[kind].label}: ${plan.desc.charAt(0).toLowerCase() + plan.desc.slice(1)} · Ctrl+Z para deshacer`);
+  // el cursor, tras la línea nueva: lo siguiente se escribe detrás
+  if (plan.stmt) {
+    const e = plan.stmt;
+    const shift = plan.edits.reduce((s, x) => (x !== e && x.start < e.start ? s + x.text.length - (x.end - x.start) : s), 0);
+    editor.setPosition(model.getPositionAt(e.start + shift + e.text.length));
+  }
+  const moved = plan.movedAfter ? ` · va detrás de la línea ${plan.movedAfter}: el cursor estaba antes de lo que usa` : '';
+  hint(`${CONSTRAINTS[kind].label}: ${plan.desc.charAt(0).toLowerCase() + plan.desc.slice(1)}${moved} · Ctrl+Z para deshacer`);
   consReset();
 }
 

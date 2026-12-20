@@ -40,6 +40,19 @@ ninguno de los dos en el futuro.
    línea, desaparece todo lo que dependía de ella. Lo que se ve es siempre lo
    que el código produce al ejecutarse.
 
+   **Las líneas nuevas van donde está el cursor.** [Vigente] Las acciones del
+   visor (formas, componentes, Relleno y Trazo, restricciones, guías) sirven
+   para escribir código más deprisa, así que escriben donde está el cursor:
+   con el cursor a mitad de una sentencia, detrás de ella; al principio de una
+   línea, en esa línea. Después el cursor queda tras lo escrito, para que lo
+   siguiente vaya detrás. Al abrir un dibujo o sustituir el código entero, el
+   cursor va al final. Única excepción: una restricción con el cursor antes de
+   algo que usa (fallaría al ejecutarse) va detrás de su última definición, y
+   se avisa. Dar nombre a un punto escrito (`const p1 = …`) cambia código que
+   ya existe, así que se hace en su sitio. Descartado: escribir detrás de la
+   última definición que se usa o junto a `size()`, porque el usuario no
+   decidía dónde.
+
 2. **Ediciones mínimas y honestas.** [Vigente] Un gesto cambia solo los
    caracteres necesarios (un número, un argumento, una sentencia) y conserva el
    formato del usuario. Un gesto se deshace con un solo Ctrl+Z. Si un gesto no

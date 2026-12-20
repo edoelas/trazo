@@ -80,3 +80,10 @@ describe('líneas guía en el código', () => {
     expect(applyEdits(r.code, all.edits)).toBe('line([0, 0], [10, 10]);\n');
   });
 });
+
+describe('líneas guía donde está el cursor', () => {
+  it('con cursor, la guía se escribe ahí y no junto a size()', () => {
+    const r = exec('size(300, 200);\nline([0, 0], [10, 10]);\n');
+    expect(applyEdits(r.code, addGuideLineEdits('x', 120, r, 2, r.code.length))).toBe('size(300, 200);\nline([0, 0], [10, 10]);\nguideX(120);\n');
+  });
+});

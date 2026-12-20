@@ -77,12 +77,13 @@ export function deleteAllGuideLinesEdits(run) {
 }
 
 /**
- * Crear: inserta guideX(v) / guideY(v) en el nivel superior, junto a las
- * demás guías; si no hay ninguna, después de size() o al principio.
+ * Crear: inserta guideX(v) / guideY(v) donde está el cursor (at); sin cursor,
+ * en el nivel superior, junto a las demás guías, o después de size().
  */
-export function addGuideLineEdits(axis, v, run, decimals = 2) {
+export function addGuideLineEdits(axis, v, run, decimals = 2, at = null) {
   const { ast, code } = run;
   const stmt = `${FN[axis]}(${formatNumber(v, decimals)});`;
+  if (at != null) return insertStatement(ast, code, at, stmt); // donde está el cursor
   const top = (loc) => {
     const call = run.calls.get(loc);
     const found = call && statementOf(ast, call);
@@ -100,5 +101,5 @@ export function addGuideLineEdits(axis, v, run, decimals = 2) {
       if (anchor) break;
     }
   }
-  return insertStatement(ast, code, anchor ? anchor.start : -1, stmt);
+  return insertStatement(ast, code, anchor ? anchor.end : -1, stmt);
 }

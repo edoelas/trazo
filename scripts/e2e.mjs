@@ -190,7 +190,7 @@ p = await toScreen(53, -47);
 await page.mouse.click(p.x, p.y);
 await settle();
 const lines = (await code()).split('\n');
-ok(lines[13] === 'const p1 = point(50, -50);', `herramienta punto (ajustada a la rejilla) inserta tras la línea 13: "${lines[13]}"`);
+ok(lines[12] === 'const p1 = point(50, -50);', `herramienta punto (ajustada a la rejilla): con el cursor al principio de la línea 13, se escribe en ella: "${lines[12]}"`);
 
 // 8) herramienta polígono: begin + lineTo + close
 await chooseTool('tool-polygon');
@@ -594,7 +594,7 @@ ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herrami
   await page.waitForTimeout(150);
   await settle();
   await settle();
-  ok(/const d = point\([-\d.]+, [-\d.]+\);\nkeepPerpendicular\(\[a, b\], \[c, d\]\);/.test(await code()), `elegir la relación la escribe como keepPerpendicular (${(await code()).split('\n')[5]})`);
+  ok(/polygon\(\[\[340, 60\], \[460, 80\], \[420, 220\]\]\);\nkeepPerpendicular\(\[a, b\], \[c, d\]\);\n$/.test(await code()), `elegir la relación la escribe como keepPerpendicular donde está el cursor, al final (${(await code()).split('\n').slice(-3).join(' ')})`);
   const isPerp = () =>
     page.evaluate(() => {
       const [l1, l2] = window.__trazo.run.scene.items.filter((i) => i.kind === 'path');
@@ -622,7 +622,7 @@ ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herrami
   await page.waitForTimeout(150);
   await settle();
   await settle();
-  ok(/const p1 = point\([-\d.]+, [-\d.]+\);\nconst p2 = point\([-\d.]+, [-\d.]+\);\npolygon\(\[\[340, 60\], p1, p2\]\);\nkeepVertical\(\[p1, p2\]\);/.test(await code()), `vertical: ${(await code()).split('\n').slice(-5).join(' ')}`);
+  ok(/const p1 = point\([-\d.]+, [-\d.]+\);\nconst p2 = point\([-\d.]+, [-\d.]+\);\npolygon\(\[\[340, 60\], p1, p2\]\);\nkeepPerpendicular\(\[a, b\], \[c, d\]\);\nkeepVertical\(\[p1, p2\]\);/.test(await code()), `vertical: ${(await code()).split('\n').slice(-5).join(' ')}`);
   // Ctrl+Z deshace de una vez (también lo que el motor escribió)
   await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
   await settle();
@@ -689,7 +689,7 @@ await page.waitForTimeout(100);
   await raw({ x: q.x, y: rect.t + rect.R / 2 }, { x: q.x, y: q.y + 2 });
   q = await toScreen(200, 150);
   await raw({ x: rect.l + rect.R / 2, y: q.y }, { x: q.x + 2, y: q.y });
-  ok((await code()).startsWith('size(500, 300);\nguideY(100);\nguideX(200);\nconst a'), `arrastrar desde las reglas escribe guideY / guideX tras size(): ${JSON.stringify((await code()).slice(0, 50))}`);
+  ok((await code()).endsWith('\nguideY(100);\nguideX(200);\n'), `arrastrar desde las reglas escribe guideY / guideX donde está el cursor: ${JSON.stringify((await code()).slice(-40))}`);
   ok((await guides()) === '[{"axis":"y","v":100},{"axis":"x","v":200}]', 'el visor muestra las guías del código');
   // un punto nuevo se pega al cruce de las guías
   await page.keyboard.press('p');
@@ -1490,6 +1490,8 @@ await page.waitForTimeout(100);
   await settle();
   await page.click('#fit');
   await page.waitForTimeout(150);
+  // cursor al principio: la restricción no puede ir ahí (usa la esquina del rect)
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 1, column: 1 }));
   await page.click('#cons-distance');
   let q = await toScreen(100, 80);
   await page.mouse.click(q.x, q.y);
@@ -1499,6 +1501,7 @@ await page.waitForTimeout(100);
   await settle();
   const c = await code();
   ok(c.includes('const p1 = point(100, 80);\nconst r1 = rect(p1, 160, 90);\nkeepDistance(p1, r1.points[1], 160);'), 'dar nombre a una esquina escrita y a su figura a la vez deja el código bien');
+  ok(/va detrás de la línea 2: el cursor estaba antes de lo que usa/.test(await page.textContent('#hint')), 'con el cursor antes de lo que usa, la restricción va detrás y lo avisa');
   ok(!(await page.evaluate(() => window.__trazo.run.error)), 'y se ejecuta sin errores');
   await page.click('#tool-select');
 }

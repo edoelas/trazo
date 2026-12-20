@@ -293,11 +293,23 @@ describe('ediciones', () => {
   it('inserta sentencias tras la del cursor, con sangría', () => {
     const code = 'size(100, 100);\nfunction f() {\n  point(0, 0); // hola\n}\n';
     const r = exec(code);
-    const off = code.indexOf('point');
+    const off = code.indexOf('point') + 1;
     expect(applyEdits(code, insertStatement(r.ast, code, off, 'const p1 = point(1, 2);'))).toBe(
       'size(100, 100);\nfunction f() {\n  point(0, 0); // hola\n  const p1 = point(1, 2);\n}\n',
     );
-    expect(applyEdits(code, insertStatement(r.ast, code, 0, 'x();'))).toBe('size(100, 100);\nx();\nfunction f() {\n  point(0, 0); // hola\n}\n');
+    expect(applyEdits(code, insertStatement(r.ast, code, code.indexOf(';') + 1, 'x();'))).toBe('size(100, 100);\nx();\nfunction f() {\n  point(0, 0); // hola\n}\n');
+    // con el cursor al principio de una línea, la nueva ocupa esa línea
+    expect(applyEdits(code, insertStatement(r.ast, code, 0, 'x();'))).toBe('x();\nsize(100, 100);\nfunction f() {\n  point(0, 0); // hola\n}\n');
+    expect(applyEdits(code, insertStatement(r.ast, code, code.indexOf('function'), 'x();'))).toBe('size(100, 100);\nx();\nfunction f() {\n  point(0, 0); // hola\n}\n');
+    // con comentarios delante de la línea del cursor, se escribe en ella, no encima de los comentarios
+    const com = 'a();\n\n// comentario\nb();\n';
+    const rc = exec(com);
+    expect(applyEdits(com, insertStatement(rc.ast, com, com.indexOf('b'), 'x();'))).toBe('a();\n\n// comentario\nx();\nb();\n');
+    // en una línea que sigue una sentencia de varias líneas, detrás de ella
+    const multi = 'f(1,\n  2);\n';
+    const rm = exec('function f() {}\n' + multi);
+    const m2 = 'function f() {}\n' + multi;
+    expect(applyEdits(m2, insertStatement(rm.ast, m2, m2.indexOf('  2'), 'x();'))).toBe('function f() {}\nf(1,\n  2);\nx();\n');
     expect(nextName('const p1 = 1, p7 = 2;')).toBe('p8');
   });
 });
@@ -358,7 +370,7 @@ describe('funciones del usuario', () => {
   it('inserta varias líneas con la misma sangría', () => {
     const src = 'function f() {\n  begin([0, 0]);\n  end();\n}\n';
     const r = exec(src);
-    const out = applyEdits(src, insertStatement(r.ast, src, src.indexOf('end'), 'begin([0, 0]);\nlineTo([1, 1]);\nend();'));
+    const out = applyEdits(src, insertStatement(r.ast, src, src.indexOf('end') + 1, 'begin([0, 0]);\nlineTo([1, 1]);\nend();'));
     expect(out).toBe('function f() {\n  begin([0, 0]);\n  end();\n  begin([0, 0]);\n  lineTo([1, 1]);\n  end();\n}\n');
   });
 

@@ -22,7 +22,7 @@ import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape } from './figure.js';
 import { signedDistance } from './geom.js';
-import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
+import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint, insertStatement } from './edits.js';
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
@@ -411,7 +411,8 @@ function fixLiteralEdits(p, run) {
  * (hoy siempre uno; la interfaz aplica el primero).
  * Lanza EditNotPossible con el motivo si no hay ninguna.
  */
-export function planConstraint(kind, picks, run) {
+/** opts.at: posición del cursor; la línea keep…() va ahí si lo que usa ya está definido antes. */
+export function planConstraint(kind, picks, run, opts = {}) {
   const plans = [];
   const reasons = [];
   const all = picks.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'circle' ? [p.c.c] : [p.e.a, p.e.b]));
@@ -451,7 +452,7 @@ export function planConstraint(kind, picks, run) {
 
   // el resto: una línea keep…() con el valor que se mide ahora (no se mueve nada
   // salvo lo que la relación obliga; el motor decide cómo)
-  const w = new KeepWriter(run);
+  const w = new KeepWriter(run, opts.at);
   const [A, B] = picks;
   // se mide en las coordenadas en que se escriben los puntos (p.x, p.y), las
   // del motor: con scale o rotate no coinciden con las del lienzo
@@ -585,7 +586,8 @@ export function planConstraint(kind, picks, run) {
     text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
     desc = `${desc}, como cota de referencia: el dibujo ya estaba definido`;
   }
-  return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
+  const edits = w.finish(text + ';');
+  return [{ kind, edits, stmt: w.stmtEdit, movedAfter: w.movedAfter, desc: `${desc} · ${text}` }];
 }
 
 const DIMENSIONS = new Set(['distance', 'edgeLength', 'distanceLine', 'distanceLines', 'angle']);
@@ -704,11 +706,15 @@ export function deleteConstraintEdits(run, c) {
 
 /**
  * Escribe una restricción: nombres de los puntos (dando nombre a los [x, y]
- * literales) y la línea keep…() detrás de la última definición que usa.
+ * literales) y la línea keep…() donde está el cursor (at) o, si no hay cursor o
+ * está antes de algo que usa, detrás de la última definición que usa.
  */
 class KeepWriter {
-  constructor(run) {
+  constructor(run, at = null) {
     this.run = run;
+    this.at = at;
+    this.stmtEdit = null;
+    this.movedAfter = null;
     this.edits = [];
     this.decls = [];
     this.taken = '';
@@ -822,11 +828,21 @@ class KeepWriter {
       const atLineStart = code.slice(ls, at).trim() === '';
       edits.push(atLineStart ? { start: ls, end: ls, text: decl.map((t) => code.slice(ls, at) + t + '\n').join('') } : { start: at, end: at, text: decl.join(' ') + ' ' });
     }
+    if (this.at != null && this.run.ast) {
+      const [e] = insertStatement(this.run.ast, code, this.at, stmtText);
+      if (e.start >= this.after) {
+        this.stmtEdit = e;
+        edits.push(e);
+        return edits;
+      }
+    }
     let le = code.indexOf('\n', this.after);
     if (le < 0) le = code.length;
     const ls = code.lastIndexOf('\n', this.after - 1) + 1;
     const indent = code.slice(ls).match(/^[ \t]*/)[0];
-    edits.push({ start: le, end: le, text: `\n${indent}${stmtText}` });
+    if (this.at != null) this.movedAfter = code.slice(0, this.after).split('\n').length;
+    this.stmtEdit = { start: le, end: le, text: `\n${indent}${stmtText}` };
+    edits.push(this.stmtEdit);
     return edits;
   }
 }

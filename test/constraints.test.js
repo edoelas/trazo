@@ -580,3 +580,20 @@ describe('longitud de un lado (Distancia con un solo lado)', () => {
     expect(constraintList(r2)[0].ok).toBe(true);
   });
 });
+
+describe('la restricción se escribe donde está el cursor', () => {
+  const code = 'const a = point(0, 0);\nconst b = point(100, 0);\ncircle([50, 150], 10);\n';
+  it('en el cursor, si lo que usa ya está definido antes', () => {
+    const r = exec(code);
+    const [plan] = planConstraint('distance', [pick(r, 0, 0), pick(r, 100, 0)], r, { at: code.length });
+    expect(applyEdits(r.code, plan.edits)).toBe('const a = point(0, 0);\nconst b = point(100, 0);\ncircle([50, 150], 10);\nkeepDistance(a, b, 100);\n');
+    expect(plan.movedAfter).toBeNull();
+    expect(plan.edits).toContain(plan.stmt);
+  });
+  it('con el cursor antes de lo que usa, detrás de su última definición (y lo dice)', () => {
+    const r = exec(code);
+    const [plan] = planConstraint('distance', [pick(r, 0, 0), pick(r, 100, 0)], r, { at: 0 });
+    expect(applyEdits(r.code, plan.edits)).toBe('const a = point(0, 0);\nconst b = point(100, 0);\nkeepDistance(a, b, 100);\ncircle([50, 150], 10);\n');
+    expect(plan.movedAfter).toBe(2);
+  });
+});
