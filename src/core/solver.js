@@ -12,6 +12,17 @@
 
 import { signedDistance } from './geom.js';
 
+// ---- claves: el único sitio que sabe cómo se escriben --------------------------
+
+/** Clave de un punto libre: la llamada a point() (su id) y la vez que se ejecuta (n). */
+export const freePointKey = (id, n) => `${id}:${n}`;
+/** La llamada a point() de la que sale un punto libre. */
+export const freePointCall = (key) => String(key).split(':')[0];
+/** Clave del punto i que calcula la figura cerrada en la acción op (r.points[i]). */
+export const figurePointKey = (op, i) => `g${op}.${i}`;
+/** Clave de una restricción: su llamada keep…() y la vez que se ejecuta. */
+export const constraintKey = (c) => `${c.id}:${c.n}`;
+
 const SOLVER_TOL = 1e-3; // por encima, la restricción no se cumple (px o grados·px)
 
 function solverResiduals(c, P, init) {
@@ -224,7 +235,7 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
   const pinned = new Set(pin.map(String));
   const scale = new Float64Array(n);
   unknown.forEach((k, i) => {
-    const s = pinned.has(String(k)) || pinned.has(String(k).split(':')[0]) ? 0.03 : 1;
+    const s = pinned.has(String(k)) || pinned.has(freePointCall(k)) ? 0.03 : 1;
     scale[2 * i] = s;
     scale[2 * i + 1] = s;
   });

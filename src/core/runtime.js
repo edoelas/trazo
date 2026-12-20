@@ -16,7 +16,7 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, refKeys, movingKeys } from './solver.js';
+import { solveSketch, refKeys, movingKeys, freePointKey, figurePointKey } from './solver.js';
 import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
@@ -487,7 +487,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     const deps = figureDeps(raw);
     const points = raw.slice(0, n).map(([v, q], i) => {
       if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
-      const g = new GeomPoint(q.x, q.y, `g${entry.i}.${i}`);
+      const g = new GeomPoint(q.x, q.y, figurePointKey(entry.i, i));
       Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps }, enumerable: false });
       return g;
     });
@@ -760,7 +760,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (varIds && varIds.has(id)) {
         n = varCount.get(id) || 0;
         varCount.set(id, n + 1);
-        key = `${id}:${n}`;
+        key = freePointKey(id, n);
       }
       const ov = key && overrides && !(opts && opts.fixed) ? overrides[key] : null;
       const X = ov ? ov[0] : x;

@@ -55,7 +55,8 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   distintos. — pendiente
 - **B2.** Reglas repetidas: la lista de puntos de una restricción (4 veces), la
   distancia de un punto a una recta (5), «un punto calculado depende de algo
-  que se mueve» (2), el formato de las claves de los puntos. — pendiente
+  que se mueve» (2), el formato de las claves de los puntos. — hecho (`refKeys`,
+  `movingKeys` y las claves en `solver.js`; la distancia, en `geom.js`)
 - **B3.** El motor solo admite puntos como incógnitas; la fase 2 necesita
   números sueltos (ancho, radio). Cambiar la base sin cambiar el resultado. —
   pendiente
@@ -64,7 +65,8 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
 - **B5.** El núcleo conoce nombres de figuras (`circle`, `rect`, `line`…):
   debería decidir por la geometría o por etiquetas en el JSDoc. — pendiente
 - **B6.** Una sola geometría básica (distancias, proyecciones) para el núcleo y
-  el visor; hoy el visor elige la construcción con otro criterio. — pendiente
+  el visor; hoy el visor elige la construcción con otro criterio. — empezado
+  (`src/core/geom.js`, de momento con la distancia con signo a una recta)
 
 ## C. Orden y mantenibilidad
 

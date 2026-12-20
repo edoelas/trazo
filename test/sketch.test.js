@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
-import { refKeys, movingKeys } from '../src/core/solver.js';
+import { refKeys, movingKeys, freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
 import FONTS from '../src/fonts/metrics.json';
 
 function exec(code, pin = []) {
@@ -28,6 +28,16 @@ describe('motor de restricciones', () => {
       { kind: 'distance', driven: true, refs: [{ type: 'p', key: 'b' }, { type: 'p', key: 'a' }] },
     ];
     expect([...movingKeys(vars, constraints)]).toEqual(['a']);
+  });
+  it('las claves de puntos y restricciones salen de un solo sitio', () => {
+    expect(freePointCall(freePointKey(12, 3))).toBe('12');
+    const r = exec('const a = point(10, 10);\nconst b = point(50, 12);\nkeepHorizontal(a, b);\nconst q = rect([0, 40], 30, 20);\nkeepVertical(a, q.points[3]);');
+    expect(r.error).toBeNull();
+    const ids = r.sketch.vars.map((v) => v.key);
+    expect(ids).toEqual(r.sketch.vars.map((v) => freePointKey(v.id, 0)));
+    const g = r.sketch.consts[0];
+    expect(g.key).toBe(figurePointKey(g.op, 3));
+    expect(constraintKey({ id: 7, n: 0 })).toBe('7:0');
   });
   it('sin restricciones: una sola pasada y nada cambia', () => {
     const r = exec('const a = point(10, 20);\ncircle(a, 5);');

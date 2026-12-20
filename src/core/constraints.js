@@ -17,7 +17,7 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch, refKeys, movingKeys } from './solver.js';
+import { solveSketch, refKeys, movingKeys, figurePointKey } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { signedDistance } from './geom.js';
@@ -254,7 +254,7 @@ export function candidates(run, { guides = false } = {}) {
         const h = hp.find((q) => near(q, a));
         if (h) return h;
         const src = { type: 'geom', call: callNode, index: i, fn: hc.fn };
-        return { ...pointDesc(item, a, src, a.ref), gkey: `g${item.from.create}.${i}` };
+        return { ...pointDesc(item, a, src, a.ref), gkey: figurePointKey(item.from.create, i) };
       }
       // trazo escrito a mano: el argumento de su begin / lineTo / curveTo
       const op = run.trace[a.op];

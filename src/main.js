@@ -9,6 +9,7 @@ import { Inspector } from './inspector.js';
 import { exporters, download } from './export/index.js';
 import { setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, localTarget, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
+import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, convertEdits } from './core/constraints.js';
 import { guideLineTarget, addGuideLineEdits, moveGuideLineEdits, deleteGuideLineEdits, deleteAllGuideLinesEdits } from './core/guidelines.js';
@@ -795,7 +796,7 @@ function selectConstraint(key) {
 function deleteConstraint(key) {
   let label = '';
   const r = guideOp((run) => {
-    const c = run.sketch && run.sketch.constraints.find((x) => `${x.id}:${x.n}` === key);
+    const c = run.sketch && run.sketch.constraints.find((x) => constraintKey(x) === key);
     if (!c) throw new EditNotPossible('Esa restricción ya no está en el código');
     label = constraintList(run).find((x) => x.key === key)?.label || '';
     return deleteConstraintEdits(run, c);

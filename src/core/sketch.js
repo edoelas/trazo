@@ -9,7 +9,7 @@
 //     cada una, para el visor.
 
 import { apply } from './scene.js';
-import { refKeys } from './solver.js';
+import { refKeys, constraintKey } from './solver.js';
 import { signedDistance } from './geom.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 
@@ -195,7 +195,7 @@ export function constraintList(run) {
     let text = value == null ? '' : c.kind === 'angle' ? `${formatNumber(Math.abs(value), c.driven ? 1 : 2)}°` : c.kind === 'distance' ? formatNumber(value, c.driven ? 1 : 2) : '';
     if (c.driven && text) text = `(${text})`;
     return {
-      key: `${c.id}:${c.n}`,
+      key: constraintKey(c),
       index,
       kind: c.kind,
       label: (KEEP_LABEL[c.kind] || c.kind) + (c.driven ? ' (referencia)' : ''),
