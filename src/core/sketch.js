@@ -9,6 +9,7 @@
 //     cada una, para el visor.
 
 import { apply } from './scene.js';
+import { refKeys } from './solver.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 
 const KEEP_LABEL = {
@@ -166,7 +167,7 @@ export function constraintList(run) {
   for (const c of sk.constraints) sites.set(c.id, (sites.get(c.id) || 0) + 1);
   return sk.constraints.map((c, index) => {
     const node = run.calls.get(c.id);
-    const keys = c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
+    const keys = refKeys(c);
     const ids = [...new Set(keys.map((k) => pts.get(k)?.item?.id).filter(Boolean))];
     let valueEdit = null;
     let reason = null;

@@ -123,8 +123,12 @@ function solverResiduals(c, P, init) {
   return [];
 }
 
-/** Claves de los puntos que usa una restricción. */
-function solverKeys(c) {
+/**
+ * Claves de los puntos que usa una restricción, en orden: un punto ('p'), los dos
+ * de un lado ('l'), el centro de una circunferencia ('c'). Es la única definición:
+ * la usan el motor, el runtime y la interfaz.
+ */
+export function refKeys(c) {
   const out = [];
   for (const r of c.refs) {
     if (r.type === 'p') out.push(r.key);
@@ -208,7 +212,7 @@ function solverEigen(S) {
 export function solveSketch(vars, constraints, { pin = [] } = {}) {
   const byKey = new Map(vars.map((v) => [v.key, v]));
   const used = new Set();
-  for (const c of constraints) for (const k of solverKeys(c)) used.add(k);
+  for (const c of constraints) for (const k of refKeys(c)) used.add(k);
   const unknown = [...used].filter((k) => byKey.has(k) && !byKey.get(k).fixed);
   const index = new Map(unknown.map((k, i) => [k, i]));
   const n = unknown.length * 2;

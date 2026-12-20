@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
+import { refKeys } from '../src/core/solver.js';
 import FONTS from '../src/fonts/metrics.json';
 
 function exec(code, pin = []) {
@@ -16,6 +17,10 @@ function at(r, line) {
 const near = (a, b, tol = 1e-3) => Math.abs(a - b) < tol;
 
 describe('motor de restricciones', () => {
+  it('los puntos de una restricción: punto, los dos de un lado y el centro, en orden', () => {
+    const refs = [{ type: 'p', key: 'a' }, { type: 'l', a: 'b', b: 'c' }, { type: 'c', c: 'd', r: 5 }];
+    expect(refKeys({ refs })).toEqual(['a', 'b', 'c', 'd']);
+  });
   it('sin restricciones: una sola pasada y nada cambia', () => {
     const r = exec('const a = point(10, 20);\ncircle(a, 5);');
     expect(r.error).toBeNull();

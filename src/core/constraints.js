@@ -17,7 +17,7 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch } from './solver.js';
+import { solveSketch, refKeys } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape } from './figure.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
@@ -594,7 +594,7 @@ function figureConflict(picks, run) {
   if (sk) {
     for (const c of sk.constraints) {
       if (c.driven) continue;
-      for (const k of constraintKeys(c)) {
+      for (const k of refKeys(c)) {
         const v = sk.vars.find((x) => x.key === k);
         if (v && !v.fixed) moving.add(v.op);
       }
@@ -684,12 +684,7 @@ function keepsOf(p, run) {
   if (!sk || p.ref == null) return [];
   const v = sk.vars.find((x) => x.op === p.ref);
   if (!v) return [];
-  return sk.constraints.filter((c) => constraintKeys(c).includes(v.key));
-}
-
-/** Claves de los puntos que usa una restricción. */
-function constraintKeys(c) {
-  return c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
+  return sk.constraints.filter((c) => refKeys(c).includes(v.key));
 }
 
 /** Quita la línea keep…() de una restricción (si es una sentencia propia del nivel principal). */

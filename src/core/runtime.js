@@ -16,7 +16,7 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch } from './solver.js';
+import { solveSketch, refKeys } from './solver.js';
 import { figureShape } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
@@ -923,9 +923,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
 
   return { api, run, trace, logs, names, hcalls };
 }
-
-/** Claves de los puntos que usa una restricción. */
-const refKeys = (c) => c.refs.flatMap((r) => (r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]));
 
 /**
  * Por qué una restricción no se puede resolver todavía, o null. Pasa cuando usa
