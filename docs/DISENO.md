@@ -416,7 +416,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
    geometría, y se pueden elegir todos los puntos y lados de cualquier figura.
 2. **Números del código como incógnitas**, reescritos en su sitio. Por
    ejemplo, acotar la altura de un `rect`. Solo los que llegan tal cual a una
-   medida de una figura (§4.3).
+   medida de una figura (§4.3). En curso: hechos los números de las figuras y
+   los puntos que siguen a sus puntos libres; falta el radio de `circle` (sus
+   restricciones usan el radio, no puntos) y un aviso para el número compartido.
 3. **Construcción como propiedad de cualquier figura** (§4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
 
