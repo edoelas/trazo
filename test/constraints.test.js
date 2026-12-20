@@ -7,7 +7,7 @@ import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js'
 import { applyEdits, mergeInserts } from '../src/core/edits.js';
 import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
-import { constraintList, writeBackEdits } from '../src/core/sketch.js';
+import { constraintList, writeBackEdits, solvedLiterals } from '../src/core/sketch.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -514,5 +514,28 @@ describe('ediciones que caen en el mismo sitio', () => {
     expect(out).toBe(want);
     const r2 = exec(want);
     expect(constraintList(r2)[0].ok).toBe(true);
+  });
+});
+
+describe('números que ha cambiado el motor (marcas del editor)', () => {
+  it('una medida de una figura: valor resuelto y qué restricción lo cambia', () => {
+    const code = 'const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);';
+    const marks = solvedLiterals(exec(code));
+    expect(marks).toEqual([{ start: code.indexOf('300'), end: code.indexOf('300') + 3, text: '200', value: 200, was: 300, why: 'Lo cambia keepDistance() de la línea 3' }]);
+  });
+
+  it('las coordenadas de un punto, con varias restricciones', () => {
+    const code = 'const a = point(0, 0, { fixed: true });\nconst b = point(50, 10);\nkeepDistance(a, b, 100);\nkeepHorizontal(a, b);';
+    const marks = solvedLiterals(exec(code));
+    expect(marks.map((m) => [m.was, m.value, m.why])).toEqual([
+      [50, 100, 'Lo cambian las restricciones de las líneas 3 y 4'],
+      [10, 0, 'Lo cambian las restricciones de las líneas 3 y 4'],
+    ]);
+    // escribir lo resuelto quita las marcas
+    expect(solvedLiterals(exec(applyEdits(code, writeBackEdits(exec(code)))))).toEqual([]);
+  });
+
+  it('sin cambios, sin marcas', () => {
+    expect(solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 50);'))).toEqual([]);
   });
 });

@@ -192,6 +192,18 @@ ver §10).
 - [Vigente] **El motor prefiere mover puntos**: las medidas de las figuras solo
   cambian si con los puntos no basta, y entonces se parte de lo que ya
   consiguieron los puntos, para que solo cambie lo que hace falta.
+- [Vigente] **Un número escrito que cambia una restricción se marca en el
+  editor**: tachado, con el valor resuelto detrás (`300 → 200`) y, al pasar el
+  ratón, qué restricción lo cambia. Vale para las medidas de las figuras y para
+  las coordenadas de los puntos. Se escribe con la acción rápida (Ctrl+.) o con
+  «Escribir los valores resueltos» del menú del editor; no se reescribe solo
+  mientras se teclea, para no corregir al usuario. Así el código no tiene un
+  valor distinto del que se ve sin que se note.
+  Descartado: escribir siempre el valor resuelto al ejecutar (parece que el
+  editor corrige lo que se teclea) y dejar un hueco en lugar del número (el
+  motor necesita un valor de partida). [Futuro, sin decidir] que la cota de una
+  medida propia de la figura (ancho, alto, radio) sea el propio número, marcado
+  como fijo en el código, para que haya una sola fuente de verdad.
 - [Vigente] Los números resueltos se escriben en su sitio, como las posiciones
   de los puntos. Si una medida se calcula, la restricción sale en rojo y dice
   qué medida es y en qué línea.

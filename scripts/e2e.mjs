@@ -1462,6 +1462,38 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// un número que ha cambiado una restricción: el editor lo marca con el valor resuelto
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);\n'));
+  await settle();
+  await page.waitForSelector('.monaco-editor .solved-after', { timeout: 3000 }).catch(() => {});
+  const after = await page.$$eval('.monaco-editor .solved-after', (es) => es.map((e) => e.textContent.trim()));
+  const struck = await page.$$eval('.monaco-editor .solved-literal', (es) => es.map((e) => e.textContent));
+  ok(after.length === 1 && /→\s*200/.test(after[0]) && struck.join() === '300', `el número que cambia la restricción se marca con el valor resuelto (${after} / ${struck})`);
+  // acción rápida (Ctrl+.) sobre el número
+  await page.evaluate(() => {
+    const ed = window.__trazo.editor;
+    const m = ed.getModel();
+    ed.setPosition(m.getPositionAt(m.getValue().indexOf('300') + 1));
+    ed.focus();
+  });
+  await page.keyboard.press('Control+Period');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await settle();
+  await settle();
+  ok((await code()).includes('const r1 = rect(p1, 200, 151);'), 'la acción rápida escribe el valor resuelto en el código');
+  ok((await page.$$('.monaco-editor .solved-after')).length === 0, 'y la marca desaparece');
+  // la acción del menú escribe todos
+  await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);\nkeepDistance(r1.points[1], r1.points[2], 90);\n'));
+  await settle();
+  await page.evaluate(() => window.__trazo.editor.getAction('trazo.writeSolved').run());
+  await settle();
+  await settle();
+  ok((await code()).includes('const r1 = rect(p1, 200, 90);'), 'Escribir los valores resueltos escribe todos');
+}
+
 // una ejecución que no termina: se ve la imagen anterior, pero no se edita sobre ella
 {
   await page.keyboard.press('Escape');

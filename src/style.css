@@ -1013,6 +1013,16 @@ footer {
 :root[data-contrast='high'] .monaco-editor .deco-create {
   outline: 2px solid var(--accent);
 }
+/* un número escrito que una restricción ha cambiado: tachado suave y el valor resuelto detrás */
+.monaco-editor .solved-literal {
+  text-decoration: line-through;
+  text-decoration-color: var(--muted);
+  opacity: 0.75;
+}
+.monaco-editor .solved-after {
+  color: var(--accent);
+  font-style: italic;
+}
 
 /* ---- diálogos -------------------------------------------------------------------------- */
 

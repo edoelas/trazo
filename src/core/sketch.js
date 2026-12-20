@@ -10,7 +10,7 @@
 //     cada una, para el visor.
 
 import { apply } from './scene.js';
-import { constraintKey } from './solver.js';
+import { constraintKey, pointScalarKey, numberKey } from './solver.js';
 import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 import { HANDLE_SPECS } from './handles.js';
@@ -34,38 +34,76 @@ function sketchPoints(run) {
 }
 
 /**
- * Ediciones que escriben en el código las posiciones resueltas (solo los
- * point(x, y) que se ejecutan una vez: en un bucle no hay un único valor) y
- * los números de las figuras que ha cambiado el motor (un número escrito es
- * uno solo aunque se ejecute en un bucle: docs/DISENO.md §4.3).
+ * Números escritos en el código que el motor ha cambiado: las coordenadas de
+ * los point(x, y) que se ejecutan una vez (en un bucle no hay un único valor)
+ * y los números de las figuras (uno escrito es uno solo aunque se ejecute en un
+ * bucle: docs/DISENO.md §4.3). [{ start, end, text (lo que se escribe), value,
+ * was (lo escrito), why (qué restricciones lo cambian) }]. El editor los marca
+ * y writeBackEdits los escribe.
  */
-export function writeBackEdits(run) {
+export function solvedLiterals(run) {
   const sk = run.sketch;
   if (!sk || run.error) return [];
   const count = new Map();
   for (const v of sk.vars) count.set(v.id, (count.get(v.id) || 0) + 1);
-  const edits = [];
+  const out = [];
+  const add = (node, value, why) => {
+    const text = formatNumber(value);
+    const was = numericLiteral(node);
+    if (was === Number(text)) return;
+    // a - 20 → a - (-5), no a --5
+    const before = run.code ? run.code.slice(0, node.start).trimEnd().slice(-1) : '';
+    const safe = text.startsWith('-') && (before === '-' || before === '+') ? '(' + text + ')' : text;
+    out.push({ start: node.start, end: node.end, text: safe, value: Number(text), was, why });
+  };
   for (const v of sk.vars) {
     if (v.fixed || count.get(v.id) > 1) continue;
     if (Math.abs(v.x - v.x0) < 0.005 && Math.abs(v.y - v.y0) < 0.005) continue;
     const node = run.calls.get(v.id);
     if (!node || node.arguments.length < 2) continue;
-    const [ax, ay] = node.arguments;
-    const tx = formatNumber(v.x);
-    const ty = formatNumber(v.y);
-    if (numericLiteral(ax) !== Number(tx)) edits.push({ start: ax.start, end: ax.end, text: tx });
-    if (numericLiteral(ay) !== Number(ty)) edits.push({ start: ay.start, end: ay.end, text: ty });
+    const why = governedBy(run, [v.key], [pointScalarKey(v.key, 'x'), pointScalarKey(v.key, 'y')]);
+    add(node.arguments[0], v.x, why);
+    add(node.arguments[1], v.y, why);
   }
   for (const n of sk.numbers || []) {
     const node = run.nums && run.nums.get(n.k);
     if (!node || Math.abs(n.x - n.x0) < 0.005) continue;
-    const text = formatNumber(n.x);
-    if (numericLiteral(node) === Number(text)) continue;
-    // a - 20 → a - (-5), no a --5
-    const before = run.code ? run.code.slice(0, node.start).trimEnd().slice(-1) : '';
-    edits.push({ start: node.start, end: node.end, text: text.startsWith('-') && (before === '-' || before === '+') ? '(' + text + ')' : text });
+    add(node, n.x, governedBy(run, [], [numberKey(n.k)]));
   }
-  return edits;
+  return out;
+}
+
+/** Ediciones que escriben en el código los números que ha cambiado el motor (ver solvedLiterals). */
+export function writeBackEdits(run) {
+  return solvedLiterals(run).map(({ start, end, text }) => ({ start, end, text }));
+}
+
+/**
+ * Qué restricciones cambian un número escrito: las que usan el punto (keys) o
+ * un punto de figura que depende de él (scalars, claves de incógnitas del
+ * motor). Texto para el editor.
+ */
+function governedBy(run, keys, scalars) {
+  const sk = run.sketch;
+  const moved = new Set(keys);
+  for (const g of sk.consts || []) {
+    const d = g.depends;
+    if (d && [...d.x, ...d.y].some(([k]) => scalars.includes(k))) moved.add(g.key);
+  }
+  const lines = [];
+  const fns = new Set();
+  for (const c of sk.constraints) {
+    if (c.driven || !refKeys(c).some((k) => moved.has(k))) continue;
+    const node = run.calls.get(c.id);
+    if (!node) continue;
+    const line = lineOf(node);
+    if (!lines.includes(line)) lines.push(line);
+    if (node.callee.type === 'Identifier') fns.add(node.callee.name);
+  }
+  if (!lines.length) return 'Lo ha cambiado el motor de restricciones';
+  if (lines.length === 1) return `Lo cambia ${[...fns][0] || 'una restricción'}() de la línea ${lines[0]}`;
+  const ls = lines.sort((x, y) => x - y);
+  return `Lo cambian las restricciones de las líneas ${ls.slice(0, -1).join(', ')} y ${ls[ls.length - 1]}`;
 }
 
 /**

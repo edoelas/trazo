@@ -14,7 +14,7 @@ import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, mov
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, convertEdits } from './core/constraints.js';
 import { guideLineTarget, addGuideLineEdits, moveGuideLineEdits, deleteGuideLineEdits, deleteAllGuideLinesEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
-import { writeBackEdits, constraintList, constraintMarks } from './core/sketch.js';
+import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
 import { EXAMPLE } from './example.js';
 import { EXAMPLES } from './examples.js';
 import { SceneTree } from './tree-view.js';
@@ -89,6 +89,76 @@ let pendingSelect = null; // seleccionar lo creado con una herramienta al termin
 const editor = createEditor($('#editor'), docs.load(currentDoc));
 const model = editor.getModel();
 const selectionDecos = editor.createDecorationsCollection();
+
+// ---- números que ha cambiado el motor -------------------------------------------
+// Si una restricción cambia un número escrito (el ancho de un rect, la x de un
+// point), el editor lo marca con el valor resuelto y dice qué restricción lo
+// cambia: el código no queda con un valor que no se ve en el dibujo sin que se
+// note (docs/DISENO.md §4.3). Se escribe con la acción rápida (Ctrl+.) o con
+// «Escribir los valores resueltos» del menú del editor.
+let solvedIds = []; // decoraciones del modelo, en el mismo orden que solvedMarks
+let solvedMarks = [];
+
+function markSolved(run) {
+  if (run.version !== model.getVersionId()) return; // el código ya cambió: la próxima ejecución las pone
+  solvedMarks = solvedLiterals(run);
+  solvedIds = model.deltaDecorations(
+    solvedIds,
+    solvedMarks.map((m) => {
+      const a = model.getPositionAt(m.start);
+      const b = model.getPositionAt(m.end);
+      return {
+        range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
+        options: {
+          inlineClassName: 'solved-literal',
+          after: { content: ` → ${m.text}`, inlineClassName: 'solved-after' },
+          hoverMessage: { value: `**Valor resuelto: ${m.text}.** ${m.why}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).` },
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+        },
+      };
+    }),
+  );
+}
+
+/** Ediciones que escriben los valores resueltos donde están ahora las marcas (i: solo esa). */
+function solvedEdits(i = null) {
+  const out = [];
+  solvedIds.forEach((id, k) => {
+    const r = model.getDecorationRange(id);
+    if (!r || (i != null && k !== i)) return;
+    out.push({ start: model.getOffsetAt(r.getStartPosition()), end: model.getOffsetAt(r.getEndPosition()), text: solvedMarks[k].text });
+  });
+  return out;
+}
+
+function writeSolved(i = null) {
+  const edits = solvedEdits(i);
+  if (!edits.length) return;
+  editor.pushUndoStop();
+  applyEdits(edits, { writing: true });
+  editor.pushUndoStop();
+}
+
+monaco.languages.registerCodeActionProvider('javascript', {
+  provideCodeActions(m, range) {
+    const actions = [];
+    if (m !== model) return { actions, dispose() {} };
+    const cmd = (title, args) => ({ title, kind: 'quickfix', isPreferred: args.length === 1, command: { id: writeSolvedCmd, title, arguments: args } });
+    solvedIds.forEach((id, k) => {
+      const r = model.getDecorationRange(id);
+      if (r && monaco.Range.areIntersectingOrTouching(r, range)) actions.push(cmd(`Escribir el valor resuelto (${solvedMarks[k].text})`, [k]));
+    });
+    if (actions.length && solvedIds.length > 1) actions.push(cmd('Escribir todos los valores resueltos', []));
+    return { actions, dispose() {} };
+  },
+});
+const writeSolvedCmd = editor.addCommand(0, (_ctx, k) => writeSolved(k ?? null));
+editor.addAction({
+  id: 'trazo.writeSolved',
+  label: 'Escribir los valores resueltos por las restricciones',
+  contextMenuGroupId: '1_modification',
+  run: () => writeSolved(),
+});
 
 const runner = new Runner(onResult, { margin: () => settings.margin });
 
@@ -618,6 +688,7 @@ function onResult(run) {
   viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
   viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
   if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
+  markSolved(run);
   if (fitNext && run.scene && !run.error) {
     fitNext = false;
     viewer.fit();
