@@ -86,6 +86,23 @@ function followParams(node, call, stack, run) {
   return { node, call, index };
 }
 
+/**
+ * De dónde sale un argumento, para seguirlo durante la ejecución como hace
+ * followParams: { n: K } (un número escrito, K de la tabla nums), { p: j } (el
+ * parámetro j de la función con nombre en la que está la llamada, si no se
+ * reasigna) o null.
+ */
+export function argSource(node, call) {
+  if (numericLiteral(node) != null) return node.__nid != null ? { n: node.__nid } : null;
+  const fn = call.__fn;
+  if (!node || node.type !== 'Identifier' || !fn || !fn.__fname) return null;
+  const j = fn.params.findIndex((p) => p.type === 'Identifier' && p.name === node.name);
+  if (j < 0) return null;
+  if (!fn.__assigned) fn.__assigned = new Map();
+  if (!fn.__assigned.has(node.name)) fn.__assigned.set(node.name, assigned(fn.body, node.name));
+  return fn.__assigned.get(node.name) ? null : { p: j };
+}
+
 function assigned(body, name) {
   let found = false;
   walk.full(body, (n) => {

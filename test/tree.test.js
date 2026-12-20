@@ -8,7 +8,7 @@ import FONTS from '../src/fonts/metrics.json';
 
 function tree(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
   if (res.error) throw new Error(res.error.message);
   const scene = buildScene(res.trace, { lib: ins.lib.ids });
   return { root: buildTree({ scene, scopes: res.scopes, calls: ins.calls, loops: ins.loops, fns: ins.fns }), scene, res };

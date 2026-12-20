@@ -7,7 +7,7 @@ import FONTS from '../src/fonts/metrics.json';
 
 function exec(code, pin = []) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
   return { ...res, error: userError(res.error, ins.lib), ins };
 }
 /** Posición final del punto creado en la línea `line` (1 = primera). */

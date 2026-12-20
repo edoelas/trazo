@@ -179,17 +179,29 @@ ver §10).
 
 ### 4.3 Qué puede mover el motor
 
-- [Vigente] Hoy: los `point(x, y)` con los dos números escritos. Los puntos que
-  calcula una figura entran en el motor como fijos. Si una restricción usa uno
-  de ellos y la figura sale de un punto libre que mueven las restricciones, no
-  se resuelve: se marca en rojo con el motivo, para que no mueva nada a medias.
+- [Vigente] Hoy: los `point(x, y)` con los dos números escritos, y los
+  **números escritos que llegan tal cual a una medida de una figura** de la
+  biblioteca: los argumentos con tirador de un número (el ancho y el alto de
+  `rect`, el radio de `regularPolygon`…), siguiendo los parámetros de las
+  funciones del usuario como hacen los tiradores. `rect(p, 30, 20)` y
+  `tarjeta(p, 20)` sí; `rect(p, w * 2, h)` no.
+- [Vigente] Cuánto mueve cada número a cada punto de la figura se mide
+  cambiándolo un poco y volviendo a ejecutar el dibujo. El motor resuelve con
+  esa aproximación y se repite mientras los números se sigan moviendo (hasta 8
+  pasadas), porque los puntos no siempre se mueven en línea recta con ellos.
+- [Vigente] **El motor prefiere mover puntos**: las medidas de las figuras solo
+  cambian si con los puntos no basta, y entonces se parte de lo que ya
+  consiguieron los puntos, para que solo cambie lo que hace falta.
+- [Vigente] Si una restricción usa un punto que calcula una figura y la figura
+  sale de un punto libre que mueven las restricciones, no se resuelve: se marca en rojo con el motivo, para que no mueva nada a medias.
   Desde el visor, esas cotas se escriben de referencia y las demás restricciones
   no se escriben.
 - [Vigente] **Por dentro, el motor resuelve números con nombre**, no puntos:
   un punto libre son dos números (su x y su y), y la base admite números
   sueltos y puntos que dependen de ellos de forma lineal desde su posición de
   partida (`solveSketch` en `src/core/solver.js`, con `scalars` y `depends`).
-  El runtime aún no le pasa ninguno de los dos: es la base de la fase 2.
+  El runtime le pasa los números de las figuras como `scalars` y sus puntos
+  con `depends`.
 - [Decidido] Objetivo: **cualquier número escrito en el código** que llega a
   una figura (el `ancho` de `rect`, el radio de `circle`…). El motor lo trata
   como incógnita y, al resolver, lo reescribe en su sitio.
@@ -397,9 +409,17 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 1. **Geometría automática** (hecha): las funciones de dibujo devuelven su
    geometría, y se pueden elegir todos los puntos y lados de cualquier figura.
 2. **Números del código como incógnitas**, reescritos en su sitio. Por
-   ejemplo, acotar la altura de un `rect`.
+   ejemplo, acotar la altura de un `rect`. Solo los que llegan tal cual a una
+   medida de una figura (§4.3).
 3. **Construcción como propiedad de cualquier figura** (§4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
+
+[Futuro, sin decidir] **Cualquier número del que dependa una figura**, aunque
+haya cuentas por medio: el `10` de `const h = 10; rect(p, 30, h * 2)`, o un
+margen que usan varias figuras. Es más potente, pero puede cambiar números que
+no se esperaban (un margen que mueve medio dibujo, el paso de un bucle) y
+habría que excluir los que cambian la estructura (las vueltas de un bucle). El
+mecanismo de la fase 2 sirve tal cual: solo cambia qué números son candidatos.
 
 [Futuro, sin decidir] **Otros lenguajes** (por ejemplo, Python): la traza, la
 escena, el motor, el visor y los exportadores ya no dependen del lenguaje. Para

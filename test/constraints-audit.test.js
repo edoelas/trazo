@@ -10,7 +10,7 @@ import { constraintList, sketchDims, writeBackEdits } from '../src/core/sketch.j
 
 function exec(code, pin = []) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
   const error = userError(res.error, ins.lib);
   const scene = res.trace ? attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls) : null;
   return { ...ins, code, trace: res.trace, error, scene, hcalls: res.hcalls, sketch: res.sketch };

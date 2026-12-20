@@ -11,7 +11,7 @@ import { constraintList } from '../src/core/sketch.js';
 
 function exec(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
   const error = userError(res.error, ins.lib);
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls);
   return { ...ins, code, trace: res.trace, logs: res.logs, error, scene, hcalls: res.hcalls, sketch: res.sketch };
@@ -389,12 +389,52 @@ describe('geometría de las figuras (fase 1)', () => {
     expect(w.error).toBeNull();
     const [c] = constraintList(w);
     expect(c.ok).toBe(false);
-    expect(c.reason).toMatch(/aún no cambia los números de las figuras/);
+    expect(c.reason).toMatch(/aún no sigue a los puntos que calcula una figura/);
     expect(at(w, 'p')).toEqual({ x: 0, y: 0 }); // no se ha movido nada
   });
 
   it('un lado curvo no vale como lado de una restricción', () => {
     const r = exec('const e = ellipse([0, 0], 30, 20);\nkeepHorizontal(e.sides[0]);');
     expect(r.error.message).toMatch(/tramo curvo/);
+  });
+});
+
+describe('números de las figuras como incógnitas (fase 2)', () => {
+  // los números que el motor ha cambiado: [escrito, resuelto]
+  const nums = (r) => r.sketch.numbers.filter((n) => n.x !== n.x0).map((n) => [n.x0, Math.round(n.x * 1000) / 1000]);
+  const at = (r, name) => r.sketch.vars.find((v) => r.calls.get(v.id)?.__name === name);
+
+  it('acotar el alto de un rect cambia su alto', () => {
+    const r = exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 80);');
+    expect(r.error).toBeNull();
+    expect(constraintList(r)[0].ok).toBe(true);
+    expect(nums(r)).toEqual([[50, 80]]);
+    expect(pathPts(r)[0]).toEqual([[0, 0], [100, 0], [100, 80], [0, 80]]);
+  });
+
+  it('sigue el número a través de una función del usuario', () => {
+    const r = exec('function tarjeta(p, alto) { return rect(p, 30, alto); }\nconst t = tarjeta([0, 0], 20);\nkeepDistance(t.points[1], t.points[2], 45);');
+    expect(constraintList(r)[0].ok).toBe(true);
+    expect(nums(r)).toEqual([[20, 45]]);
+  });
+
+  it('un número calculado no se cambia', () => {
+    const r = exec('const h = 10;\nconst r = rect([0, 0], 30, h * 2);\nkeepDistance(r.points[1], r.points[2], 45);');
+    expect(nums(r)).toEqual([]);
+    expect(constraintList(r)[0].ok).toBe(false);
+  });
+
+  it('prefiere mover puntos: solo cambia la medida que hace falta', () => {
+    const r = exec('const r = rect([0, 0], 100, 50);\nconst p = point(130, 20);\nkeepOnLine(p, r.sides[1]);\nkeepDistance(r.points[1], r.points[2], 80);');
+    expect(constraintList(r).map((c) => c.ok)).toEqual([true, true]);
+    expect(at(r, 'p').x).toBeCloseTo(100, 3);
+    expect(nums(r)).toEqual([[50, 80]]); // el ancho no se toca
+  });
+
+  it('un número escrito una vez es uno solo, aunque se use en un bucle', () => {
+    const r = exec('const rs = [];\nfor (let i = 0; i < 3; i++) rs.push(rect([i * 50, 0], 30, 20));\nkeepDistance(rs[0].points[1], rs[0].points[2], 40);');
+    expect(constraintList(r)[0].ok).toBe(true);
+    expect(nums(r)).toEqual([[20, 40]]);
+    expect(pathPts(r).map((p) => p[2][1])).toEqual([40, 40, 40]);
   });
 });

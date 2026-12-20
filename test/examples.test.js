@@ -9,7 +9,7 @@ describe('ejemplos', () => {
   for (const ex of EXAMPLES) {
     it(`«${ex.title}» se ejecuta sin errores`, () => {
       const ins = compile(ex.code);
-      const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+      const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
       expect(userError(res.error, ins.lib)).toBeNull();
       expect(buildScene(res.trace, { lib: ins.lib.ids }).items.length).toBeGreaterThan(5);
     });

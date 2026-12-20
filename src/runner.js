@@ -168,7 +168,7 @@ export class Runner {
       const id = ins.pointVars.find((v) => ins.calls.get(v)?.start === at);
       return id == null ? null : String(id);
     }).filter((p) => p != null);
-    const sk = { pointVars: ins.pointVars, pin };
+    const sk = { pointVars: ins.pointVars, numArgs: ins.numArgs, pin };
     if (this.mode === 'eval') worker.postMessage({ id, code: ins.code, lib: ins.lib.code, userStart: ins.lib.nextId, fonts, ...sk });
     else worker.postMessage({ fonts, ...sk });
   }

@@ -33,7 +33,7 @@ export const RUNTIME_CLASSIC = WORKER_MODULES.map(([, src]) => classic(src)).joi
 
 /** Código completo del Worker: el núcleo, el código del usuario envuelto y el mensaje de vuelta. */
 export function blobWorkerSource(names, code, lib, userStart) {
-  const pre = `${RUNTIME_CLASSIC}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars }, \n`;
+  const pre = `${RUNTIME_CLASSIC}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars, numArgs: __ev.data.numArgs }, \n`;
   const lineOffset = pre.split('\n').length - 1 + libLines(lib);
   return (
     pre +

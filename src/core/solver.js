@@ -24,6 +24,8 @@ export const freePointCall = (key) => String(key).split(':')[0];
 export const figurePointKey = (op, i) => `g${op}.${i}`;
 /** Clave de una coordenada (axis: 'x' o 'y') de un punto libre como incógnita del motor. */
 export const pointScalarKey = (key, axis) => `${key}.${axis}`;
+/** Clave de un número escrito en el código (k: su número en la tabla nums) como incógnita del motor. */
+export const numberKey = (k) => `n${k}`;
 /** Clave de una restricción: su llamada keep…() y la vez que se ejecuta. */
 export const constraintKey = (c) => `${c.id}:${c.n}`;
 

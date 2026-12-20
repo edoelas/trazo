@@ -255,6 +255,17 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 - **Literales sueltos:** un `[x, y]` escrito en una llamada tampoco. La
   herramienta del visor le da nombre (`const p1 = point(x, y)`).
 
+**Medidas de las figuras.** Las restricciones también pueden cambiar los
+números escritos que llegan tal cual a una medida de una figura: el ancho y el
+alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
+`rect` de dentro. Así se acota, por ejemplo, el alto de un rectángulo.
+- Un número calculado (`rect(p, w * 2, h)`) no cambia.
+- Un número escrito una vez es uno solo: en un bucle, cambia en todas las
+  figuras que lo usan.
+- El motor prefiere mover puntos: una medida solo cambia si con los puntos no
+  basta.
+- Todavía no se escriben en el código: el dibujo usa el valor resuelto.
+
 **El motor** está en `src/core/solver.js`, es propio y solo depende de las ecuaciones de cada restricción (`src/core/kinds.js`) y de la geometría básica (`src/core/geom.js`). Por dentro resuelve números con nombre: cada punto libre son dos, su x y su y.
 1. Busca la posición más cercana a la de partida que cumple todo, por
    proyecciones sucesivas con mínimos cuadrados.
@@ -376,9 +387,9 @@ generados. Sus números también aparecen como cotas y en Detalles.
   dentro de un `scale(2)`, una distancia de 50 se ve como 100.
 - Todavía no hay radios variables: la tangencia mueve los centros y los lados,
   no el radio.
-- El motor aún no cambia los números de las figuras (ancho, alto, radio…) ni
-  mueve los puntos que calculan. Una restricción que usa uno de esos puntos y
-  a la vez mueve un punto del que sale la figura no se resuelve: sale en rojo y
+- El motor aún no mueve los puntos que calcula una figura a partir de un punto
+  libre. Una restricción que usa uno de esos puntos y a la vez mueve un punto
+  del que sale la figura no se resuelve: sale en rojo y
   explica por qué. Desde el visor, la cota se escribe de referencia y las demás
   restricciones no se escriben.
 

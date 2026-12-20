@@ -11,7 +11,7 @@ function runInBlobWorker(code) {
   let out = null;
   // un Worker clásico: onmessage y postMessage son globales suyos
   const onmessage = new Function('postMessage', `let onmessage;\n${src}\nreturn onmessage;`)((r) => (out = r));
-  onmessage({ data: { fonts: FONTS, pointVars: ins.pointVars, pin: [] } });
+  onmessage({ data: { fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs, pin: [] } });
   return out;
 }
 
