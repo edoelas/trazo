@@ -16,6 +16,7 @@
     "acorn-walk": "^8.3.5",
     "magic-string": "^1.5.0",
     "monaco-editor": "^0.58.0",
+    "path-bool": "1.0.5",
     "tweakpane": "^4.0.5"
   },
   "devDependencies": {

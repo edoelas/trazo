@@ -345,8 +345,36 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   estable y su posición depende de números del código, así que se pueden usar
   también en restricciones. Si el cruce desaparece, la restricción se marca
   como rota; **nunca se reengancha sola** a otro vértice.
-- Librería de booleanas: se decide al implementarlo. Debe admitir curvas, o
-  si no aproximarlas, y conservar las aristas de origen.
+- [Vigente] **Una figura por pieza.** Si el resultado tiene piezas separadas
+  (una resta que corta en dos, una unión de figuras que no se tocan, una isla
+  dentro de un agujero), cada pieza es una figura: un contorno exterior y sus
+  agujeros (figura de varios contornos, §4.2). Las piezas que **solo se tocan en
+  un punto** (esquinas, círculos tangentes) también son piezas separadas. Las
+  **astillas** (bucles más finos que una millonésima del tamaño de las figuras,
+  como la tira que dejan dos bordes casi coincidentes al arrastrar) se
+  descartan: no deben aparecer como objetos. Un agujero que toca su borde en un
+  punto sigue siendo un agujero de la misma pieza. Las piezas se ordenan de
+  izquierda a derecha y de arriba abajo. Estas reglas son de Trazo, no de la
+  librería: cada librería decide distinto en estos casos.
+- [Vigente] **Librería: path-bool**
+  ([PathBool.js](https://github.com/r-flash/PathBool.js), MIT, la booleana del
+  editor Graphite pasada a TypeScript por su autor). Trabaja con las Bézier sin
+  aproximarlas: cada tramo del resultado es un trozo exacto de un tramo de
+  entrada, así que se puede saber de qué arista sale (lo que necesitan los
+  vértices de cruce). `src/core/boolean.js` es la única puerta a la librería y
+  aplica las reglas de las piezas; cambiarla solo toca ese archivo.
+  Se eligió con un banco de pruebas: casos fijos (agujeros, tangencias, bordes
+  compartidos, A − A…), coherencia |A∪B| + |A∩B| = |A| + |B| en cientos de
+  pares al azar y sobre una rejilla, casi coincidencias de 1e-12 a 1e-3, arcos
+  compartidos, velocidad y Web Worker. path-bool fue la más exacta (error
+  1e-14) y la única con el origen de todos los tramos recuperable; tarda unos
+  3–4 ms en una booleana compleja.
+  Descartadas: paper.js (robusta y algo más rápida, pero el triple de pesada,
+  con un modelo de escena propio que no se usaría y une los lados alineados);
+  Skia PathOps en WASM (precisión float32 y no dice de dónde sale cada tramo);
+  Clipper2, polyclip-ts y martinez (solo polígonos: las curvas se aproximan y
+  habría que rehacerlas; martinez, además, no admite figuras que se cortan a sí
+  mismas).
 
 ---
 
