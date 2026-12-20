@@ -16,8 +16,8 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, refKeys } from './solver.js';
-import { figureShape } from './figure.js';
+import { solveSketch, refKeys, movingKeys } from './solver.js';
+import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
 // Posición del argumento de estilo en cada orden que crea una figura
@@ -937,13 +937,12 @@ function pendingWhy(c, res) {
   if (!consts.length) return null;
   let moving = movingCache.get(res);
   if (!moving) {
-    const free = new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key));
-    moving = new Set(res.constraints.filter((x) => !x.driven).flatMap(refKeys).filter((k) => free.has(k)));
+    moving = movingKeys(res.vars, res.constraints);
     movingCache.set(res, moving);
   }
   const g = consts.find((x) => x.deps.some((d) => moving.has(d)));
   if (!g) return null;
-  return 'Usa un punto que la figura calcula a partir de un punto que se mueve con las restricciones. Todavía no se puede cumplir: el motor aún no cambia los números de las figuras (ancho, alto, radio…) ni sigue a los puntos calculados. Mientras tanto, usa una cota de referencia.';
+  return `Usa un punto que la figura calcula a partir de un punto que se mueve con las restricciones. Todavía no se puede cumplir: ${FIGURE_LIMIT}. Mientras tanto, usa una cota de referencia.`;
 }
 
 /** Estructura de las restricciones de una pasada (para ver si cambia entre pasadas). */

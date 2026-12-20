@@ -129,6 +129,15 @@ export function refKeys(c) {
   return out;
 }
 
+/**
+ * Claves de los puntos libres que mueven las restricciones: los no fijos que usa
+ * alguna que manda (las cotas de referencia no mueven nada).
+ */
+export function movingKeys(vars, constraints) {
+  const free = new Set(vars.filter((v) => !v.fixed).map((v) => v.key));
+  return new Set(constraints.filter((c) => !c.driven).flatMap(refKeys).filter((k) => free.has(k)));
+}
+
 /** Resuelve A·x = b (A n×n, se modifica). null si es singular. */
 function solverLinear(A, b) {
   const n = b.length;

@@ -17,9 +17,9 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch, refKeys } from './solver.js';
+import { solveSketch, refKeys, movingKeys } from './solver.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
-import { figureShape } from './figure.js';
+import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { signedDistance } from './geom.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint } from './edits.js';
 
@@ -551,9 +551,9 @@ export function planConstraint(kind, picks, run) {
   // un punto que calcula una figura no se mueve todavía (docs/DISENO.md §4.3): si
   // la restricción mueve un punto del que sale esa figura, no se podría cumplir
   if (figureConflict(picks, run)) {
-    if (!DIMENSIONS.has(kind)) throw new EditNotPossible(`Todavía no se puede: ${FIGURE_LIMIT}`);
+    if (!DIMENSIONS.has(kind)) throw new EditNotPossible(`Todavía no se puede: ${FIGURE_LIMIT_HERE}`);
     text = text.replace(/^keepDistance\((.*), [^,]+\)$/, 'measureDistance($1)').replace(/^keepAngle\((.*), [^,]+\)$/, 'measureAngle($1)');
-    desc = `${desc}, como cota de referencia: ${FIGURE_LIMIT}`;
+    desc = `${desc}, como cota de referencia: ${FIGURE_LIMIT_HERE}`;
   } else if (DIMENSIONS.has(kind) && overdefines(kind, picks, run)) {
     // una cota que sobra (el dibujo ya la define) se escribe como cota de
     // referencia: solo mide, no manda
@@ -563,9 +563,10 @@ export function planConstraint(kind, picks, run) {
   return [{ kind, edits: w.finish(text + ';'), desc: `${desc} · ${text}` }];
 }
 
+const FIGURE_LIMIT_HERE = `${FIGURE_LIMIT}, y este punto lo calcula la figura a partir de otro que se movería`;
+
 const DIMENSIONS = new Set(['distance', 'distanceLine', 'distanceLines', 'angle']);
 
-const FIGURE_LIMIT = 'el motor aún no cambia los números de las figuras (ancho, alto, radio…), y este punto lo calcula la figura a partir de otro que se movería';
 
 /** Acciones (ref) de los point() que recibe la llamada a la biblioteca que dibuja la figura. */
 function figureDeps(item, run) {
@@ -593,13 +594,8 @@ function figureConflict(picks, run) {
   const sk = run.sketch;
   const moving = new Set();
   if (sk) {
-    for (const c of sk.constraints) {
-      if (c.driven) continue;
-      for (const k of refKeys(c)) {
-        const v = sk.vars.find((x) => x.key === k);
-        if (v && !v.fixed) moving.add(v.op);
-      }
-    }
+    const keys = movingKeys(sk.vars, sk.constraints);
+    for (const v of sk.vars) if (keys.has(v.key)) moving.add(v.op);
   }
   const fixedPick = (p) => p.src.type === 'name' && isFixedCall(p.src.decl.init);
   const movers = pts.filter((p) => p.src.type !== 'geom' && !fixedPick(p));
