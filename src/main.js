@@ -1284,24 +1284,6 @@ const toggleSetting = (key) => () => {
   applyViewOptions();
 };
 
-// Qué pide cada restricción (botones del grupo «Restricciones»)
-// Ayuda de cada herramienta de restricción (CONSTRAINT_TOOLS) y de cada relación
-// suelta (CONSTRAINTS, para la elección libre de la barra de restricción)
-const CONS_HELP = {
-  horizontal: 'elige un lado (queda horizontal) o dos puntos (quedan a la misma altura) · keepHorizontal',
-  vertical: 'elige un lado (queda vertical) o dos puntos (quedan en la misma vertical) · keepVertical',
-  coincident: 'elige un punto y otro punto (coinciden), un lado (queda sobre la recta) o una circunferencia (queda sobre ella); o dos circunferencias (comparten centro) · keepCoincident, keepOnLine, keepOnCircle, keepConcentric',
-  midpoint: 'elige un punto y un lado: el punto queda en el centro del lado (keepMidpoint)',
-  tangent: 'elige un lado y una circunferencia, o dos circunferencias: se tocan (keepTangent)',
-  symmetric: 'elige dos puntos y el lado que hace de eje: quedan simétricos (keepSymmetric)',
-  parallel: 'elige dos lados y quedan paralelos (keepParallel)',
-  perpendicular: 'elige dos lados y quedan perpendiculares (keepPerpendicular)',
-  distance: 'elige dos elementos (puntos, centros o lados): su distancia queda fija con el valor que miden ahora; dos lados quedan paralelos (keepDistance). Si el dibujo ya la define, se pone como cota de referencia (measureDistance)',
-  angle: 'elige dos lados: el ángulo entre ellos queda fijo (keepAngle); si el dibujo ya lo define, se pone como cota de referencia (measureAngle)',
-  equal: 'elige dos lados: miden lo mismo (keepEqual)',
-  fixed: 'elige un punto: queda fijo (no se arrastra ni lo mueven las restricciones); otra vez, lo suelta',
-  free: 'elige un punto y se quitan sus restricciones',
-};
 const NEED_NAME = { point: 'un punto', edge: 'un lado', circle: 'una circunferencia' };
 
 // Componentes de la biblioteca para el grupo «Insertar» de la barra y su menú.
@@ -1436,7 +1418,7 @@ const TOOLBAR = [
     ...Object.entries(CONSTRAINT_TOOLS).map(([k, c]) => ({
       id: 'cons-' + k,
       icon: 'cons' + k.charAt(0).toUpperCase() + k.slice(1),
-      label: `${c.label}: ${CONS_HELP[k]}`,
+      label: `${c.label}: ${c.help}`,
       short: c.label,
       pressed: () => currentTool === 'constrain' && cons.fixed === k,
       run: () => setConstraintTool(k),
@@ -2535,7 +2517,7 @@ function setConstraintTool(tool) {
   cons.fixed = tool;
   renderCons();
   syncToolbar();
-  hint(`${CONSTRAINT_TOOLS[tool].label}: ${CONS_HELP[tool]}`);
+  hint(`${CONSTRAINT_TOOLS[tool].label}: ${CONSTRAINT_TOOLS[tool].help}`);
 }
 const wantText = (want) => want.map((w) => NEED_NAME[w]).join(' o ');
 const NEED_TWO = { point: 'dos puntos', edge: 'dos lados', circle: 'dos circunferencias' };

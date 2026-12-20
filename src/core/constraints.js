@@ -18,7 +18,7 @@
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
 import { solveSketch, movingKeys, figurePointKey } from './solver.js';
-import { refKeys, kindMeasure } from './kinds.js';
+import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { signedDistance } from './geom.js';
@@ -28,50 +28,66 @@ const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFu
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
 const LINE_FNS = { line: 'segment', segment: 'segment', lineThrough: 'line', ray: 'ray' };
 
+/**
+ * Formas de crear una restricción desde la interfaz: qué hay que elegir (needs)
+ * y qué tipo del motor escribe (kind, una ficha de kinds.js: de ella salen la
+ * función keep…() y la etiqueta en la lista). Varias formas escriben el mismo
+ * tipo con elementos distintos (Distancia: dos puntos, un punto y un lado, dos
+ * lados). Fijo y Liberar no son restricciones: son acciones sobre un punto.
+ */
 export const CONSTRAINTS = {
-  horizontal: { label: 'Horizontal', needs: 'edge' },
-  vertical: { label: 'Vertical', needs: 'edge' },
-  parallel: { label: 'Paralela', needs: 'edge+edge' },
-  perpendicular: { label: 'Perpendicular', needs: 'edge+edge' },
-  online: { label: 'Sobre la recta', needs: 'point+edge' },
-  onCircle: { label: 'Sobre la circunferencia', needs: 'point+circle' },
-  coincident: { label: 'Coincidentes', needs: 'point+point' },
-  alignH: { label: 'Misma altura', needs: 'point+point' },
-  alignV: { label: 'Misma vertical', needs: 'point+point' },
-  distance: { label: 'Distancia', needs: 'point+point' },
-  distanceLine: { label: 'Distancia a la recta', needs: 'point+edge' },
-  distanceLines: { label: 'Distancia entre lados', needs: 'edge+edge' },
-  angle: { label: 'Ángulo', needs: 'edge+edge' },
-  equal: { label: 'Misma longitud', needs: 'edge+edge' },
-  concentric: { label: 'Concéntricas', needs: 'circle+circle' },
-  tangent: { label: 'Tangente', needs: 'edge+circle' },
-  tangentCircles: { label: 'Tangentes', needs: 'circle+circle' },
-  midpoint: { label: 'Punto medio', needs: 'point+edge' },
-  symmetric: { label: 'Simétricos', needs: 'point+point+edge' },
-  fixed: { label: 'Fijo', needs: 'point' },
-  free: { label: 'Liberar', needs: 'point' },
+  horizontal: { label: 'Horizontal', needs: 'edge', kind: 'horizontal' },
+  vertical: { label: 'Vertical', needs: 'edge', kind: 'vertical' },
+  parallel: { label: 'Paralela', needs: 'edge+edge', kind: 'parallel' },
+  perpendicular: { label: 'Perpendicular', needs: 'edge+edge', kind: 'perpendicular' },
+  onLine: { label: 'Sobre la recta', needs: 'point+edge', kind: 'onLine' },
+  onCircle: { label: 'Sobre la circunferencia', needs: 'point+circle', kind: 'onCircle' },
+  coincident: { label: 'Coincidentes', needs: 'point+point', kind: 'coincident' },
+  alignH: { label: 'Misma altura', needs: 'point+point', kind: 'horizontal' },
+  alignV: { label: 'Misma vertical', needs: 'point+point', kind: 'vertical' },
+  distance: { label: 'Distancia', needs: 'point+point', kind: 'distance' },
+  distanceLine: { label: 'Distancia a la recta', needs: 'point+edge', kind: 'distance' },
+  distanceLines: { label: 'Distancia entre lados', needs: 'edge+edge', kind: 'distance' },
+  angle: { label: 'Ángulo', needs: 'edge+edge', kind: 'angle' },
+  equal: { label: 'Misma longitud', needs: 'edge+edge', kind: 'equal' },
+  concentric: { label: 'Concéntricas', needs: 'circle+circle', kind: 'concentric' },
+  tangent: { label: 'Tangente', needs: 'edge+circle', kind: 'tangent' },
+  tangentCircles: { label: 'Tangentes', needs: 'circle+circle', kind: 'tangent' },
+  midpoint: { label: 'Punto medio', needs: 'point+edge', kind: 'midpoint' },
+  symmetric: { label: 'Simétricos', needs: 'point+point+edge', kind: 'symmetric' },
+  fixed: { label: 'Fijo', needs: 'point', action: true },
+  free: { label: 'Liberar', needs: 'point', action: true },
 };
 
 /**
  * Herramientas de la barra: cada una agrupa las relaciones de CONSTRAINTS que
  * son la misma idea con elementos distintos, y decide cuál según lo que se
  * elija (Horizontal: un lado, o dos puntos a la misma altura).
- * forms: [needs, kind], con needs como en CONSTRAINTS (el orden no importa).
+ * forms: [needs, forma de CONSTRAINTS], con needs como en CONSTRAINTS (el orden
+ * no importa). help: qué hay que elegir y qué pasa (botón y aviso).
  */
 export const CONSTRAINT_TOOLS = {
-  horizontal: { label: 'Horizontal', forms: [['edge', 'horizontal'], ['point+point', 'alignH']] },
-  vertical: { label: 'Vertical', forms: [['edge', 'vertical'], ['point+point', 'alignV']] },
-  coincident: { label: 'Coincidente', forms: [['point+point', 'coincident'], ['point+edge', 'online'], ['point+circle', 'onCircle'], ['circle+circle', 'concentric']] },
-  midpoint: { label: 'Punto medio', forms: [['point+edge', 'midpoint']] },
-  parallel: { label: 'Paralela', forms: [['edge+edge', 'parallel']] },
-  perpendicular: { label: 'Perpendicular', forms: [['edge+edge', 'perpendicular']] },
-  distance: { label: 'Distancia', forms: [['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']] },
-  angle: { label: 'Ángulo', forms: [['edge+edge', 'angle']] },
-  equal: { label: 'Misma longitud', forms: [['edge+edge', 'equal']] },
-  tangent: { label: 'Tangente', forms: [['edge+circle', 'tangent'], ['circle+circle', 'tangentCircles']] },
-  symmetric: { label: 'Simétrico', forms: [['point+point+edge', 'symmetric']] },
-  fixed: { label: 'Fijo', forms: [['point', 'fixed']] },
-  free: { label: 'Liberar', forms: [['point', 'free']] },
+  horizontal: { label: 'Horizontal', forms: [['edge', 'horizontal'], ['point+point', 'alignH']], help: 'elige un lado (queda horizontal) o dos puntos (quedan a la misma altura) · keepHorizontal' },
+  vertical: { label: 'Vertical', forms: [['edge', 'vertical'], ['point+point', 'alignV']], help: 'elige un lado (queda vertical) o dos puntos (quedan en la misma vertical) · keepVertical' },
+  coincident: {
+    label: 'Coincidente',
+    forms: [['point+point', 'coincident'], ['point+edge', 'onLine'], ['point+circle', 'onCircle'], ['circle+circle', 'concentric']],
+    help: 'elige un punto y otro punto (coinciden), un lado (queda sobre la recta) o una circunferencia (queda sobre ella); o dos circunferencias (comparten centro) · keepCoincident, keepOnLine, keepOnCircle, keepConcentric',
+  },
+  midpoint: { label: 'Punto medio', forms: [['point+edge', 'midpoint']], help: 'elige un punto y un lado: el punto queda en el centro del lado (keepMidpoint)' },
+  parallel: { label: 'Paralela', forms: [['edge+edge', 'parallel']], help: 'elige dos lados y quedan paralelos (keepParallel)' },
+  perpendicular: { label: 'Perpendicular', forms: [['edge+edge', 'perpendicular']], help: 'elige dos lados y quedan perpendiculares (keepPerpendicular)' },
+  distance: {
+    label: 'Distancia',
+    forms: [['point+point', 'distance'], ['point+edge', 'distanceLine'], ['edge+edge', 'distanceLines']],
+    help: 'elige dos elementos (puntos, centros o lados): su distancia queda fija con el valor que miden ahora; dos lados quedan paralelos (keepDistance). Si el dibujo ya la define, se pone como cota de referencia (measureDistance)',
+  },
+  angle: { label: 'Ángulo', forms: [['edge+edge', 'angle']], help: 'elige dos lados: el ángulo entre ellos queda fijo (keepAngle); si el dibujo ya lo define, se pone como cota de referencia (measureAngle)' },
+  equal: { label: 'Misma longitud', forms: [['edge+edge', 'equal']], help: 'elige dos lados: miden lo mismo (keepEqual)' },
+  tangent: { label: 'Tangente', forms: [['edge+circle', 'tangent'], ['circle+circle', 'tangentCircles']], help: 'elige un lado y una circunferencia, o dos circunferencias: se tocan (keepTangent)' },
+  symmetric: { label: 'Simétrico', forms: [['point+point+edge', 'symmetric']], help: 'elige dos puntos y el lado que hace de eje: quedan simétricos (keepSymmetric)' },
+  fixed: { label: 'Fijo', forms: [['point', 'fixed']], help: 'elige un punto: queda fijo (no se arrastra ni lo mueven las restricciones); otra vez, lo suelta' },
+  free: { label: 'Liberar', forms: [['point', 'free']], help: 'elige un punto y se quitan sus restricciones' },
 };
 
 /**
@@ -436,37 +452,39 @@ export function planConstraint(kind, picks, run) {
   // se mide en las coordenadas en que se escriben los puntos (p.x, p.y), las
   // del motor: con scale o rotate no coinciden con las del lienzo
   const ang = (e) => Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x);
+  // la función keep…() que escribe esta forma: la de la ficha de su tipo
+  const fn = CONSTRAINT_KINDS[CONSTRAINTS[kind]?.kind]?.fn;
   let text;
   let desc;
   switch (kind) {
     case 'horizontal':
     case 'vertical':
-      text = `${kind === 'horizontal' ? 'keepHorizontal' : 'keepVertical'}(${w.side(A.e)})`;
+      text = `${fn}(${w.side(A.e)})`;
       desc = `el lado queda ${kind}`;
       break;
     case 'alignH':
     case 'alignV':
-      text = `${kind === 'alignH' ? 'keepHorizontal' : 'keepVertical'}(${w.ref(A.p)}, ${w.ref(B.p)})`;
+      text = `${fn}(${w.ref(A.p)}, ${w.ref(B.p)})`;
       desc = kind === 'alignH' ? 'los dos puntos quedan a la misma altura' : 'los dos puntos quedan en la misma vertical';
       break;
     case 'coincident':
-      text = `keepCoincident(${w.ref(A.p)}, ${w.ref(B.p)})`;
+      text = `${fn}(${w.ref(A.p)}, ${w.ref(B.p)})`;
       desc = 'los dos puntos coinciden';
       break;
     case 'parallel':
     case 'perpendicular':
-      text = `${kind === 'parallel' ? 'keepParallel' : 'keepPerpendicular'}(${w.side(A.e)}, ${w.side(B.e)})`;
+      text = `${fn}(${w.side(A.e)}, ${w.side(B.e)})`;
       desc = `los lados quedan ${kind === 'parallel' ? 'paralelos' : 'perpendiculares'}`;
       break;
-    case 'online': {
+    case 'onLine': {
       const [pt, ed] = A.type === 'point' ? [A, B] : [B, A];
-      text = `keepOnLine(${w.ref(pt.p)}, ${w.side(ed.e)})`;
+      text = `${fn}(${w.ref(pt.p)}, ${w.side(ed.e)})`;
       desc = 'el punto queda sobre la recta';
       break;
     }
     case 'distance': {
       const d = Math.round(Math.hypot(B.p.x - A.p.x, B.p.y - A.p.y));
-      text = `keepDistance(${w.ref(A.p)}, ${w.ref(B.p)}, ${d})`;
+      text = `${fn}(${w.ref(A.p)}, ${w.ref(B.p)}, ${d})`;
       desc = `distancia ${d}`;
       break;
     }
@@ -478,7 +496,7 @@ export function planConstraint(kind, picks, run) {
       const n = Math.hypot(b.x - a.x, b.y - a.y);
       if (!n) throw new EditNotPossible('el lado no tiene longitud');
       const d = Math.round(Math.abs(signedDistance(a.x, a.y, b.x, b.y, q.x, q.y)));
-      text = `keepDistance(${w.ref(pt.p)}, ${w.side(ed.e)}, ${d})`;
+      text = `${fn}(${w.ref(pt.p)}, ${w.side(ed.e)}, ${d})`;
       desc = `distancia ${d} a la recta`;
       break;
     }
@@ -489,7 +507,7 @@ export function planConstraint(kind, picks, run) {
       const n = Math.hypot(b.x - a.x, b.y - a.y);
       if (!n) throw new EditNotPossible('el lado no tiene longitud');
       const d = Math.round(Math.abs(signedDistance(a.x, a.y, b.x, b.y, m.x, m.y)));
-      text = `keepDistance(${w.side(A.e)}, ${w.side(B.e)}, ${d})`;
+      text = `${fn}(${w.side(A.e)}, ${w.side(B.e)}, ${d})`;
       desc = `los lados quedan paralelos, a distancia ${d}`;
       break;
     }
@@ -504,37 +522,37 @@ export function planConstraint(kind, picks, run) {
       if (t && t[1] === 'b' && !eb.entity) eb = flip(eb);
       let deg = ((ang(eb) - ang(ea)) * 180) / Math.PI;
       deg = Math.round((((deg % 360) + 540) % 360) - 180);
-      text = `keepAngle(${w.side(ea)}, ${w.side(eb)}, ${deg})`;
+      text = `${fn}(${w.side(ea)}, ${w.side(eb)}, ${deg})`;
       desc = `ángulo ${Math.abs(deg)}°`;
       break;
     }
     case 'equal':
-      text = `keepEqual(${w.side(A.e)}, ${w.side(B.e)})`;
+      text = `${fn}(${w.side(A.e)}, ${w.side(B.e)})`;
       desc = 'los dos lados miden lo mismo';
       break;
     case 'onCircle': {
       const [pt, ci] = A.type === 'point' ? [A, B] : [B, A];
-      text = `keepOnCircle(${w.ref(pt.p)}, ${w.circle(ci.c)})`;
+      text = `${fn}(${w.ref(pt.p)}, ${w.circle(ci.c)})`;
       desc = 'el punto queda sobre la circunferencia';
       break;
     }
     case 'concentric':
-      text = `keepConcentric(${w.circle(A.c)}, ${w.circle(B.c)})`;
+      text = `${fn}(${w.circle(A.c)}, ${w.circle(B.c)})`;
       desc = 'las circunferencias comparten centro';
       break;
     case 'tangent': {
       const [ed, ci] = A.type === 'edge' ? [A, B] : [B, A];
-      text = `keepTangent(${w.side(ed.e)}, ${w.circle(ci.c)})`;
+      text = `${fn}(${w.side(ed.e)}, ${w.circle(ci.c)})`;
       desc = 'la recta toca la circunferencia';
       break;
     }
     case 'tangentCircles':
-      text = `keepTangent(${w.circle(A.c)}, ${w.circle(B.c)})`;
+      text = `${fn}(${w.circle(A.c)}, ${w.circle(B.c)})`;
       desc = 'las circunferencias se tocan';
       break;
     case 'midpoint': {
       const [pt, ed] = A.type === 'point' ? [A, B] : [B, A];
-      text = `keepMidpoint(${w.ref(pt.p)}, ${w.side(ed.e)})`;
+      text = `${fn}(${w.ref(pt.p)}, ${w.side(ed.e)})`;
       desc = 'el punto queda en el centro del lado';
       break;
     }
@@ -542,7 +560,7 @@ export function planConstraint(kind, picks, run) {
       const [p, q] = picks.filter((x) => x.type === 'point');
       const ax = picks.find((x) => x.type === 'edge');
       if (same(p.p, q.p)) throw new EditNotPossible('Elige dos puntos distintos');
-      text = `keepSymmetric(${w.ref(p.p)}, ${w.ref(q.p)}, ${w.side(ax.e)})`;
+      text = `${fn}(${w.ref(p.p)}, ${w.ref(q.p)}, ${w.side(ax.e)})`;
       desc = 'los puntos quedan simétricos respecto al eje';
       break;
     }

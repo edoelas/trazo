@@ -49,8 +49,8 @@ describe('restricciones: elegir', () => {
     const pa = pick(r, 0, 0);
     expect(availableConstraints([e1], r)).toEqual(['horizontal', 'vertical']);
     expect(availableConstraints([e1, e2], r)).toEqual(['parallel', 'perpendicular', 'distanceLines', 'angle', 'equal']);
-    expect(availableConstraints([pa, e2], r)).toEqual(['online', 'distanceLine', 'midpoint']);
-    expect(availableConstraints([e2, pa], r)).toEqual(['online', 'distanceLine', 'midpoint']);
+    expect(availableConstraints([pa, e2], r)).toEqual(['onLine', 'distanceLine', 'midpoint']);
+    expect(availableConstraints([e2, pa], r)).toEqual(['onLine', 'distanceLine', 'midpoint']);
     expect(availableConstraints([pa, pick(r, 100, 0)], r)).toEqual(['coincident', 'alignH', 'alignV', 'distance']);
     expect(availableConstraints([pa], r)).toEqual(['fixed']); // libre: nada que liberar, pero se puede fijar
   });
@@ -101,7 +101,7 @@ describe('restricciones: se escriben como keep…()', () => {
     expect(constraintToolStep('horizontal', [C]).want).toEqual([]); // no vale
     expect(constraintToolStep('horizontal', [P, E]).want).toEqual([]);
     expect(constraintToolStep('coincident', [P]).want.sort()).toEqual(['circle', 'edge', 'point']);
-    expect(constraintToolStep('coincident', [E, P])).toEqual({ kind: 'online' });
+    expect(constraintToolStep('coincident', [E, P])).toEqual({ kind: 'onLine' });
     expect(constraintToolStep('coincident', [P, C])).toEqual({ kind: 'onCircle' });
     expect(constraintToolStep('distance', [E]).want.sort()).toEqual(['edge', 'point']);
     expect(constraintToolStep('distance', [P, P])).toEqual({ kind: 'distance' });
@@ -144,7 +144,7 @@ describe('restricciones: se escriben como keep…()', () => {
     }
     ({ code } = applyFirst(r, 'perpendicular', [pick(r, 50, 0), pick(r, 45, 60)]));
     expect(code).toContain('keepPerpendicular([a, b], [c, d]);');
-    ({ code } = applyFirst(r, 'online', [pick(r, 0, 50), pick(r, 50, 0)]));
+    ({ code } = applyFirst(r, 'onLine', [pick(r, 0, 50), pick(r, 50, 0)]));
     expect(code).toContain('keepOnLine(c, [a, b]);');
     ({ code } = applyFirst(r, 'coincident', [pick(r, 0, 0), pick(r, 0, 50)]));
     expect(code).toContain('keepCoincident(a, c);');
@@ -371,7 +371,7 @@ describe('geometría de las figuras (fase 1)', () => {
 
   it('un lado de un rect sirve de referencia para un punto libre', () => {
     const r = exec('const r = rect([0, 0], 100, 50);\nconst p = point(130, 20);');
-    const { code, r2 } = applyFirst(r, 'online', [pick(r, 130, 20), pick(r, 100, 30)]);
+    const { code, r2 } = applyFirst(r, 'onLine', [pick(r, 130, 20), pick(r, 100, 30)]);
     expect(code).toContain('keepOnLine(p, r.sides[1]);');
     expect(at(r2, 'p').x).toBeCloseTo(100, 3);
     expect(constraintList(r2)[0].ok).toBe(true);
@@ -383,7 +383,7 @@ describe('geometría de las figuras (fase 1)', () => {
     const { code } = applyFirst(r, 'distance', [pick(r, 0, 0), pick(r, 100, 50)]);
     expect(code).toContain('measureDistance(p, r1.points[2]);');
     // una restricción sin número no se escribe
-    expect(() => planConstraint('online', [pick(r, 0, 0), pick(r, 100, 25)], r)).toThrow(/Todavía no se puede/);
+    expect(() => planConstraint('onLine', [pick(r, 0, 0), pick(r, 100, 25)], r)).toThrow(/Todavía no se puede/);
     // escrita a mano: no se resuelve, sale en rojo con el motivo
     const w = exec('const p = point(0, 0);\nconst r = rect(p, 100, 50);\nkeepDistance(p, r.points[2], 200);');
     expect(w.error).toBeNull();
