@@ -60,7 +60,8 @@ punto tiene su estado: **pendiente**, **hecho** (con el commit) o **descartado**
   `movingKeys` y las claves en `solver.js`; la distancia, en `geom.js`)
 - **B3.** El motor solo admite puntos como incógnitas; la fase 2 necesita
   números sueltos (ancho, radio). Cambiar la base sin cambiar el resultado. —
-  pendiente
+  hecho (el motor resuelve números con nombre; da lo mismo que antes en todos
+  los dibujos con restricciones de los ejemplos y los tests)
 - **B4.** La construcción es un tipo de objeto, no una propiedad; los lados de
   las figuras no tienen nombre estable ni sus puntos de control. — pendiente
 - **B5.** El núcleo conoce nombres de figuras (`circle`, `rect`, `line`…):

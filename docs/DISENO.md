@@ -183,6 +183,11 @@ ver §10).
   se resuelve: se marca en rojo con el motivo, para que no mueva nada a medias.
   Desde el visor, esas cotas se escriben de referencia y las demás restricciones
   no se escriben.
+- [Vigente] **Por dentro, el motor resuelve números con nombre**, no puntos:
+  un punto libre son dos números (su x y su y), y la base admite números
+  sueltos y puntos que dependen de ellos de forma lineal desde su posición de
+  partida (`solveSketch` en `src/core/solver.js`, con `scalars` y `depends`).
+  El runtime aún no le pasa ninguno de los dos: es la base de la fase 2.
 - [Decidido] Objetivo: **cualquier número escrito en el código** que llega a
   una figura (el `ancho` de `rect`, el radio de `circle`…). El motor lo trata
   como incógnita y, al resolver, lo reescribe en su sitio.

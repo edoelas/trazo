@@ -1,0 +1,115 @@
+import { describe, it, expect } from 'vitest';
+import { solveSketch, pointScalarKey } from '../src/core/solver.js';
+
+const ref = (key) => ({ type: 'p', key });
+const distance = (a, b, value) => ({ kind: 'distance', refs: [ref(a), ref(b)], value });
+const horizontal = (a, b) => ({ kind: 'horizontal', refs: [ref(a), ref(b)] });
+
+describe('motor: incógnitas numéricas', () => {
+  it('un punto libre son dos incógnitas con nombre', () => {
+    expect(pointScalarKey('7:0', 'x')).toBe('7:0.x');
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'a', x: 40, y: 0 },
+      ],
+      [distance('o', 'a', 100)],
+    );
+    expect(sol.positions.a[0]).toBeCloseTo(100, 6);
+    expect(sol.positions.a[1]).toBeCloseTo(0, 6);
+    expect(sol.values).toEqual({});
+    expect(sol.dof.a).toBe(1);
+  });
+
+  it('mueve un número suelto del que depende un punto', () => {
+    // la esquina de un rectángulo con el lado izquierdo fijo: x = 30 + (ancho − 30)
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'c', x: 30, y: 0, depends: { x: [['ancho', 1]] } },
+      ],
+      [distance('o', 'c', 100)],
+      { scalars: [{ key: 'ancho', value: 30 }] },
+    );
+    expect(sol.ok).toEqual([true]);
+    expect(sol.values.ancho).toBeCloseTo(100, 6);
+    expect(sol.positions).toEqual({}); // el punto calculado no se escribe: se escribe el número
+    expect(sol.scalarDof.ancho).toBe(0);
+    expect(sol.dof.c).toBe(0);
+    expect(sol.total).toBe(0);
+  });
+
+  it('cuenta el grado de libertad que les queda a los números', () => {
+    // la esquina depende del ancho (x) y del alto (y); una distancia deja uno libre
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'c', x: 30, y: 20, depends: { x: [['ancho', 1]], y: [['alto', 1]] } },
+      ],
+      [distance('o', 'c', 50)],
+      { scalars: [{ key: 'ancho', value: 30 }, { key: 'alto', value: 20 }] },
+    );
+    expect(sol.ok).toEqual([true]);
+    expect(Math.hypot(sol.values.ancho, sol.values.alto)).toBeCloseTo(50, 5);
+    expect(sol.scalarDof).toEqual({ ancho: 1, alto: 1 });
+    expect(sol.dof.c).toBe(1);
+    expect(sol.total).toBe(1);
+  });
+
+  it('un número suelto que no usa nadie sigue libre', () => {
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'a', x: 40, y: 0 },
+      ],
+      [distance('o', 'a', 100)],
+      { scalars: [{ key: 'radio', value: 5 }] },
+    );
+    expect(sol.values).toEqual({});
+    expect(sol.scalarDof.radio).toBe(1);
+    expect(sol.total).toBe(2); // el giro de a y el radio
+  });
+
+  it('un número fijo no se mueve', () => {
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'c', x: 30, y: 0, depends: { x: [['ancho', 1]] } },
+      ],
+      [distance('o', 'c', 100)],
+      { scalars: [{ key: 'ancho', value: 30, fixed: true }] },
+    );
+    expect(sol.ok).toEqual([false]);
+    expect(sol.values).toEqual({});
+    expect(sol.scalarDof.ancho).toBe(0);
+  });
+
+  it('un punto puede depender de las coordenadas de un punto libre', () => {
+    // g está 20 a la derecha de a (como un punto que calcula una figura)
+    const sol = solveSketch(
+      [
+        { key: 'o', x: 0, y: 0, fixed: true },
+        { key: 'a', x: 10, y: 30 },
+        { key: 'g', x: 30, y: 30, depends: { x: [[pointScalarKey('a', 'x'), 1]], y: [[pointScalarKey('a', 'y'), 1]] } },
+      ],
+      [horizontal('o', 'g'), distance('o', 'g', 50)],
+    );
+    expect(sol.ok).toEqual([true, true]);
+    const [ax, ay] = sol.positions.a;
+    expect(ay).toBeCloseTo(0, 6);
+    expect(Math.abs(ax + 20)).toBeCloseTo(50, 5);
+    expect(sol.dof.a).toBe(0);
+  });
+
+  it('el punto arrastrado también pesa en sus incógnitas', () => {
+    // dos puntos libres a una distancia: se mueve sobre todo el que no se arrastra
+    const vars = [
+      { key: 'a', x: 0, y: 0 },
+      { key: 'b', x: 50, y: 0 },
+    ];
+    const sol = solveSketch(vars, [distance('a', 'b', 100)], { pin: ['a'] });
+    expect(sol.ok).toEqual([true]);
+    expect(Math.abs(sol.positions.a[0])).toBeLessThan(1);
+    expect(sol.positions.b[0]).toBeGreaterThan(99);
+  });
+});

@@ -1,12 +1,13 @@
 // Motor de restricciones geométricas (el dibujo entero es un boceto).
 //
-// Incógnitas: las coordenadas de los puntos libres que aparecen en alguna
-// restricción (point(x, y) con números escritos; los { fixed: true } son
-// constantes). Cada restricción aporta una o dos ecuaciones r(x) = 0 y se
-// resuelve por mínimos cuadrados con Levenberg-Marquardt, empezando en las
-// posiciones escritas en el código. El paso de mínima norma mueve los puntos
-// lo menos posible; el punto que se está arrastrando («pin») pesa más, así se
-// adaptan los demás.
+// Incógnitas: números con nombre. Hoy, las coordenadas de los puntos libres que
+// aparecen en alguna restricción (point(x, y) con números escritos; los
+// { fixed: true } son constantes); la base admite también números sueltos y
+// puntos que dependen de ellos (docs/DISENO.md §4.3). Cada restricción aporta
+// una o dos ecuaciones r(x) = 0 y se resuelve por mínimos cuadrados con
+// Levenberg-Marquardt, empezando en las posiciones escritas en el código. El
+// paso de mínima norma mueve los puntos lo menos posible; el punto que se está
+// arrastrando («pin») pesa más, así se adaptan los demás.
 //
 // Las ecuaciones de cada tipo de restricción están en kinds.js. También va en
 // el Worker de blob (worker-source.js), con geom.js y kinds.js delante.
@@ -21,6 +22,8 @@ export const freePointKey = (id, n) => `${id}:${n}`;
 export const freePointCall = (key) => String(key).split(':')[0];
 /** Clave del punto i que calcula la figura cerrada en la acción op (r.points[i]). */
 export const figurePointKey = (op, i) => `g${op}.${i}`;
+/** Clave de una coordenada (axis: 'x' o 'y') de un punto libre como incógnita del motor. */
+export const pointScalarKey = (key, axis) => `${key}.${axis}`;
 /** Clave de una restricción: su llamada keep…() y la vez que se ejecuta. */
 export const constraintKey = (c) => `${c.id}:${c.n}`;
 
@@ -101,33 +104,78 @@ function solverEigen(S) {
 }
 
 /**
- * vars: [{ key, x, y, fixed }] (posiciones de partida); constraints: [{ kind,
- * refs, value }]. Devuelve { positions: { key: [x, y] }, residuals: [número
- * por restricción], ok: [bool], dof: { key: 0 | 1 | 2 } (grados de libertad
- * que le quedan a cada punto), total (grados de libertad del dibujo), converged }.
+ * Resuelve el dibujo. Las incógnitas son números con nombre: cada punto libre
+ * aporta dos (su x y su y, ver pointScalarKey) y `scalars` añade números
+ * sueltos. Un punto con `depends` no es una incógnita: se mueve con los números
+ * de los que depende, de forma lineal desde su posición de partida.
+ *
+ * vars: [{ key, x, y, fixed, depends? }] (posiciones de partida; depends:
+ * { x: [[número, coeficiente]…], y: […] }); constraints: [{ kind, refs, value }];
+ * scalars: [{ key, value, fixed }]. Devuelve { positions: { key: [x, y] } (de
+ * los puntos libres que mueve), values: { key: número } (de los números
+ * sueltos que mueve), residuals: [número por restricción], ok: [bool], dof:
+ * { key: 0 | 1 | 2 } (grados de libertad que le quedan a cada punto),
+ * scalarDof: { key: 0 | 1 }, total (grados de libertad del dibujo), converged }.
  */
-export function solveSketch(vars, constraints, { pin = [] } = {}) {
+export function solveSketch(vars, constraints, { pin = [], scalars = [] } = {}) {
   const byKey = new Map(vars.map((v) => [v.key, v]));
   const used = new Set();
   for (const c of constraints) for (const k of refKeys(c)) used.add(k);
-  const unknown = [...used].filter((k) => byKey.has(k) && !byKey.get(k).fixed);
-  const index = new Map(unknown.map((k, i) => [k, i]));
-  const n = unknown.length * 2;
-  const x = new Float64Array(n);
-  unknown.forEach((k, i) => {
-    x[2 * i] = byKey.get(k).x;
-    x[2 * i + 1] = byKey.get(k).y;
+  // los números que el motor puede mover; owner: el punto libre al que pertenecen
+  const free = new Map();
+  for (const v of vars) {
+    if (v.fixed || v.depends) continue;
+    free.set(pointScalarKey(v.key, 'x'), { value: v.x, owner: v.key });
+    free.set(pointScalarKey(v.key, 'y'), { value: v.y, owner: v.key });
+  }
+  for (const s of scalars) if (!s.fixed) free.set(s.key, { value: s.value, owner: null });
+  // las incógnitas, en el orden en que las usan las restricciones
+  const sIndex = new Map();
+  const sKeys = [];
+  const s0 = [];
+  const scalarIndex = (sk) => {
+    if (!sIndex.has(sk)) {
+      sIndex.set(sk, sKeys.length);
+      sKeys.push(sk);
+      s0.push(free.get(sk).value);
+    }
+    return sIndex.get(sk);
+  };
+  // cada coordenada de un punto que se mueve: { i } (es la incógnita i) o
+  // { c, terms: [[i, coef]] } (c + Σ coef·(incógnita i − su valor de partida))
+  const coords = new Map();
+  const addFreePoint = (k) => {
+    if (!coords.has(k)) coords.set(k, [{ i: scalarIndex(pointScalarKey(k, 'x')) }, { i: scalarIndex(pointScalarKey(k, 'y')) }]);
+  };
+  // si un punto depende de una coordenada de un punto libre, entra el punto entero
+  const linear = (c, dep) => ({
+    c,
+    terms: (dep || [])
+      .filter(([sk]) => free.has(sk))
+      .map(([sk, coef]) => {
+        const { owner } = free.get(sk);
+        if (owner != null) addFreePoint(owner);
+        return [scalarIndex(sk), coef];
+      }),
   });
+  for (const k of used) {
+    const v = byKey.get(k);
+    if (!v || v.fixed) continue;
+    if (v.depends) coords.set(k, [linear(v.x, v.depends.x), linear(v.y, v.depends.y)]);
+    else addFreePoint(k);
+  }
+  const n = sKeys.length;
+  const x = Float64Array.from(s0);
   const pinned = new Set(pin.map(String));
-  const scale = new Float64Array(n);
-  unknown.forEach((k, i) => {
-    const s = pinned.has(String(k)) || pinned.has(freePointCall(k)) ? 0.03 : 1;
-    scale[2 * i] = s;
-    scale[2 * i + 1] = s;
+  const scale = Float64Array.from(sKeys, (sk) => {
+    const { owner } = free.get(sk);
+    const isPinned = pinned.has(sk) || (owner != null && (pinned.has(String(owner)) || pinned.has(freePointCall(owner))));
+    return isPinned ? 0.03 : 1;
   });
+  const coordValue = (vec, q) => (q.i != null ? vec[q.i] : q.terms.reduce((acc, [i, coef]) => acc + coef * (vec[i] - s0[i]), q.c));
   const lookup = (vec) => (key) => {
-    const i = index.get(key);
-    if (i != null) return [vec[2 * i], vec[2 * i + 1]];
+    const q = coords.get(key);
+    if (q) return [coordValue(vec, q[0]), coordValue(vec, q[1])];
     const v = byKey.get(key);
     return v ? [v.x, v.y] : [0, 0];
   };
@@ -262,30 +310,39 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
   }
 
   const positions = {};
-  unknown.forEach((k, i) => (positions[k] = [x[2 * i], x[2 * i + 1]]));
+  for (const [k, q] of coords) if (q[0].i != null) positions[k] = [x[q[0].i], x[q[1].i]];
+  const values = {};
+  sKeys.forEach((sk, i) => {
+    if (free.get(sk).owner == null) values[sk] = x[i];
+  });
   const residuals = cur.per.map((r) => Math.sqrt(norm2(r)));
   const ok = residuals.map((v) => v < SOLVER_TOL);
 
   // grados de libertad: núcleo de la jacobiana en la solución
   const dof = {};
   for (const v of vars) dof[v.key] = v.fixed ? 0 : 2;
-  let total = vars.filter((v) => !v.fixed && !used.has(v.key)).length * 2;
+  const scalarDof = {};
+  for (const s of scalars) scalarDof[s.key] = s.fixed ? 0 : 1;
+  // los números libres que no usa ninguna restricción siguen libres
+  let total = [...free.keys()].filter((sk) => !sIndex.has(sk)).length;
   if (n && n <= 240) {
     const J = jacobian(x, cur.r);
     const S = Array.from({ length: n }, () => new Array(n).fill(0));
     for (const row of J) for (let a = 0; a < n; a++) if (row[a]) for (let b = 0; b < n; b++) S[a][b] += row[a] * row[b];
-    const { values, vectors } = solverEigen(S);
-    const max = Math.max(1, ...values.map(Math.abs));
-    const nullIdx = values.map((v, i) => (Math.abs(v) < 1e-9 * max ? i : -1)).filter((i) => i >= 0);
+    const { values: eig, vectors } = solverEigen(S);
+    const max = Math.max(1, ...eig.map(Math.abs));
+    const nullIdx = eig.map((v, i) => (Math.abs(v) < 1e-9 * max ? i : -1)).filter((i) => i >= 0);
     total += nullIdx.length;
-    unknown.forEach((k, i) => {
+    // cuánto se mueve una coordenada en la dirección j del núcleo
+    const along = (q, j) => (q.i != null ? vectors[q.i][j] : q.terms.reduce((acc, [i, coef]) => acc + coef * vectors[i][j], 0));
+    coords.forEach(([qx, qy], k) => {
       // matriz 2×2 de la proyección del núcleo sobre (x, y) del punto
       let a = 0;
       let b = 0;
       let c = 0;
       for (const j of nullIdx) {
-        const vx = vectors[2 * i][j];
-        const vy = vectors[2 * i + 1][j];
+        const vx = along(qx, j);
+        const vy = along(qy, j);
         a += vx * vx;
         b += vx * vy;
         c += vy * vy;
@@ -296,9 +353,18 @@ export function solveSketch(vars, constraints, { pin = [] } = {}) {
       const l2 = tr / 2 - disc;
       dof[k] = (l1 > 1e-6 ? 1 : 0) + (l2 > 1e-6 ? 1 : 0);
     });
+    sKeys.forEach((sk, i) => {
+      if (free.get(sk).owner != null) return;
+      const s = nullIdx.reduce((acc, j) => acc + vectors[i][j] * vectors[i][j], 0);
+      scalarDof[sk] = s > 1e-6 ? 1 : 0;
+    });
   } else {
-    for (const k of unknown) dof[k] = null; // demasiados puntos: no se calcula
+    // demasiadas incógnitas: no se calcula
+    for (const k of coords.keys()) dof[k] = null;
+    sKeys.forEach((sk) => {
+      if (free.get(sk).owner == null) scalarDof[sk] = null;
+    });
     total = null;
   }
-  return { positions, residuals, ok, dof, total, converged: ok.every(Boolean) };
+  return { positions, values, residuals, ok, dof, scalarDof, total, converged: ok.every(Boolean) };
 }

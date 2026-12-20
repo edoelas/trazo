@@ -255,7 +255,7 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 - **Literales sueltos:** un `[x, y]` escrito en una llamada tampoco. La
   herramienta del visor le da nombre (`const p1 = point(x, y)`).
 
-**El motor** está en `src/core/solver.js`, es propio y solo depende de la geometría básica (`src/core/geom.js`):
+**El motor** está en `src/core/solver.js`, es propio y solo depende de las ecuaciones de cada restricción (`src/core/kinds.js`) y de la geometría básica (`src/core/geom.js`). Por dentro resuelve números con nombre: cada punto libre son dos, su x y su y.
 1. Busca la posición más cercana a la de partida que cumple todo, por
    proyecciones sucesivas con mínimos cuadrados.
 2. Así un giro grande no estira los lados, y el punto que se arrastra pesa más
