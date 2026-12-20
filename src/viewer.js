@@ -6,7 +6,6 @@ import { renderScene, hitPath, isFillable, setMatrix } from './render/canvas.js'
 import { apply, invert, multiply } from './core/scene.js';
 import { nearestTarget, SNAP_KINDS } from './core/snap.js';
 import { iconDataUrl } from './icons.js';
-import { printDimLayout } from './core/printdims.js';
 
 const HANDLE_R = 5;
 const HIT_R = 9;
@@ -35,6 +34,7 @@ const DEFAULT_THEME = {
 };
 const PAD = 24;
 const RULER = 20; // grosor de las reglas (px CSS, × ui)
+const PREVIEW_TOP = 40; // en la previsualización, sitio para su franja de datos (px CSS)
 const LINE_SNAP = 6; // distancia de atracción a una recta de construcción (px CSS)
 const GEOM_SNAP = 9; // distancia de atracción a vértices, centros, medios y cortes (px CSS)
 
@@ -91,6 +91,7 @@ export class Viewer {
     this.labels = () => null;
     this.snapTargets = [];
     this.opts = { grid: true, snap: true, snapGeom: true, gridSize: 10, showHidden: false, showConstruction: true, rulers: true, dims: true };
+    this.preview = false; // previsualización: solo lo que se exporta, sin editar
     this.dims = []; // cotas de las restricciones (constraintDims)
     this.selectedDim = null; // clave de la restricción elegida (se dibuja resaltada)
     this._dimHits = [];
@@ -165,7 +166,37 @@ export class Viewer {
 
   /** Grosor de las reglas en px CSS (0 si están ocultas). */
   rulerSize() {
-    return this.opts.rulers ? RULER * this.theme.ui : 0;
+    return this.opts.rulers && !this.preview ? RULER * this.theme.ui : 0;
+  }
+
+  /**
+   * Previsualización: el dibujo exactamente como se exporta (sin rejilla,
+   * reglas, cotas del visor, construcción, tiradores ni selección) y sin editar;
+   * arrastrar mueve la vista. Al salir se recupera la vista de antes.
+   */
+  setPreview(on) {
+    on = !!on;
+    if (on === this.preview) return;
+    this.preview = on;
+    if (on) {
+      this._viewBefore = { ...this.view };
+      this.toolPts = [];
+      this.guideDrag = null;
+      this.marquee = null;
+      this.hoverId = null;
+      this.hoverHandle = null;
+      this.mouseSnap = null;
+      this.canvas.style.cursor = 'grab';
+      this.fit();
+    } else {
+      const v = this._viewBefore;
+      this._viewBefore = null;
+      this.canvas.style.cursor = this.tool === 'select' ? 'default' : 'crosshair';
+      if (v && v.user) {
+        this.view = v;
+        this.draw();
+      } else this.fit();
+    }
   }
 
   /**
@@ -280,10 +311,11 @@ export class Viewer {
     const r = this.container.getBoundingClientRect();
     const b = this.scene ? this.scene.bounds : { x: 0, y: 0, w: 600, h: 400 };
     const R = this.rulerSize();
+    const top = this.preview ? PREVIEW_TOP : R;
     const w = r.width - R;
-    const h = r.height - R;
+    const h = r.height - top;
     const s = Math.max(0.05, Math.min((w - 2 * PAD) / b.w, (h - 2 * PAD) / b.h));
-    this.view = { s, ox: R + (w - b.w * s) / 2 - b.x * s, oy: R + (h - b.h * s) / 2 - b.y * s, user: false };
+    this.view = { s, ox: R + (w - b.w * s) / 2 - b.x * s, oy: top + (h - b.h * s) / 2 - b.y * s, user: false };
     this.draw();
   }
 
@@ -497,6 +529,10 @@ export class Viewer {
           return;
         }
         if (pointers.size > 2 || pinch) return;
+        if (this.preview) {
+          down = { mode: 'pan', x: e.clientX, y: e.clientY, view: { ...this.view } };
+          return;
+        }
         if (fromRuler(e)) return;
         if (this.tool !== 'select') {
           // con el dedo, el punto se pone al levantarlo (así arrastrar mueve la vista)
@@ -504,10 +540,12 @@ export class Viewer {
           return;
         }
       }
-      if (e.button === 1 || spaceDown) {
+      if (e.button === 1 || spaceDown || (this.preview && e.button === 0)) {
         down = { mode: 'pan', x: e.clientX, y: e.clientY, view: { ...this.view } };
+        if (this.preview) c.style.cursor = 'grabbing';
         return;
       }
+      if (this.preview) return;
       if (e.button !== 0) return;
       if (fromRuler(e)) return;
       const ch = this.tool === 'select' ? this._consAt(local(e)) : null;
@@ -580,6 +618,14 @@ export class Viewer {
       }
       const doc = this.toDoc(e);
       this.mouse = doc;
+      if (this.preview) {
+        // solo se mueve la vista
+        if (down && down.mode === 'pan') {
+          this.view = { ...down.view, ox: down.view.ox + e.clientX - down.x, oy: down.view.oy + e.clientY - down.y, user: true };
+          this.draw();
+        } else if (!down) c.style.cursor = 'grab';
+        return;
+      }
       if (down && down.mode === 'guide' && this.guideDrag) {
         const g = this.guideDrag;
         const p = local(e);
@@ -1074,9 +1120,7 @@ export class Viewer {
         const ang = Math.atan2(uy, ux);
         const L = 7 * ui;
         const tw = ctx.measureText(dm.text).width + 8 * ui;
-        // imprimible: encima de la que se pinta en el dibujo (misma geometría)
-        const pl = dm.print ? printDimLayout(dm) : null;
-        const short = pl ? pl.short : len < tw + 2 * L + 6 * ui; // no cabe el número entre las flechas
+        const short = len < tw + 2 * L + 6 * ui; // no cabe el número entre las flechas
         // cota desplazada a un lado (por fuera de la figura), con líneas de referencia;
         // si su etiqueta pisa otra, un escalón más lejos
         const side = dm.side ?? 1;
@@ -1084,12 +1128,7 @@ export class Viewer {
         let at = null;
         let A2 = A;
         let B2 = B;
-        if (pl) {
-          off = pl.off * s;
-          A2 = S(pl.a2);
-          B2 = S(pl.b2);
-          at = S(pl.at);
-        } else for (let step = 0; step < 5; step++) {
+        for (let step = 0; step < 5; step++) {
           off = side ? side * (18 + step * 18) * ui : step * 18 * ui;
           A2 = { x: A.x + uy * off, y: A.y - ux * off };
           B2 = { x: B.x + uy * off, y: B.y - ux * off };
@@ -1135,11 +1174,7 @@ export class Viewer {
         const mid = (dm.a0 + dm.a1) / 2;
         // la etiqueta, en la bisectriz; si cae sobre otra, el arco se abre más
         let at = null;
-        const pl = dm.print ? printDimLayout(dm) : null;
-        if (pl) {
-          r = pl.r * s;
-          at = S(pl.at);
-        } else for (let step = 0; step < 5; step++) {
+        for (let step = 0; step < 5; step++) {
           const lr = r + 14 * ui;
           at = { x: C.x + lr * Math.cos(mid), y: C.y + lr * Math.sin(mid) };
           if (!clash(boxAt(dm, at))) break;
@@ -1452,6 +1487,27 @@ export class Viewer {
     });
   }
 
+  /** Previsualización: solo la hoja que se exporta (el PNG siempre lleva fondo), con su borde. */
+  _drawPreview(base) {
+    const { ctx } = this;
+    const d = this.dpr;
+    const T = this.theme;
+    const B = this.scene.bounds;
+    const p0 = apply(base, { x: B.x, y: B.y });
+    const p1 = apply(base, { x: B.x + B.w, y: B.y + B.h });
+    ctx.save();
+    setMatrix(ctx, base);
+    ctx.beginPath();
+    ctx.rect(B.x, B.y, B.w, B.h);
+    ctx.clip();
+    renderScene(ctx, this.scene, { base });
+    ctx.restore();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineWidth = T.line * d;
+    ctx.strokeStyle = T.docBorder;
+    ctx.strokeRect(Math.round(p0.x) - 0.5, Math.round(p0.y) - 0.5, p1.x - p0.x + 1, p1.y - p0.y + 1);
+  }
+
   _draw() {
     const { ctx, canvas } = this;
     const d = this.dpr;
@@ -1468,6 +1524,10 @@ export class Viewer {
       ctx.rect(B.x, B.y, B.w, B.h);
     };
 
+    if (this.preview) {
+      this._drawPreview(base);
+      return;
+    }
     const p0 = apply(base, { x: B.x, y: B.y });
     ctx.save();
     ctx.globalAlpha = this.stale ? 0.45 : 1;
@@ -1476,12 +1536,12 @@ export class Viewer {
       const inv = invert(base);
       const a = apply(inv, { x: 0, y: 0 });
       const z = apply(inv, { x: canvas.width, y: canvas.height });
-      renderScene(ctx, this.scene, { base, area: { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y } });
+      renderScene(ctx, this.scene, { base, area: { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }, printDims: false });
     } else {
       // Con size(): una hoja con borde; lo de fuera se recorta, como en el PNG
       docRect();
       ctx.clip();
-      renderScene(ctx, this.scene, { base });
+      renderScene(ctx, this.scene, { base, printDims: false });
     }
     ctx.restore();
 

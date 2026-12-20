@@ -451,6 +451,39 @@ main.no-side > #split-details {
   inset: 0;
 }
 
+/* previsualización: franja con los datos del dibujo exportado */
+#preview-bar {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 4px 10px;
+  background: var(--panel);
+  border: var(--border-w) solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: calc(var(--font) - 1px);
+  pointer-events: none;
+}
+#preview-bar[hidden] {
+  display: none;
+}
+#preview-bar .pv-name {
+  color: var(--text);
+  font-weight: 600;
+}
+#preview-bar .pv-size {
+  color: var(--text);
+}
+#preview-bar .pv-warn {
+  color: var(--warn);
+}
+
 /* barra de actividad: un botón por panel, y la disposición */
 #activity {
   display: flex;

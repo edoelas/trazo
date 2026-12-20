@@ -146,7 +146,7 @@ export function setMatrix(ctx, m) {
  *   base: matriz mundo -> píxeles del canvas
  *   area: zona que cubren los fondos (por defecto, el documento)
  */
-export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scene.bounds } = {}) {
+export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scene.bounds, printDims = true } = {}) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -188,7 +188,8 @@ export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scen
     if (stroke && strokeWidth > 0) strokePath(ctx, path, item);
     if (item.clip) ctx.restore();
   }
-  if (scene.printDims && scene.printDims.length) drawPrintDims(ctx, scene.printDims, base);
+  // cotas imprimibles: en el PNG y en la previsualización (al editar, el visor pinta las suyas)
+  if (printDims && scene.printDims && scene.printDims.length) drawPrintDims(ctx, scene.printDims, base);
   ctx.restore();
 }
 

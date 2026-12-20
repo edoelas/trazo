@@ -1177,6 +1177,42 @@ await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
 }
 
+// Previsualización (Mayús+P): el dibujo tal y como se exporta, con sus datos; al salir, la vista de antes
+{
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 250);\nconst r = rect([40, 40], 160, 80);\ncircle([380, 200], 50);\nguideX(300);\n'));
+  await settle();
+  const rid = await page.evaluate(() => window.__trazo.run.scene.items.find((i) => i.kind === 'path').id);
+  await page.evaluate((id) => window.__trazo.select(id), rid);
+  const gridBefore = await page.getAttribute('#opt-grid', 'aria-pressed');
+  await page.focus('#viewer canvas');
+  await page.keyboard.press('Shift+P');
+  await page.waitForTimeout(200);
+  const bar = await page.textContent('#preview-bar');
+  ok((await page.isVisible('#preview-bar')) && bar.includes('400 × 250') && /PNG ×\d: \d+ × \d+ px/.test(bar) && bar.includes('tamaño fijo'), `Mayús+P previsualiza con el tamaño del lienzo y del PNG (${bar})`);
+  ok(bar.includes('1 objeto se sale del lienzo'), 'avisa de lo que se sale del lienzo');
+  ok((await page.getAttribute('#opt-preview', 'aria-pressed')) === 'true', 'el botón de Vista queda pulsado');
+  ok(await page.evaluate(() => window.__trazo.viewer.preview && window.__trazo.viewer.rulerSize() === 0 && !window.__trazo.viewer.selectedId), 'sin reglas ni selección');
+  const before = await code();
+  const v0 = await page.evaluate(() => ({ ...window.__trazo.viewer.view }));
+  const at = await toScreen(100, 60);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 60, at.y + 30, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const v1 = await page.evaluate(() => window.__trazo.viewer.view);
+  ok((await code()) === before && Math.abs(v1.ox - v0.ox - 60) < 1, 'no se edita: arrastrar sobre una figura mueve la vista');
+  await page.keyboard.press('Shift+P');
+  await page.waitForTimeout(200);
+  ok(!(await page.isVisible('#preview-bar')) && (await page.getAttribute('#opt-grid', 'aria-pressed')) === gridBefore && (await page.evaluate(() => window.__trazo.viewer.rulerSize() > 0)), 'otra vez Mayús+P: vuelven las reglas y las opciones de antes');
+  await page.keyboard.press('Shift+P');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('r');
+  await page.waitForTimeout(100);
+  ok(!(await page.evaluate(() => window.__trazo.viewer.preview)) && (await page.getAttribute('#opt-grid', 'aria-pressed')) !== gridBefore, 'cambiar una opción de la vista sale de la previsualización');
+  await page.keyboard.press('r');
+}
+
 // Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
 {
   await page.evaluate(() => window.__trazo.select(null));

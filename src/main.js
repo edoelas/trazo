@@ -3,6 +3,7 @@ import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker,
 import { icon } from './icons.js';
 import { escapeHtml } from './html.js';
 import { siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
+import { previewInfo } from './core/preview.js';
 import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
@@ -694,6 +695,7 @@ function onResult(run) {
   $('#tree-count').textContent = run.scene ? String(run.scene.items.filter((i) => !i.guide && i.kind !== 'guide').length) : '';
   decorateSelection();
   updateHighlightFromCursor();
+  updatePreviewBar();
   showConsole(run.logs, run.error ? { ...run.error, line: errLine } : null);
   if (run.error) setStatus(`${run.error.name}: ${run.error.message}${errLine ? ` · línea ${errLine}` : ''}`, true);
   else setStatus(`${run.scene.items.filter((i) => !i.guide).length} objetos · ${run.trace.length} acciones · ${Math.round(run.ms ?? 0)} ms`);
@@ -1307,6 +1309,7 @@ const TOUCH_HINTS = {
 };
 let currentTool = 'select';
 function setTool(tool) {
+  if (tool !== 'select' && previewOn) setPreview(false); // dibujar vuelve a la vista de trabajo
   if (tool !== 'select' && isMobile()) setPane('view');
   currentTool = tool;
   viewer.setTool(tool, { clicks: DRAW_TOOLS[tool]?.clicks || 0 });
@@ -1316,7 +1319,38 @@ function setTool(tool) {
   hint(isMobile() ? TOUCH_HINTS[tool] ?? TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label : TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label);
 }
 
+// Previsualización (Mayús+P): el dibujo exactamente como se exporta. No cambia
+// las opciones de la vista: al salir se ve lo mismo que antes de entrar
+let previewOn = false;
+function setPreview(on) {
+  if (on === previewOn) return;
+  previewOn = on;
+  if (on) {
+    if (currentTool !== 'select') setTool('select');
+    select(null);
+  }
+  viewer.setPreview(on);
+  $('#preview-bar').hidden = !on;
+  document.body.classList.toggle('previewing', on);
+  updatePreviewBar();
+  syncToolbar();
+  hint(on ? 'Previsualización: así se exporta. Arrastra para mover la vista · Mayús+P para volver' : '');
+}
+function updatePreviewBar() {
+  if (!previewOn) return;
+  const bar = $('#preview-bar');
+  bar.replaceChildren(
+    ...previewInfo(lastRun?.scene ?? null, { name: docName(), scale: settings.scale, margin: settings.margin }).map((p) => {
+      const el = document.createElement('span');
+      el.className = `pv-${p.k}${p.warn ? ' pv-warn' : ''}`;
+      el.textContent = p.text;
+      return el;
+    }),
+  );
+}
+
 const toggleSetting = (key) => () => {
+  if (previewOn) setPreview(false); // cambiar la vista es salir de la previsualización
   settings[key] = !settings[key];
   saveSettings();
   applyViewOptions();
@@ -1471,6 +1505,7 @@ const TOOLBAR = [
     { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar las restricciones en el dibujo: marcas y cotas (clic en una para ver a qué se aplica; en el valor de una cota, para cambiarlo)', short: 'Restricciones en el dibujo', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
     { id: 'opt-hidden', icon: 'eye', label: 'Mostrar geometría oculta (puntos sueltos y construcción)', key: 'H', pressed: () => settings.showHidden, run: toggleSetting('showHidden') },
     { id: 'opt-construction', icon: 'construction', label: 'Ver la geometría de construcción (líneas discontinuas que no se pintan)', short: 'Ver construcción', pressed: () => settings.showConstruction, run: toggleSetting('showConstruction') },
+    { id: 'opt-preview', icon: 'preview', label: 'Previsualizar: el dibujo exactamente como se exporta, sin rejilla, reglas, cotas del visor ni construcción (otra vez: vuelve a la vista de antes)', short: 'Previsualizar', key: 'Mayús+P', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP', pressed: () => previewOn, run: () => setPreview(!previewOn) },
   ] },
   { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
   'spacer',
@@ -1813,6 +1848,7 @@ function docName() {
 }
 function syncDocName() {
   renderTabs();
+  updatePreviewBar();
   document.title = `${docName()} · Trazo`;
 }
 
@@ -2199,6 +2235,7 @@ for (const [id, key] of [
 $('#set-scale').addEventListener('change', (e) => {
   settings.scale = Number(e.target.value);
   saveSettings();
+  updatePreviewBar();
 });
 
 // Exportar

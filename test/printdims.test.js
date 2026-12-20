@@ -147,3 +147,18 @@ describe('cotas imprimibles: parte del dibujo', () => {
     expect(ctx.strokeStyle).toBe(PRINT_DIM.color);
   });
 });
+
+describe('cotas imprimibles: solo al exportar', () => {
+  it('renderScene las pinta (PNG, previsualización) salvo con printDims: false (el visor al editar)', async () => {
+    const { renderScene } = await import('../src/render/canvas.js');
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });');
+    const texts = (opts) => {
+      const calls = [];
+      const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...args) => calls.push([k, ...args])), set: (t, k, v) => ((t[k] = v), true) });
+      renderScene(ctx, { ...r.scene, items: [] }, opts);
+      return calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+    };
+    expect(texts({})).toEqual(['120']);
+    expect(texts({ printDims: false })).toEqual([]);
+  });
+});

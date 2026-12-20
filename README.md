@@ -385,10 +385,11 @@ lados.
 - Vista → Restricciones en el dibujo (D) las oculta, junto con las marcas.
 - **Cotas imprimibles.** En Detalles, «imprimir la cota» escribe
   `{ print: true }` en la llamada (y la quita al desmarcarla). Una cota
-  imprimible es parte del dibujo: se pinta con un estilo técnico fijo (línea
-  fina negra, flechas y el número, con medidas en unidades del documento) y
-  sale en el PNG. Sin `size()`, el lienzo automático crece para que quepa.
-  El número se lee desde abajo o desde la derecha, como en un plano.
+  imprimible es parte del dibujo: en el PNG y en la previsualización se pinta
+  con un estilo técnico fijo (línea fina negra, flechas y el número, con
+  medidas en unidades del documento). Al editar se ve como las demás. Sin
+  `size()`, el lienzo automático crece para que quepa. El número se lee desde
+  abajo o desde la derecha, como en un plano.
 
 **Marcas.** Las restricciones sin número (horizontal, paralela, coincidente…)
 se ven en el visor como una pequeña etiqueta con su icono junto a lo que
@@ -623,6 +624,15 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   puntos (al crearlos o arrastrarlos) se pegan a ellas y a sus cruces. Como con
   los puntos, solo se tocan literales: `guideX(w / 2)` se ve pero se cambia en
   el código. No se pintan ni salen en el PNG.
+- **Previsualizar** (Vista, Mayús+P): el dibujo exactamente como se exporta,
+  sin rejilla, reglas, cotas del visor, construcción, tiradores ni selección
+  (las cotas imprimibles, con su estilo de plano). Arriba, una franja con lo
+  útil: el nombre, el tamaño del lienzo, los píxeles del PNG con la escala
+  elegida, si el tamaño es fijo (`size()`) o automático (con su margen) y
+  cuántos objetos se salen del lienzo. Mientras dura no se edita en el visor:
+  arrastrar mueve la vista. Otra vez Mayús+P (o cambiar una opción de la
+  vista, o elegir una herramienta de dibujo) vuelve a la vista de antes, con
+  las mismas opciones.
 - **Puntos visibles solo con su forma seleccionada.** La opción **Ocultos**
   muestra la geometría oculta: puntos que no forman parte de ninguna forma.
 - **Árbol de la escena** encima de los detalles: los objetos agrupados según
@@ -737,6 +747,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 | N | Insertar un componente | ? | Ayuda rápida |
 | F2 | Referencia de la API | D | Restricciones en el dibujo |
 | Ctrl+, | Ajustes | Esc | Cancelar / deseleccionar |
+| Mayús+P | Previsualizar (como se exporta) | | |
 
 ## Arquitectura
 
@@ -766,6 +777,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/glyphs.js`, `src/fonts.js`, `src/fonts/` | Contornos de las letras (cargados bajo demanda por cara) y métricas que se envían al Worker. Se generan con `scripts/build-fonts.mjs`. |
 | `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
 | `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras, y las cotas imprimibles). |
+| `src/core/preview.js` | Datos de la previsualización: tamaño del lienzo y del PNG, de dónde sale el tamaño y qué se sale. |
 | `src/core/printdims.js` | Geometría de las cotas imprimibles (`{ print: true }`) y su sitio en el tamaño automático. |
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
 | `src/worker.js`, `src/worker-source.js`, `src/runner.js` | Ejecución aislada (Worker de módulo, o montado desde blob con la lista de módulos de `worker-source.js`), límite de tiempo, solo la última petición. |
