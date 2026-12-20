@@ -220,7 +220,7 @@ describe('restricciones: fijo', () => {
 });
 
 describe('cotas de las restricciones', () => {
-  const CODE = 'const a = point(0, 0);\nconst b = point(100, 0);\nconst d = pointOn(angledLine(lineThrough(a, b), b, -40), 50);\nconst c2 = pointOn(circleAround(a, 80), 90);\nconst q = pointOn(offset(lineThrough(a, b), 30), 10);\nconst k = 2;\nconst z = pointOn(circleAround(b, k * 10), 0);';
+  const CODE = 'const a = point(0, 0);\nconst b = point(100, 0);\nconst d = pointOn(angledLine(lineThrough(a, b), b, -40), 50);\nconst c2 = pointOn(circle(a, 80, { construction: true }), 90);\nconst q = pointOn(offset(lineThrough(a, b), 30), 10);\nconst k = 2;\nconst z = pointOn(circle(b, k * 10, { construction: true }), 0);';
   it('distancia, distancia a la recta y ángulo, con su geometría', () => {
     const r = exec(CODE);
     const dims = constraintDims(r);
@@ -246,7 +246,7 @@ describe('cotas de las restricciones', () => {
     expect(code).toContain('angledLine(lineThrough(a, b), b, -25), 50)');
   });
   it('dentro de bucles no hay cotas', () => {
-    const r = exec('const a = point(0, 0);\nfor (let i = 0; i < 3; i++) pointOn(circleAround(a, 10 + i), 0);');
+    const r = exec('const a = point(0, 0);\nfor (let i = 0; i < 3; i++) pointOn(circle(a, 10 + i, { construction: true }), 0);');
     expect(constraintDims(r)).toEqual([]);
   });
 });

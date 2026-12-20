@@ -25,8 +25,8 @@ describe('árbol de la escena', () => {
   });
 
   it('la geometría de construcción se lista con su etiqueta (los puntos sueltos no)', () => {
-    const { root } = tree('const a = point(0, 0);\nsegment(a, [10, 0]);\nguideX(50);\nrect([0, 0], 4, 4);');
-    expect(show(root)).toBe('Segmento [construcción]\nGuía vertical [construcción]\nRectángulo\n');
+    const { root } = tree('const a = point(0, 0);\nline(a, [10, 0], { construction: true });\nguideX(50);\nrect([0, 0], 4, 4);');
+    expect(show(root)).toBe('Línea [construcción]\nGuía vertical [construcción]\nRectángulo\n');
   });
 
   it('funciones, bucles y vueltas; un grupo de un solo hijo se pliega en una etiqueta', () => {

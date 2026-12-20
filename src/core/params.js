@@ -150,7 +150,8 @@ function measureRows(type, item, rows, run) {
 // Puntos restringidos: pointOn(construcción, t). El número de la restricción
 // (distancia, ángulo) se edita aquí; t es lo que queda libre (arrastrando).
 const CONSTRAINT_ARGS = {
-  circleAround: { idx: 1, label: 'distancia', t: 'ángulo' },
+  circle: { idx: 1, label: 'distancia', t: 'ángulo' },
+  circleThrough: { t: 'ángulo' },
   offset: { idx: 1, label: 'distancia', t: 'posición' },
   angledLine: { idx: 2, label: 'ángulo', t: 'longitud' },
   parallel: { t: 'longitud' },
@@ -173,7 +174,7 @@ function constraintRows(rows, cs, run) {
   rows.unshift({
     key: 'c.' + inner.callee.name,
     label: spec.label,
-    fields: [{ name: spec.label, v: v ?? 0, editable: v != null, reason, min: spec.label === 'distancia' && inner.callee.name === 'circleAround' ? 0 : undefined }],
+    fields: [{ name: spec.label, v: v ?? 0, editable: v != null, reason, min: spec.label === 'distancia' && inner.callee.name === 'circle' ? 0 : undefined }],
     edits: v != null ? (vals) => literalEdits([node], vals, run) : null,
   });
 }
@@ -382,7 +383,7 @@ function pointOnValue(e, t) {
 /**
  * Cotas de las restricciones escritas en el código, fuera de bucles y
  * funciones: primero las keep…() del motor y luego las construcciones
- * pointOn(circleAround…), pointOn(offset…) y pointOn(angledLine…).
+ * pointOn(circle…), pointOn(offset…) y pointOn(angledLine…).
  * Cada una: { kind: 'linear', a, b } o { kind: 'angle', ...angleGeometry },
  * más value, text, line, editable, reason?, edits(v) | null y min?.
  */
@@ -408,7 +409,7 @@ export function constraintDims(run) {
     const reason = lit == null ? `El valor se calcula en la línea ${line}: cámbialo en el editor` : null;
     const edits = lit == null ? null : (v) => literalEdits([node], [keepSign(lit, v)], run);
     const P = pointOnValue(e, t);
-    if (fn === 'circleAround' && e.kind === 'circle' && e.c) {
+    if (fn === 'circle' && e.kind === 'circle' && e.c) {
       out.push({ kind: 'linear', a: { x: e.c.x, y: e.c.y }, b: P, value: Math.abs(e.r), text: formatNumber(Math.abs(e.r)), line, editable: !!edits, reason, edits, min: 0 });
     } else if (fn === 'offset' && e.a && e.b) {
       if (lit == null) continue; // sin el número no se sabe dónde está la recta de referencia

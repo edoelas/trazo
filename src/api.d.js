@@ -199,7 +199,7 @@ declare function close(estilo?: Style): Figure;
 /** Crea un punto con nombre. Si x e y son números escritos tal cual, se puede arrastrar en el visor. Es un punto libre: el motor de restricciones lo mueve para cumplir las keep…() (sus números son la posición de partida). Con { fixed: true } queda fijo: no se arrastra ni lo mueven las restricciones. */
 declare function point(x: number, y: number, opciones?: { fixed?: boolean }): Point;
 
-/** Un lado para las restricciones: [p, q], line(p, q), segment(p, q), lineThrough(p, q) o el lado recto de una figura (r.sides[i]). */
+/** Un lado para las restricciones: [p, q], line(p, q), lineThrough(p, q) o el lado recto de una figura (r.sides[i]). */
 type Side = [Point, Point] | LineLike | FigureSide;
 // ## Restricciones
 // El dibujo entero es un boceto. No dibujan nada: antes de dibujar, el motor

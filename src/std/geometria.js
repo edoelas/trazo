@@ -1,23 +1,9 @@
-// Geometría: segmentos, rectas, semirrectas y circunferencias como datos, y
-// construcciones con regla y compás (paralelas, perpendiculares, puntos medios,
-// cortes, tangentes…). Las entidades no se pintan: se ven como guías con
-// «Mostrar geometría oculta» (H). Sirven para calcular los puntos de lo que sí
-// se dibuja; al arrastrar los puntos de partida todo se recalcula.
-
-/**
- * Segmento de a a b (geometría de construcción: no se pinta).
- * @param {PointLike} a
- * @param {PointLike} b
- * @returns {Segment}
- * @handle a
- * @handle b
- */
-function segment(a, b) {
-  _punto(a, 'segment', 'a');
-  _punto(b, 'segment', 'b');
-  __g('segment', a, b);
-  return { kind: 'segment', a, b };
-}
+// Geometría: rectas, semirrectas y guías, y construcciones con regla y compás
+// (paralelas, perpendiculares, puntos medios, cortes, tangentes…). Las rectas
+// son infinitas y no se pintan: se ven como guías con «Mostrar geometría
+// oculta» (H). Sirven para calcular los puntos de lo que sí se dibuja; al
+// arrastrar los puntos de partida todo se recalcula. Un segmento o una
+// circunferencia de apoyo son line() o circle() con { construction: true }.
 
 /**
  * Línea guía vertical en x: una recta de construcción (infinita; no se pinta).
@@ -75,16 +61,18 @@ function ray(a, b) {
 }
 
 /**
- * Circunferencia que pasa por tres puntos (no se pinta; dibújala con circle(e.c, e.r)).
+ * Circunferencia que pasa por tres puntos. Se pinta como circle(); con
+ * { construction: true } es geometría de apoyo.
  * @param {PointLike} a
  * @param {PointLike} b
  * @param {PointLike} c
- * @returns {Circle}
+ * @param {Style} [estilo] estilo propio (sobrescribe el global)
+ * @returns {Circle} la circunferencia (c, r), para construcciones y restricciones
  * @handle a
  * @handle b
  * @handle c
  */
-function circleThrough(a, b, c) {
+function circleThrough(a, b, c, estilo) {
   const p = _punto(a, 'circleThrough', 'a');
   const q = _punto(b, 'circleThrough', 'b');
   const s = _punto(c, 'circleThrough', 'c');
@@ -95,7 +83,7 @@ function circleThrough(a, b, c) {
   const s2 = s.x * s.x + s.y * s.y;
   const centro = point((p2 * (q.y - s.y) + q2 * (s.y - p.y) + s2 * (p.y - q.y)) / d, (p2 * (s.x - q.x) + q2 * (p.x - s.x) + s2 * (q.x - p.x)) / d);
   const r = Math.hypot(p.x - centro.x, p.y - centro.y);
-  __g('circle', centro, r);
+  ellipse(centro, r, r, estilo);
   return { kind: 'circle', c: centro, r };
 }
 
@@ -162,22 +150,6 @@ function perpendicular(l, p) {
   const b = { x: q.x - r.dy, y: q.y + r.dx };
   __g('line', p, b);
   return { kind: 'line', a: p, b };
-}
-
-/**
- * Circunferencia de centro c y radio r (geometría de construcción: no se pinta).
- * Con pointOn sirve para un punto a distancia fija de otro: pointOn(circleAround(a, 80), 35).
- * @param {PointLike} c centro
- * @param {number} r radio
- * @returns {Circle}
- * @handle c
- * @handle r radius c
- */
-function circleAround(c, r) {
-  _punto(c, 'circleAround', 'c');
-  _numero(r, 'circleAround', 'r');
-  __g('circle', c, r);
-  return { kind: 'circle', c, r };
 }
 
 /**

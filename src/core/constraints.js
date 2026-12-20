@@ -9,7 +9,7 @@
 //   keepHorizontal(a, b);
 //
 // Además: «Fijar» añade { fixed: true } a point(), «Liberar» borra las keep…()
-// de un punto, y convertEdits cambia line ↔ segment y circle ↔ circleAround.
+// de un punto.
 //
 // Limitaciones: solo se restringen puntos libres (point(x, y) con números o
 // [x, y] literales, que reciben nombre: const p1 = point(x, y)) del nivel
@@ -26,7 +26,7 @@ import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint, 
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement']);
-const LINE_FNS = { line: 'segment', segment: 'segment', lineThrough: 'line', ray: 'ray' };
+const LINE_FNS = { line: 'segment', lineThrough: 'line', ray: 'ray' };
 
 /**
  * Formas de crear una restricción desde la interfaz: qué hay que elegir (needs)
@@ -239,8 +239,12 @@ export function candidates(run, { guides = false } = {}) {
         }
       });
     }
-    const isCircle = hc && (hc.fn === 'circle' || hc.fn === 'circleAround');
-    if (isCircle) {
+    if (hc && hc.fn === 'circleThrough') {
+      // circunferencia por tres puntos: sus tres puntos (el centro y el radio se calculan)
+      points.push(...hp);
+      continue;
+    }
+    if (hc && hc.fn === 'circle') {
       // circunferencia: su centro y su borde (los puntos de sus curvas no cuentan)
       const c = hp[0];
       const rim = itemHandles(item, scene).find((x) => x.key === 'h1');
@@ -258,7 +262,7 @@ export function candidates(run, { guides = false } = {}) {
       continue;
     }
     if (item.kind === 'guide') {
-      // construcción: sus tiradores de punto; segment, lineThrough y ray, también el lado
+      // construcción: sus tiradores de punto; lineThrough y ray, también el lado
       points.push(...hp);
       if (hc && LINE_FNS[hc.fn] && hp.length >= 2) edge(item, hp[0], hp[1], LINE_FNS[hc.fn], callName(callNode, run));
       continue;
@@ -663,27 +667,6 @@ function overdefines(kind, picks, run) {
   const after = solveSketch(vars, [...existing, { kind: solverKind, refs, value }], { scalars }).total;
   if (before == null || after == null) return false;
   return after >= before;
-}
-
-// Trazo <-> geometría de construcción (la misma figura, sin pintar)
-export const CONVERT = {
-  line: { to: 'segment', label: 'Pasar a construcción' },
-  circle: { to: 'circleAround', label: 'Pasar a construcción' },
-  segment: { to: 'line', label: 'Pasar a trazo' },
-  circleAround: { to: 'circle', label: 'Pasar a trazo' },
-};
-
-/** Cambios para convertir la llamada `id` (line ↔ segment, circle ↔ circleAround). */
-export function convertEdits(run, id) {
-  const node = run.calls.get(id);
-  const fn = node && node.callee && node.callee.type === 'Identifier' ? node.callee.name : null;
-  const conv = fn && CONVERT[fn];
-  if (!conv) throw new EditNotPossible('Solo se convierten line(), circle(), segment() y circleAround()');
-  const edits = [{ start: node.callee.start, end: node.callee.end, text: conv.to }];
-  const args = node.arguments;
-  // la construcción no tiene estilo: se quita el tercer argumento
-  if ((fn === 'line' || fn === 'circle') && args.length > 2) edits.push({ start: args[1].end, end: args[args.length - 1].end, text: '' });
-  return edits;
 }
 
 /** Restricciones keep…() de la última ejecución que usan el punto. */

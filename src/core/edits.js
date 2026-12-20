@@ -231,6 +231,7 @@ export function moveAnchorEdits(target, x, y, decimals = 0) {
 
 export function formatStyleValue(prop, value, quote = '"') {
   if (value === null) return 'null';
+  if (typeof value === 'boolean') return String(value);
   if (prop === 'strokeWidth') return formatNumber(value, 2);
   if (prop === 'dash') return `[${value.map((x) => formatNumber(x, 2)).join(', ')}]`;
   return formatString(value, quote);
@@ -330,6 +331,31 @@ export function setStyleLocal(item, prop, value, run) {
   if (item.kind === 'background') return setStyleAtOrigin(item, prop, value, run);
   if (!(op.op in SHAPE_OPTS_INDEX)) throw new EditNotPossible('Este objeto no admite estilo propio');
   return setOptsProperty(optsTarget(op, run), prop, value, run.code);
+}
+
+/**
+ * «Pasar a construcción» / «Pasar a trazo»: escribe construction: true en el
+ * estilo propio de la figura o, para volver, quita la propiedad (y el objeto
+ * de estilo si se queda vacío). Si la construcción viene de la orden global
+ * construction(true), se escribe construction: false.
+ */
+export function constructionEdits(item, on, run) {
+  if (item.kind !== 'path') throw new EditNotPossible(item.kind === 'text' ? 'Los textos no pueden ser de construcción: siempre se pintan' : 'Solo las figuras pasan a construcción');
+  const op = run.trace[item.from.create];
+  if (!(op.op in SHAPE_OPTS_INDEX)) throw new EditNotPossible('Este objeto no admite estilo propio');
+  const t = optsTarget(op, run);
+  const f = item.from.construction;
+  const prop = !on && t.obj && f && f.via === 'opts' ? t.obj.properties.find((p) => propKey(p) === 'construction') : null;
+  if (!prop) return setOptsProperty(t, 'construction', on, run.code);
+  const props = t.obj.properties;
+  const i = props.indexOf(prop);
+  if (props.length > 1) {
+    return i < props.length - 1 ? [{ start: prop.start, end: props[i + 1].start, text: '' }] : [{ start: props[i - 1].end, end: prop.end, text: '' }];
+  }
+  // era lo único del estilo: se quita el argumento entero si es el último
+  const args = t.call.arguments;
+  if (args[args.length - 1] !== t.obj) return [{ start: t.obj.start, end: t.obj.end, text: '{}' }];
+  return [{ start: t.idx > 0 ? args[t.idx - 1].end : t.obj.start, end: t.obj.end, text: '' }];
 }
 
 /** Llamada en la que «Solo este objeto» escribe el estilo (para el inspector). */

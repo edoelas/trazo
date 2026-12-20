@@ -41,7 +41,7 @@ describe('geometría: construcciones', () => {
 
   it('paralela y perpendicular pasan por el punto', () => {
     const r = exec(`
-      const base = segment([0, 0], [100, 50]);
+      const base = line([0, 0], [100, 50], { construction: true });
       const par = parallel(base, [0, 100]);
       const per = perpendicular(base, [100, 50]);
       console.log(intersect(par, per));`);
@@ -54,8 +54,8 @@ describe('geometría: construcciones', () => {
 
   it('los segmentos solo se cortan dentro de su tramo; las rectas, siempre', () => {
     const [a, b] = log(`
-      console.log(intersections(segment([0, 0], [10, 0]), segment([20, -5], [20, 5])).length);
-      console.log(intersections(lineThrough([0, 0], [10, 0]), segment([20, -5], [20, 5])).length);`);
+      console.log(intersections(line([0, 0], [10, 0], { construction: true }), line([20, -5], [20, 5], { construction: true })).length);
+      console.log(intersections(lineThrough([0, 0], [10, 0]), line([20, -5], [20, 5], { construction: true })).length);`);
     expect(a).toBe(0);
     expect(b).toBe(1);
   });
@@ -99,10 +99,11 @@ describe('geometría: construcciones', () => {
   });
 
   it('la geometría de construcción no se pinta ni cuenta para el tamaño', () => {
-    const r = exec('segment([0, 0], [1000, 0]);\nlineThrough([0, 0], [1, 1]);\ncircle([0, 0], 10);');
+    const r = exec('line([0, 0], [1000, 0], { construction: true });\nlineThrough([0, 0], [1, 1]);\ncircleThrough([0, -500], [500, 0], [0, 500], { construction: true });\ncircle([0, 0], 10);');
     const guides = r.scene.items.filter((i) => i.kind === 'guide');
-    expect(guides.map((g) => g.shape)).toEqual(['segment', 'line']);
+    expect(guides.map((g) => g.shape)).toEqual(['line']);
     expect(guides.every((g) => g.guide)).toBe(true);
+    expect(r.scene.items.filter((i) => i.construction).length).toBe(2);
     expect(r.scene.bounds.w).toBeLessThan(100);
   });
 
@@ -192,11 +193,11 @@ describe('tiradores declarados', () => {
   });
 
   it('construcciones: la guía muestra los tiradores de su llamada', () => {
-    const r = exec('const p = point(0, 100);\nconst g = parallel(segment([0, 0], [10, 0]), p);');
-    const par = r.scene.items.filter((i) => i.kind === 'guide')[1];
+    const r = exec('const p = point(0, 100);\nconst g = parallel(line([0, 0], [10, 0], { construction: true }), p);');
+    const par = r.scene.items.filter((i) => i.kind === 'guide')[0];
     const hs = itemHandles(par, r.scene);
     expect(hs.map((h) => [h.x, h.y, h.label])).toEqual([[0, 100, 'p']]);
-    expect(applyEdits(r.code, handleEdits(par, 'h0', { x: 5, y: 90 }, r))).toBe('const p = point(5, 90);\nconst g = parallel(segment([0, 0], [10, 0]), p);');
+    expect(applyEdits(r.code, handleEdits(par, 'h0', { x: 5, y: 90 }, r))).toBe('const p = point(5, 90);\nconst g = parallel(line([0, 0], [10, 0], { construction: true }), p);');
   });
 });
 
@@ -204,8 +205,11 @@ describe('documentación', () => {
   it('la referencia y los tipos incluyen la geometría y los tiradores', () => {
     const geo = STD_DOCS.find((m) => m.id === 'geometria');
     expect(geo.functions.map((f) => f.name)).toEqual(
-      expect.arrayContaining(['segment', 'lineThrough', 'ray', 'circleThrough', 'midpoint', 'parallel', 'perpendicular', 'bisector', 'project', 'mirror', 'intersections', 'intersect', 'tangents']),
+      expect.arrayContaining(['lineThrough', 'ray', 'circleThrough', 'midpoint', 'parallel', 'perpendicular', 'bisector', 'project', 'mirror', 'intersections', 'intersect', 'tangents']),
     );
+    // el segmento y la circunferencia de apoyo son line() y circle() con { construction: true }
+    expect(geo.functions.map((f) => f.name)).not.toContain('segment');
+    expect(geo.functions.map((f) => f.name)).not.toContain('circleAround');
     const circle = STD_DOCS.flatMap((m) => m.functions).find((f) => f.name === 'circle');
     expect(circle.handles).toBe('c (punto) · r (radio)');
     expect(circle.doc).not.toMatch(/@handle/);

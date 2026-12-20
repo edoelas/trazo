@@ -198,7 +198,7 @@ ver §10).
   `rect`, el radio de `regularPolygon` o de `circle`…), siguiendo los
   parámetros de las funciones del usuario como hacen los tiradores.
   `rect(p, 30, 20)` y `tarjeta(p, 20)` sí; `rect(p, w * 2, h)` no.
-- [Vigente] **El radio de una circunferencia** (`circle`, `circleAround`) entra
+- [Vigente] **El radio de una circunferencia** (`circle`, sea o no de construcción) entra
   en las restricciones que lo usan (`keepOnCircle`, `keepTangent`) como un
   punto auxiliar cuya x es el radio (`radiusKey`, `kindRadius`): así se mueve
   con sus números por el mismo camino que los puntos de las figuras, sin un
@@ -266,13 +266,17 @@ Es geometría sin aspecto: existe, se ve en el visor (fina y discontinua, solo
 como ayuda), se puede elegir y restringir, y el motor puede moverla, pero no se
 pinta, no se exporta y no cuenta para el tamaño del documento.
 
-- [Vigente] Hoy hay **funciones de construcción**: `segment`, `lineThrough`,
-  `ray`, `circleAround`, `circleThrough` y las construcciones con regla y
-  compás (`parallel`, `perpendicular`, `intersect`…), que se registran en la
-  traza como guías (`kind: 'guide'`). La herramienta **Construcción (C)** del
-  visor escribe estas funciones en lugar de las que pintan. **Pasar a
-  construcción / a trazo** (Detalles) cambia `line` ↔ `segment` y
-  `circle` ↔ `circleAround`.
+- [Vigente] **Las rectas infinitas son siempre construcción**: `lineThrough`,
+  `ray` y las construcciones con regla y compás (`parallel`,
+  `perpendicular`, `bisector`, `offset`, `angledLine`), que se registran
+  en la traza como guías (`kind: 'guide'`): no hay forma de pintar algo
+  infinito. Lo finito se pinta y pasa a construcción con la propiedad del
+  estilo: el segmento y la circunferencia de apoyo son
+  `line(a, b, { construction: true })` y `circle(c, r, { construction: true })`,
+  y `circleThrough(a, b, c, [estilo])` pinta como `circle`.
+  Descartado: `segment` y `circleAround`, funciones que solo existían para
+  no pintar `line` y `circle`; se quitaron sin mantener la compatibilidad
+  (el proyecto está empezando y así no hay dos formas de escribir lo mismo).
 - [Vigente] **Las líneas guía son construcción**: `guideX(x)` / `guideY(y)` son
   funciones de la biblioteca que devuelven una recta infinita (sus dos puntos
   entran en el motor como fijos), con un tirador de coordenada (`@handle x
@@ -297,6 +301,14 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   Descartado: `construction(figura)`, que tendría que quitarle el pintado a una
   figura ya pintada y obligaría al visor a envolver llamadas, y una función de
   construcción por cada figura (duplicaría la biblioteca).
+- [Vigente] **Desde el visor se escribe la propiedad.** Con la herramienta
+  **Construcción (C)**, lo que se dibuja o se inserta lleva
+  `{ construction: true }` (rectángulos y polígonos, como puntos con nombre
+  unidos por `line`, para poder restringirlos). **Pasar a construcción / a
+  trazo** (Detalles) vale para cualquier figura: escribe `construction: true`
+  en su estilo propio, donde lo escribe «Solo este objeto», o lo quita al
+  volver (y el `{ }` si se queda vacío); si la construcción viene de la orden
+  global, escribe `construction: false`.
 
 ### 4.5 Operaciones booleanas
 
@@ -440,7 +452,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Interfaz, mensajes, documentación, comentarios del código y mensajes de
   commit, en español.**
 - **Nombres de la API en inglés**, como en Processing o p5.js (`rect`,
-  `keepDistance`, `circleAround`), y **parámetros documentados en español**
+  `keepDistance`, `circleThrough`), y **parámetros documentados en español**
   (`ancho`, `alto`, `estilo`).
 - En la biblioteca, cada función que dibuja recibe el **estilo como último
   parámetro opcional** y lo pasa tal cual a `end`/`close`. Los vértices se
@@ -510,7 +522,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
    ejemplo, acotar la altura de un `rect` o el radio de un `circle`. Solo los
    que llegan tal cual a una medida de una figura (§4.3), con un aviso cuando
    el número lo comparten varias figuras.
-3. **Construcción como propiedad de cualquier figura** (§4.4).
+3. **Construcción como propiedad de cualquier figura** (hecha, §4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
 
 [Futuro, sin decidir] **Cualquier número del que dependa una figura**, aunque

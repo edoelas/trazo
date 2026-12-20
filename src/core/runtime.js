@@ -908,7 +908,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         try {
           const r = f.apply(this, args);
           if (h) h.to = trace.length;
-          // una circunferencia (circle, circleAround): de qué números escritos sale su radio
+          // una circunferencia (circle): de qué números escritos sale su radio
           if (h && r && typeof r === 'object' && r.kind === 'circle' && !Object.prototype.hasOwnProperty.call(r, '__rad') && Object.isExtensible(r)) {
             Object.defineProperty(r, '__rad', { value: { key: radiusKey(hcalls.lastIndexOf(h)), loc: id, nums: h.nums, calc: h.calc }, enumerable: false });
           }

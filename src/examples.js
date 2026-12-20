@@ -290,7 +290,7 @@ strokeWidth(3);
 const a = point(70, 340);
 const b = point(300, 300);
 const p = point(100, 130);
-const base = segment(a, b);
+const base = line(a, b, { construction: true });
 const arriba = parallel(base, p);
 const q = intersect(arriba, perpendicular(base, b));
 fill("#f2cc8f");
@@ -304,9 +304,8 @@ circle(midpoint(base), 6);
 const c1 = point(430, 90);
 const c2 = point(570, 150);
 const c3 = point(470, 250);
-const k = circleThrough(c1, c2, c3);
 fill("#81b29a");
-circle(k.c, k.r);
+const k = circleThrough(c1, c2, c3);
 
 // …y las dos tangentes desde un punto exterior
 const ojo = point(390, 380);
@@ -451,8 +450,8 @@ const restricciones = `// Restricciones: el dibujo entero es un boceto, como en 
 //  · Clic en una cota (o en Restricciones, en el árbol) para cambiar su valor.
 //  · Un punto verde ya no se puede mover: está definido del todo.
 //  · Los botones de la sección Restricciones escriben estas líneas por ti.
-//  · Con Construcción (C), lo que dibujas es geometría de apoyo: segment(),
-//    circleAround()… Se restringe igual, pero no se pinta.
+//  · Con Construcción (C), lo que dibujas lleva { construction: true }:
+//    es geometría de apoyo. Se restringe igual, pero no se pinta.
 size(640, 440);
 background("#f4efe6");
 stroke("#3d405b");
@@ -514,7 +513,7 @@ circle(o2, 9);
 // 4. Un punto atado a una circunferencia de construcción: no se pinta (en el
 // visor se ve en discontinua) y sirve de apoyo. El punto gira a su alrededor.
 const centro = point(480, 110, { fixed: true });
-const rueda = circleAround(centro, 55);
+const rueda = circle(centro, 55, { construction: true });
 const r = point(535, 90);
 keepOnCircle(r, rueda);
 strokeWidth(3);

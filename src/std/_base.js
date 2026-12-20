@@ -21,7 +21,7 @@ const _RECTAS = { segment: 'segmento', line: 'recta', ray: 'semirrecta' };
 /** Segmento, recta o semirrecta: { kind, a: {x,y}, b: {x,y}, dx, dy }. */
 function _recta(e, fn, nombre) {
   if (!e || typeof e !== 'object' || !_RECTAS[e.kind]) {
-    throw new Error(`${fn}(): ${nombre} debe ser un segmento, una recta o una semirrecta, p. ej. segment(a, b) (recibido: ${_ver(e)})`);
+    throw new Error(`${fn}(): ${nombre} debe ser un segmento, una recta o una semirrecta, p. ej. line(a, b) o lineThrough(a, b) (recibido: ${_ver(e)})`);
   }
   const a = _punto(e.a, fn, `${nombre}.a`);
   const b = _punto(e.b, fn, `${nombre}.b`);

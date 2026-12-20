@@ -8,11 +8,11 @@ import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
 import { exporters, download } from './export/index.js';
-import { setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
+import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
-import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, convertEdits } from './core/constraints.js';
+import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
@@ -288,7 +288,7 @@ const viewer = new Viewer($('#viewer'), {
     }
     if (kind === 'point') stmt = `const ${nextName(model.getValue(), 'p')} = point(${rnd(pts[0].x)}, ${rnd(pts[0].y)});`;
     else if (settings.construction) {
-      // geometría de construcción: puntos con nombre y segmentos entre ellos
+      // geometría de construcción: puntos con nombre y líneas de construcción entre ellos
       let code = model.getValue();
       const lines = [];
       const names = pts.map((p) => {
@@ -299,8 +299,8 @@ const viewer = new Viewer($('#viewer'), {
         lines.push(`const ${n} = point(${rnd(p.x)}, ${rnd(p.y)});`);
         return n;
       });
-      for (let i = 0; i + 1 < names.length; i++) lines.push(`segment(${names[i]}, ${names[i + 1]});`);
-      if (kind === 'polygon' && names.length > 2) lines.push(`segment(${names[names.length - 1]}, ${names[0]});`);
+      for (let i = 0; i + 1 < names.length; i++) lines.push(`line(${names[i]}, ${names[i + 1]}, ${CONS});`);
+      if (kind === 'polygon' && names.length > 2) lines.push(`line(${names[names.length - 1]}, ${names[0]}, ${CONS});`);
       stmt = lines.join('\n');
     } else {
       // Trazo: begin + lineTo… + end() (línea abierta) o close() (polígono)
@@ -316,6 +316,8 @@ const viewer = new Viewer($('#viewer'), {
 
 // ---- formas dibujadas con clics: vista previa y código ----------------------------------
 const rnd = (v) => formatNumber(Math.round(v * 10) / 10);
+// lo que se dibuja o inserta en modo Construcción (C)
+const CONS = '{ construction: true }';
 const STAR_INNER = 0.45;
 function regularPts(c, r, n, inner = null) {
   const out = [];
@@ -425,7 +427,7 @@ function shapeCode(kind, pts) {
   };
   const constrPoly = (ps) => {
     const { ns, decl } = named(ps);
-    return [...decl, ...ns.map((n, i) => `segment(${n}, ${ns[(i + 1) % ns.length]});`)].join('\n');
+    return [...decl, ...ns.map((n, i) => `line(${n}, ${ns[(i + 1) % ns.length]}, ${CONS});`)].join('\n');
   };
   const C = settings.construction;
   const dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
@@ -452,13 +454,12 @@ function shapeCode(kind, pts) {
     {
       // si el borde cae en un punto con nombre, el radio es la distancia a él: pasa por ese punto aunque se mueva
       const qn = ptName(q, at);
-      return `${C ? 'circleAround' : 'circle'}(${E(p)}, ${qn ? `distance(${E(p)}, ${qn})` : rnd(dist)});`;
+      return `circle(${E(p)}, ${qn ? `distance(${E(p)}, ${qn})` : rnd(dist)}${C ? `, ${CONS}` : ''});`;
     }
     case 'circleDiam': {
       if (dist < 1) return tooSmall();
       const { ns: [a, b], decl } = named([p, q]);
-      const fn = C ? 'circleAround' : 'circle';
-      return [...decl, `${fn}(midpoint(${a}, ${b}), distance(${a}, ${b}) / 2);`].join('\n');
+      return [...decl, `circle(midpoint(${a}, ${b}), distance(${a}, ${b}) / 2${C ? `, ${CONS}` : ''});`].join('\n');
     }
     case 'circle3': {
       if (!circumcircle(p, q, r)) {
@@ -466,26 +467,22 @@ function shapeCode(kind, pts) {
         return null;
       }
       const { ns, decl } = named([p, q, r]);
-      const k = name('k');
-      const lines = [...decl];
-      lines.push(`const ${k} = circleThrough(${ns.join(', ')});`);
-      if (!C) lines.push(`circle(${k}.c, ${k}.r);`);
-      return lines.join('\n');
+      return [...decl, `circleThrough(${ns.join(', ')}${C ? `, ${CONS}` : ''});`].join('\n');
     }
     case 'ellipse': {
       const rx = Math.abs(q.x - p.x);
       const ry = Math.abs(q.y - p.y);
       if (rx < 1 || ry < 1) return tooSmall();
-      return `ellipse(${E(p)}, ${rnd(rx)}, ${rnd(ry)});`;
+      return `ellipse(${E(p)}, ${rnd(rx)}, ${rnd(ry)}${C ? `, ${CONS}` : ''});`;
     }
     case 'regularPolygon':
       if (dist < 1) return tooSmall();
       if (C) return constrPoly(regularPts(p, dist, 6));
-      return `regularPolygon(${E(p)}, 6, ${rnd(dist)});`;
+      return `regularPolygon(${E(p)}, 6, ${rnd(dist)}${C ? `, ${CONS}` : ''});`;
     case 'star':
       if (dist < 1) return tooSmall();
       if (C) return constrPoly(regularPts(p, dist, 5, STAR_INNER));
-      return `star(${E(p)}, 5, ${rnd(dist)}, ${rnd(dist * STAR_INNER)});`;
+      return `star(${E(p)}, 5, ${rnd(dist)}, ${rnd(dist * STAR_INNER)}${C ? `, ${CONS}` : ''});`;
     case 'text':
       return `text(${E(p)}, "Texto", { size: 24 });`;
     case 'textBox': {
@@ -585,9 +582,14 @@ const inspector = new Inspector($('#inspector'), {
     });
     hint(r.ok ? (on ? 'La cota se imprime: sale en el dibujo y en el PNG · Ctrl+Z para deshacer' : 'La cota ya no se imprime · Ctrl+Z para deshacer') : r.reason);
   },
-  convert(id) {
-    const r = guideOp((run) => convertEdits(run, id));
+  convert(id, on) {
+    const r = guideOp((run) => {
+      const cur = run.scene.byId.get(id);
+      if (!cur) throw new EditNotPossible('La figura ya no está en el dibujo');
+      return constructionEdits(cur, on, run);
+    });
     if (!r.ok) inspector.setMessage(r.reason);
+    else hint(on ? 'Pasa a construcción: no se pinta y se ve con H · Ctrl+Z para deshacer' : 'Vuelve a pintarse · Ctrl+Z para deshacer');
   },
   // un parámetro geométrico escrito en el panel: el mismo cambio que arrastrar
   geometry(item, key, values, phase = 'end') {
@@ -1471,7 +1473,7 @@ const TOOLBAR = [
       pressed: () => slot.variants.some((v) => v.tool === currentTool),
       run: () => slotVariant(slot).run(),
     })),
-    { id: 'tool-construction', icon: 'construction', label: 'Construcción: lo que dibujes será geometría de apoyo (segment, circleAround…) que no se pinta y se puede restringir', short: 'Construcción', key: 'C', pressed: () => settings.construction, run: () => {
+    { id: 'tool-construction', icon: 'construction', label: 'Construcción: lo que dibujes será geometría de apoyo ({ construction: true }) que no se pinta y se puede restringir', short: 'Construcción', key: 'C', pressed: () => settings.construction, run: () => {
       settings.construction = !settings.construction;
       if (settings.construction && !settings.showConstruction) settings.showConstruction = true;
       saveSettings();
@@ -1799,7 +1801,8 @@ function insertComponent(id) {
   toggleInsert(false);
   setTool('select');
   let stmt = it.code(visibleCenter(), model.getValue());
-  if (settings.construction) stmt = stmt.replace(/^circle\((.*), 50\);$/, 'circleAround($1, 50);').replace(/^line\(/, 'segment(');
+  // en modo Construcción, las figuras se insertan como geometría de apoyo (los textos siempre se pintan)
+  if (settings.construction && !['text', 'textBox', 'point'].includes(id)) stmt = stmt.replace(/\);$/, `, ${CONS});`);
   insertAtCursor(stmt);
   if (isMobile()) setPane('view');
   hint(`${it.label} insertado · arrástralo en el visor o cambia sus valores en Detalles`);

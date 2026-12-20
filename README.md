@@ -103,7 +103,7 @@ Funciones de uso frecuente escritas en el propio Trazo, solo con el núcleo
 |---|---|
 | Formas | `line`, `polyline`, `polygon`, `rect`, `roundRect`, `ellipse`, `circle`, `regularPolygon`, `star` |
 | Puntos y números | `lerp`, `polar`, `distance` |
-| Geometría | `segment`, `lineThrough`, `ray`, `guideX`, `guideY`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `circleAround`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
+| Geometría | `lineThrough`, `ray`, `guideX`, `guideY`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
 | Color | `rgb`, `hsl` |
 | Azar | `random`, `pick` |
 
@@ -175,34 +175,43 @@ construction(false);
 No se pinta ni sale en el PNG, no cuenta para el tamaño automático y se ve en
 discontinua (se oculta con «Ver construcción»). Su estilo se conserva: al volver
 a trazo recupera su aspecto. Una figura cerrada de construcción se elige solo
-por su contorno. Los textos siempre se pintan.
+por su contorno. Los textos siempre se pintan. Un segmento o una
+circunferencia de apoyo son `line(a, b, { construction: true })` y
+`circle(c, r, { construction: true })`.
 
 Segmentos, rectas, semirrectas y circunferencias son **datos**: objetos
-`{ kind, a, b }` o `{ kind: 'circle', c, r }`. Las construcciones (paralela,
-perpendicular, mediatriz, proyección, simétrico, cortes, tangentes,
-circunferencia por tres puntos) las calculan a partir de tus puntos, así que al
-arrastrar esos puntos todo se recalcula y las relaciones se mantienen:
+`{ kind, a, b }` o `{ kind: 'circle', c, r }`. `line()`, `circle()` y
+`circleThrough()` pintan y devuelven su entidad; las construcciones
+(paralela, perpendicular, mediatriz, proyección, simétrico, cortes, tangentes)
+las calculan a partir de tus puntos, así que al arrastrar esos puntos todo se
+recalcula y las relaciones se mantienen:
 
 ```js
 const a = point(70, 340), b = point(300, 300), p = point(100, 130);
-const base = segment(a, b);
+const base = line(a, b, { construction: true });
 const q = intersect(parallel(base, p), perpendicular(base, b));
 polygon([a, b, q, p]);          // trapecio rectángulo, siempre
 ```
 
-- **No se pintan.** Es geometría de construcción: queda en la escena como guía
-  (`kind: 'guide'`). En el visor se ve en discontinua y se oculta con «Ver
-  construcción» (Vista). Se puede seleccionar, sale en el árbol con la etiqueta
-  «construcción» y muestra los tiradores de su llamada (la paralela, su punto `p`).
-  No cuenta para el tamaño del documento ni sale en el PNG.
-- **Se restringe como lo demás.** Un `segment()` o un `circleAround()` sirven de
-  apoyo para las restricciones: `keepOnCircle(p, circleAround(c, 60))`, una paralela
-  a un segmento de construcción…
-- **Crearla desde el visor.** Con **Construcción** (C) activado, Línea, Varias
-  líneas y Polígono crean puntos con nombre unidos por `segment()`, e Insertar
-  círculo crea un `circleAround()`. En Detalles, **Pasar a construcción** cambia
-  `line()` por `segment()` y `circle()` por `circleAround()`, quitando el estilo;
-  **Pasar a trazo** hace lo contrario.
+- **Las rectas no se pintan.** Las rectas infinitas (`lineThrough`, `ray`,
+  `parallel`, `perpendicular`, `bisector`, `offset`, `angledLine`,
+  `guideX`/`guideY`) son siempre geometría de construcción: quedan en la
+  escena como guía (`kind: 'guide'`). Como las figuras de construcción, en el
+  visor se ven en discontinua y se ocultan con «Ver construcción» (Vista). Se
+  pueden seleccionar, salen en el árbol con la etiqueta «construcción» y
+  muestran los tiradores de su llamada (la paralela, su punto `p`). No cuentan
+  para el tamaño del documento ni salen en el PNG.
+- **Se restringe como lo demás.** Una línea o una circunferencia de
+  construcción sirven de apoyo para las restricciones:
+  `keepOnCircle(p, circle(c, 60, { construction: true }))`, una paralela a una
+  línea de construcción…
+- **Crearla desde el visor.** Con **Construcción** (C) activado, lo que se
+  dibuja o se inserta lleva `{ construction: true }`: Línea, Varias líneas,
+  Polígono y Rectángulo crean puntos con nombre unidos por
+  `line(…, { construction: true })`. En Detalles, **Pasar a construcción**
+  escribe `construction: true` en el estilo propio de cualquier figura (en la
+  llamada a tu función si lo recibe por parámetro); **Pasar a trazo** quita la
+  propiedad (o escribe `construction: false` si viene de `construction(true)`).
 - Los puntos calculados (`midpoint`, `intersect`, …) son `point()` de la
   biblioteca: se ven grises y no se arrastran; se mueven arrastrando los puntos
   de los que dependen.
@@ -254,7 +263,7 @@ Las cotas (`keepDistance`, `keepAngle`, `measureDistance` y `measureAngle`)
 aceptan al final unas opciones: con `{ print: true }` la cota es
 **imprimible**, por ejemplo `keepDistance(a, b, 200, { print: true })`.
 
-Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)`, `lineThrough(p, q)` o el lado
+Un **lado** es `[p, q]`, `line(p, q)`, `lineThrough(p, q)` o el lado
 recto de una figura (`r.sides[1]`). Un punto también puede ser un punto de una
 figura (`r.points[2]`).
 
@@ -280,7 +289,7 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 
 **Medidas de las figuras.** Las restricciones también pueden cambiar los
 números escritos que llegan tal cual a una medida de una figura: el ancho y el
-alto de `rect(p, 30, 20)`, el radio de `circle(c, 40)` o de `circleAround(c, 40)`,
+alto de `rect(p, 30, 20)`, el radio de `circle(c, 40)` (sea o no de construcción),
 o el `20` de `tarjeta(p, 20)` si llega intacto al `rect` de dentro. Así se
 acota, por ejemplo, el alto de un rectángulo, o una circunferencia pasa a tocar
 una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
@@ -421,7 +430,7 @@ la elige, como en el árbol. En rojo si no se cumple. Se ven siempre; Vista →
 Restricciones en el dibujo (D) las oculta.
 
 **Construcciones.** Siguen disponibles `pointOn(…)` y las construcciones de la
-biblioteca (`parallel`, `perpendicular`, `circleAround`, `offset`,
+biblioteca (`parallel`, `perpendicular`, `offset`,
 `angledLine`…). Son geometría por código, calculada en orden, útil para dibujos
 generados. Sus números también aparecen como cotas y en Detalles.
 
@@ -568,7 +577,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   a vértices, centros, puntos medios e intersecciones (segmento–segmento,
   segmento–círculo, círculo–círculo) de lo ya dibujado, con una marca naranja
   que dice a qué se ha pegado. Si el destino es un punto con nombre se escribe
-  el nombre (`segment(a, b)`, `midpoint(a, b)`) en vez de números, así lo nuevo
+  el nombre (`line(a, b)`, `midpoint(a, b)`) en vez de números, así lo nuevo
   queda unido a lo anterior. Alt lo suspende mientras se pulsa; Mayús+S lo
   apaga. Tiene prioridad sobre la rejilla.
 - **Mover la forma entera.** Arrastrar el cuerpo de una forma (no un tirador)
@@ -624,8 +633,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   `textBox`. El círculo por tres puntos escribe los tres `point()` y
   `circleThrough()`, de modo que se arrastran los puntos y el círculo los
   sigue; el del diámetro usa `midpoint` y `distance`. Con **Construcción** (C),
-  rectángulos y polígonos se escriben como puntos con nombre y `segment()`, y
-  los círculos como `circleAround()` o `circleThrough()`.
+  todo lleva `{ construction: true }`, y rectángulos y polígonos se escriben
+  como puntos con nombre unidos por `line()`.
 - **Punto, Línea, Varias líneas y Polígono**: hacer clic en el
   visor inserta el código (`point`, o un trazo `begin … end()` /
   `begin … close()`) donde está el cursor, y lo

@@ -8,6 +8,7 @@ import { buildTree } from '../src/core/tree.js';
 import { snapTargets } from '../src/core/snap.js';
 import { candidates } from '../src/core/constraints.js';
 import { renderScene } from '../src/render/canvas.js';
+import { constructionEdits, applyEdits } from '../src/core/edits.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -73,5 +74,63 @@ describe('construcción: una propiedad del estilo de cualquier figura', () => {
     expect(snapTargets(r, { guides: false }).filter((t) => t.kind === 'vertex')).toHaveLength(0);
     expect(snapTargets({ ...r }, { guides: true }).filter((t) => t.kind === 'vertex').length).toBeGreaterThanOrEqual(4);
     expect(candidates({ ...r }, { guides: true }).edges.length).toBe(4);
+  });
+});
+
+describe('circleThrough pinta; segment y circleAround ya no existen', () => {
+  it('circleThrough() pinta como circle() y, con { construction: true }, es apoyo', () => {
+    const r = exec('const k = circleThrough([0, 0], [10, 0], [0, 10], { fill: "red" });\nconsole.log(k.kind, k.r.toFixed(3));\ncircleThrough([0, 0], [20, 0], [0, 20], { construction: true });');
+    expect(r.error).toBeNull();
+    const [a, b] = paths(r);
+    expect(a.style.fill).toBe('red');
+    expect(a.construction).toBeUndefined();
+    expect(b.construction).toBe(true);
+    expect(r.scene.bounds).toEqual(exec('circleThrough([0, 0], [10, 0], [0, 10], { fill: "red" });').scene.bounds); // la de construcción no cuenta para el tamaño
+  });
+
+  it('sus tres puntos se pueden restringir; el centro no es un tirador', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(10, 0);\nconst c = point(0, 10);\ncircleThrough(a, b, c);');
+    const pts = candidates(r).points;
+    expect(pts.filter((p) => p.src && p.src.type === 'name').map((p) => p.src.name)).toEqual(expect.arrayContaining(['a', 'b', 'c']));
+  });
+
+  it('segment() y circleAround() dan error: se escriben con line() y circle()', () => {
+    expect(exec('segment([0, 0], [10, 0]);').error.message).toMatch(/segment/);
+    expect(exec('circleAround([0, 0], 10);').error.message).toMatch(/circleAround/);
+  });
+});
+
+describe('Pasar a construcción / a trazo', () => {
+  const toggle = (code, on, i = 0) => {
+    const r = exec(code);
+    return applyEdits(code, constructionEdits(paths(r)[i], on, r));
+  };
+
+  it('escribe construction: true en el estilo propio (lo crea si no hay)', () => {
+    expect(toggle('line([0, 0], [10, 0]);', true)).toBe('line([0, 0], [10, 0], { construction: true });');
+    expect(toggle('rect([0, 0], 10, 10, { fill: "red" });', true)).toBe('rect([0, 0], 10, 10, { fill: "red", construction: true });');
+    expect(toggle('begin([0, 0]);\nlineTo([10, 0]);\nend();', true)).toBe('begin([0, 0]);\nlineTo([10, 0]);\nend({ construction: true });');
+  });
+
+  it('al volver, quita la propiedad y el objeto si se queda vacío', () => {
+    expect(toggle('circle([0, 0], 5, { construction: true });', false)).toBe('circle([0, 0], 5);');
+    expect(toggle('circle([0, 0], 5, { fill: "red", construction: true });', false)).toBe('circle([0, 0], 5, { fill: "red" });');
+    expect(toggle('circle([0, 0], 5, { construction: true, fill: "red" });', false)).toBe('circle([0, 0], 5, { fill: "red" });');
+  });
+
+  it('si viene de la orden global construction(true), escribe construction: false', () => {
+    expect(toggle('construction(true);\ncircle([0, 0], 5);', false)).toBe('construction(true);\ncircle([0, 0], 5, { construction: false });');
+  });
+
+  it('las figuras de una función del usuario lo escriben en su llamada', () => {
+    const code = 'function marco(e) { rect([0, 0], 10, 10, e); }\nmarco({ fill: "red" });';
+    expect(toggle(code, true)).toBe('function marco(e) { rect([0, 0], 10, 10, e); }\nmarco({ fill: "red", construction: true });');
+  });
+
+  it('los textos no pasan a construcción', () => {
+    const code = 'text([0, 0], "hola");';
+    const r = exec(code);
+    const t = r.scene.items.find((i) => i.kind === 'text');
+    expect(() => constructionEdits(t, true, r)).toThrow(/textos/);
   });
 });

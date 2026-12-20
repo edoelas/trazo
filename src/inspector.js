@@ -18,7 +18,6 @@ import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON,
 import { describeOrigin, outerCall, localTarget } from './core/edits.js';
 import { cssToHex } from './color.js';
 import { geometryParams } from './core/params.js';
-import { CONVERT } from './core/constraints.js';
 import { constraintList } from './core/sketch.js';
 import { icon } from './icons.js';
 import { escapeHtml as esc } from './html.js';
@@ -48,7 +47,7 @@ export class Inspector {
    *   jump(line: number): void,
    *   style(item, prop: string, value, mode: 'local'|'origin', phase: 'input'|'end'): void,
    *   geometry(item, key: string, values: number[], phase: 'input'|'end'): void,
-   *   convert?(callId): void,
+   *   convert?(itemId, on): void,
    *   constraintValue(key: string, value: number, phase: 'input'|'end'): void,
    *   constraintDelete(key: string): void,
    * }} cb  phase 'input': mientras se arrastra (el panel no se rehace); 'end': al soltar
@@ -77,7 +76,7 @@ export class Inspector {
     // los botones que llevan a una línea del código llevan data-line
     el.addEventListener('click', (e) => {
       const cv = e.target.closest('[data-convert]');
-      if (cv) this.cb.convert?.(Number(cv.dataset.convert));
+      if (cv) this.cb.convert?.(cv.dataset.convert, cv.dataset.on === '1');
       const a = e.target.closest('[data-line]');
       if (a) this.cb.jump(Number(a.dataset.line));
       const w = e.target.closest('[data-why]');
@@ -322,7 +321,8 @@ export class Inspector {
     const libCall = item.lib ? run.calls.get(chain[chain.length - 1]) : null; // p. ej. circle(...)
     const creator = chain[chain.length - 1];
     const creatorText = item.lib ? `${libCall?.callee.name}()` : `${item.op}()`;
-    const conv = libCall && chain.length === 1 ? CONVERT[libCall.callee.name] : null;
+    // «Pasar a construcción / a trazo»: cualquier figura con estilo propio escribible
+    const conv = item.kind === 'path' && localTarget(item, run) ? { id: item.id, on: !item.construction } : null;
     this.origin = [
       { text: `${creatorText} · línea ${L(creator)}`, line: L(creator) },
       ...chain
@@ -360,7 +360,7 @@ export class Inspector {
 
     // ---- bloques
     const g = item.kind === 'background' ? null : geometryParams(item, run);
-    if (g) this._geometry(item, g, this._lineLink(creatorText, L(creator)), conv ? { id: creator, ...conv } : null);
+    if (g) this._geometry(item, g, this._lineLink(creatorText, L(creator)), conv);
     if (item.kind !== 'point' && item.kind !== 'guide') this._style(item, run, sib);
     this._info(item, g);
   }
@@ -446,9 +446,10 @@ export class Inspector {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'insp-convert';
-      b.dataset.convert = String(conv.id);
-      b.title = `Cambia la llamada por ${conv.to}()`;
-      b.innerHTML = `${icon(conv.to === 'segment' || conv.to === 'circleAround' ? 'construction' : 'toolLine')} ${esc(conv.label)}`;
+      b.dataset.convert = conv.id;
+      b.dataset.on = conv.on ? '1' : '0';
+      b.title = conv.on ? 'Escribe construction: true en su estilo: no se pinta y se ve con H' : 'Quita construction de su estilo: vuelve a pintarse';
+      b.innerHTML = `${icon(conv.on ? 'construction' : 'toolLine')} ${conv.on ? 'Pasar a construcción' : 'Pasar a trazo'}`;
       sec.appendChild(b);
     }
   }

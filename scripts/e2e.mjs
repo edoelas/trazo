@@ -583,7 +583,10 @@ ok(await rightAngle(), 'geometría: el trapecio tiene un ángulo recto en b');
   ok((await code()).includes('const b = point(330, 250);'), 'arrastrar b reescribe su point()');
   ok(await rightAngle(), 'el ángulo recto se conserva al arrastrar');
 }
-ok((await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'guide').length)) >= 5, 'las construcciones quedan como guías en la escena');
+{
+  const n = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'guide' || i.construction).length);
+  ok(n >= 4, `las construcciones quedan en la escena: guías y figuras de construcción (${n})`);
+}
 await page.click('#opt-hidden');
 {
   // la paralela por p: pasa por p (100,130) en dirección de la base
@@ -1272,6 +1275,50 @@ await page.waitForTimeout(100);
   await page.waitForTimeout(150);
   ok(!(await page.evaluate(() => window.__trazo.viewer.selectedId)), 'con la construcción oculta no se elige');
   if (showing) await page.click('#opt-construction');
+}
+
+// Pasar a construcción / a trazo (Detalles) y la herramienta Construcción (C) escriben { construction: true }
+{
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([50, 50], 200, 120, { fill: "red" });\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  let q = await toScreen(150, 110);
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(200);
+  ok(/Pasar a construcción/.test((await page.textContent('.insp-convert').catch(() => '')) || ''), 'Detalles ofrece pasar cualquier figura a construcción');
+  await page.click('.insp-convert');
+  await settle();
+  ok((await code()).includes('rect([50, 50], 200, 120, { fill: "red", construction: true });'), `Pasar a construcción escribe la propiedad: ${(await code()).split('\n')[1]}`);
+  await page.waitForTimeout(200);
+  if (!(await page.$('.insp-convert'))) {
+    // ya no se elige por dentro: se elige por su contorno con la construcción visible
+    const showing = (await page.getAttribute('#opt-construction', 'aria-pressed')) === 'true';
+    if (!showing) await page.click('#opt-construction');
+    q = await toScreen(150, 50);
+    await page.mouse.click(q.x, q.y);
+    await page.waitForTimeout(200);
+  }
+  ok(/Pasar a trazo/.test((await page.textContent('.insp-convert').catch(() => '')) || ''), 'y luego ofrece volver a trazo');
+  await page.click('.insp-convert');
+  await settle();
+  ok((await code()).includes('rect([50, 50], 200, 120, { fill: "red" });'), `Pasar a trazo quita la propiedad: ${(await code()).split('\n')[1]}`);
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\n'));
+  await settle();
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 2, column: 1 }));
+  await page.click('#tool-construction');
+  await chooseTool('tool-line');
+  for (const [x, y] of [[60, 60], [300, 60]]) {
+    const s = await toScreen(x, y);
+    await page.mouse.click(s.x, s.y);
+  }
+  await settle();
+  ok(/line\(p\d*, p\d*, \{ construction: true \}\);/.test(await code()) && !(await code()).includes('segment('), `en modo Construcción, la línea se escribe con { construction: true }: ${(await code()).split('\n').slice(-3).join(' ')}`);
+  await page.keyboard.press('Escape');
+  await page.click('#tool-construction');
+  await page.click('#tool-select');
 }
 
 // Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
