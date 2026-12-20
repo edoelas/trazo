@@ -13,6 +13,10 @@
 //     `try{__fe(K);…}finally{__fx(K)}`: así se sabe qué dibujó cada llamada,
 //     también las de funciones que llama JS por su cuenta (forEach, map…). Las
 //     funciones se numeran aparte (tabla fns): no cambian los ids de llamadas.
+//   - (solo en el código del usuario) cada número escrito (`30`, `-2.5`) se
+//     convierte en `__n(K, 30)`: el motor de restricciones puede darle otro
+//     valor al volver a ejecutar (docs/DISENO.md §4.3). Se numeran aparte
+//     (tabla nums).
 //
 // Devuelve también la tabla de nodos (id -> nodo de Acorn), que el editor usa
 // después para traducir "este objeto" en "este rango de texto".
@@ -29,7 +33,7 @@ const PARSE_OPTIONS = {
   allowAwaitOutsideFunction: false,
 };
 
-const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx'];
+const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n'];
 
 export class SketchSyntaxError extends Error {
   constructor(message, line, column) {
@@ -73,7 +77,7 @@ function functionName(fn, parent) {
  * @param {{ startId?: number, lib?: boolean }} opts
  *   startId: primer identificador (la biblioteca estándar usa los primeros)
  *   lib: marca los nodos como de la biblioteca (nunca se editan desde el visor)
- * @returns {{ code: string, ast: any, calls: Map<number, any>, loops: Map<number, any>, fns: Map<number, any>, nextId: number }}
+ * @returns {{ code: string, ast: any, calls: Map<number, any>, loops: Map<number, any>, fns: Map<number, any>, nums: Map<number, any>, nextId: number }}
  */
 export function instrument(code, { startId = 1, lib = false } = {}) {
   const ast = parse(code);
@@ -81,8 +85,10 @@ export function instrument(code, { startId = 1, lib = false } = {}) {
   const calls = new Map();
   const loops = new Map();
   const fns = new Map();
+  const nums = new Map();
   let nextId = startId;
   let nextFn = 1;
+  let nextNum = 1;
 
   // Recorrido determinista (postorden): los identificadores son estables
   // mientras la estructura del código no cambie (p. ej. al editar un literal).
@@ -114,6 +120,14 @@ export function instrument(code, { startId = 1, lib = false } = {}) {
       }
       s.appendLeft(node.callee.start, `__w(${id},`);
       s.prependRight(node.callee.end, `)`);
+    }
+
+    if (!lib && isNumberNode(node, ancestors[ancestors.length - 2])) {
+      const k = nextNum++;
+      node.__nid = k;
+      nums.set(k, node);
+      s.appendLeft(node.start, `__n(${k},`);
+      s.prependRight(node.end, `)`);
     }
 
     if (LOOPS.has(node.type)) {
@@ -173,5 +187,20 @@ export function instrument(code, { startId = 1, lib = false } = {}) {
     }
   });
 
-  return { code: s.toString(), ast, calls, loops, fns, nextId };
+  return { code: s.toString(), ast, calls, loops, fns, nums, nextId };
+}
+
+const isNumberLiteral = (n) => n && n.type === 'Literal' && typeof n.value === 'number';
+const isSigned = (n) => n && n.type === 'UnaryExpression' && (n.operator === '-' || n.operator === '+') && isNumberLiteral(n.argument);
+
+/**
+ * Un número escrito que se puede envolver: `30` o `-30` (el signo va con el
+ * número, como en numericLiteral de edits.js). No las claves de un objeto o una
+ * clase (`{ 1: … }`), que no son expresiones.
+ */
+function isNumberNode(node, parent) {
+  if (isSigned(node)) return true;
+  if (!isNumberLiteral(node) || isSigned(parent)) return false;
+  const isKey = parent && (parent.type === 'Property' || parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') && parent.key === node && !parent.computed;
+  return !isKey;
 }

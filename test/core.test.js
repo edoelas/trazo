@@ -52,6 +52,25 @@ describe('instrumentación', () => {
     expect(r.trace).toHaveLength(2);
   });
 
+  it('envuelve los números escritos del usuario, con su signo', () => {
+    const ins = instrument('const o = { 1: 2, w: -3 };\nconst f = () => 4;\nf(+5, o[1]);');
+    expect([...ins.nums.values()].map((n) => n.start)).toEqual([15, 21, 43, 48, 54]);
+    expect(ins.code).toContain('{ 1: __n(1,2), w: __n(2,-3) }');
+    expect(ins.code).toContain('__n(5,1)');
+    expect(ins.code.split('\n')).toHaveLength(3);
+    // la biblioteca no se envuelve
+    expect(instrument('const a = 1;', { lib: true }).nums.size).toBe(0);
+  });
+
+  it('el runtime puede dar otro valor a un número escrito', () => {
+    const code = 'for (let i = 0; i < 2; i++) point(i * 20, 7);';
+    const ins = compile(code);
+    const k = [...ins.nums].find(([, n]) => n.value === 20)[0];
+    const run = (numbers) => createRuntime({ fonts: FONTS, numbers }).run(ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+    expect(run(null).trace.map((e) => e.data.x)).toEqual([0, 20]);
+    expect(run({ [k]: 35 }).trace.map((e) => e.data.x)).toEqual([0, 35]);
+  });
+
   it('informa de errores de sintaxis con línea', () => {
     expect(() => instrument('let x = ;')).toThrowError(/Unexpected/);
     try {

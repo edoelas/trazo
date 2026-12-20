@@ -101,10 +101,11 @@ function plainArg(v, depth = 0) {
   return out;
 }
 
-export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed = 1, fonts = null, pointVars = null, overrides = null } = {}) {
+export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed = 1, fonts = null, pointVars = null, overrides = null, numbers = null } = {}) {
   const trace = [];
   // Boceto: puntos libres (point(x, y) con números escritos; ids en pointVars),
-  // posiciones resueltas por el motor (overrides) y restricciones keep…()
+  // posiciones resueltas por el motor (overrides), números del código con otro
+  // valor (numbers: { K: valor }, K de la tabla nums) y restricciones keep…()
   const varIds = pointVars ? new Set(pointVars) : null;
   const sketchVars = []; // { key, id, n, x0, y0, x, y, fixed, op }
   const opVar = new Map(); // índice de la acción point -> clave del punto libre
@@ -874,6 +875,11 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     __g(shape, a, b) {
       if (shape === 'circle') record('guide', { shape, c: pt(a, 'c'), r: num(b, 'r') });
       else record('guide', { shape, a: pt(a, 'a'), b: pt(b, 'b') });
+    },
+    // un número escrito en el código del usuario (K: su número en la tabla nums)
+    __n(k, v) {
+      const o = numbers ? numbers[k] : undefined;
+      return o === undefined ? v : o;
     },
     // marca las funciones de la biblioteca que declaran tiradores
     __tag(fns) {

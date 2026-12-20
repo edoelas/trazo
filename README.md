@@ -716,7 +716,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 
 | Módulo | Papel |
 |---|---|
-| `src/core/instrument.js` | Analiza con Acorn y reescribe `f(...)` como `__w(id, f)(...)`, marca los bucles y la entrada y salida de las funciones del usuario. Solo inserta texto, sin saltos de línea: las líneas no cambian. |
+| `src/core/instrument.js` | Analiza con Acorn y reescribe `f(...)` como `__w(id, f)(...)`, marca los bucles y la entrada y salida de las funciones del usuario, y envuelve sus números escritos (`__n(k, 30)`) para que el motor de restricciones pueda probar otro valor. Solo inserta texto, sin saltos de línea: las líneas no cambian. |
 | `src/core/program.js`, `src/std/` | Biblioteca estándar: se instrumenta una vez (nodos marcados `__lib`) y se une al código del usuario; sitúa sus errores en la línea del usuario. |
 | `src/core/constraints.js` | Restricciones desde el visor: qué relaciones caben y cómo se escriben (o quitan) las líneas `keep…()`. |
 | `src/core/solver.js` | Motor de restricciones: resuelve el boceto, detecta conflictos y cuenta grados de libertad. |

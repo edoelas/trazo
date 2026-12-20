@@ -96,8 +96,10 @@ código ─instrument─▶ código instrumentado ─Worker/runtime─▶ TRAZA 
 
 - **Instrumentar** (`src/core/instrument.js`): Acorn analiza el código y cada
   llamada `f(...)` pasa a `__w(id, f)(...)`. También se marcan los bucles y la
-  entrada y salida de las funciones del usuario. Solo se inserta texto, sin
-  saltos de línea, así que las líneas no cambian.
+  entrada y salida de las funciones del usuario, y cada número escrito por el
+  usuario pasa a `__n(k, 30)`, para que el motor pueda probar otro valor
+  (§4.3). Solo se inserta texto, sin saltos de línea, así que las líneas no
+  cambian.
 - **Ejecutar** (`src/worker.js`, `src/core/runtime.js`): en un Worker aislado,
   con límite de tiempo. La API **no dibuja**: añade acciones a la **traza**,
   cada una con su origen en el código (`loc`), la pila de llamadas, la vuelta
