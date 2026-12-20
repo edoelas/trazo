@@ -517,25 +517,44 @@ describe('ediciones que caen en el mismo sitio', () => {
   });
 });
 
-describe('números que ha cambiado el motor (marcas del editor)', () => {
-  it('una medida de una figura: valor resuelto y qué restricción lo cambia', () => {
+describe('números que mandan las restricciones (marcas del editor)', () => {
+  it('una medida que fija una restricción: valor calculado y qué restricción la fija', () => {
     const code = 'const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);';
     const marks = solvedLiterals(exec(code));
-    expect(marks).toEqual([{ start: code.indexOf('300'), end: code.indexOf('300') + 3, text: '200', value: 200, was: 300, why: 'Lo cambia keepDistance() de la línea 3' }]);
+    // el alto (151) queda libre: no se marca
+    expect(marks).toEqual([{ start: code.indexOf('300'), end: code.indexOf('300') + 3, text: '200', value: 200, was: 300, changed: true, determined: true, why: 'Lo fija keepDistance() de la línea 3' }]);
+  });
+
+  it('una vez escrito sigue marcado, porque lo fija la restricción', () => {
+    const code = 'const p1 = point(132, 72);\nconst r1 = rect(p1, 200, 151);\nkeepDistance(p1, r1.points[1], 200);';
+    const r = exec(code);
+    expect(solvedLiterals(r).map((m) => [m.was, m.text, m.changed, m.determined])).toEqual([[200, '200', false, true]]);
+    expect(writeBackEdits(r)).toEqual([]);
   });
 
   it('las coordenadas de un punto, con varias restricciones', () => {
     const code = 'const a = point(0, 0, { fixed: true });\nconst b = point(50, 10);\nkeepDistance(a, b, 100);\nkeepHorizontal(a, b);';
     const marks = solvedLiterals(exec(code));
-    expect(marks.map((m) => [m.was, m.value, m.why])).toEqual([
-      [50, 100, 'Lo cambian las restricciones de las líneas 3 y 4'],
-      [10, 0, 'Lo cambian las restricciones de las líneas 3 y 4'],
+    expect(marks.map((m) => [m.was, m.value, m.changed, m.why])).toEqual([
+      [50, 100, true, 'Lo fijan las restricciones de las líneas 3 y 4'],
+      [10, 0, true, 'Lo fijan las restricciones de las líneas 3 y 4'],
     ]);
-    // escribir lo resuelto quita las marcas
-    expect(solvedLiterals(exec(applyEdits(code, writeBackEdits(exec(code)))))).toEqual([]);
+    // escrito lo calculado, siguen marcadas pero ya coinciden
+    const after = solvedLiterals(exec(applyEdits(code, writeBackEdits(exec(code)))));
+    expect(after.map((m) => [m.was, m.changed, m.determined])).toEqual([[100, false, true], [0, false, true]]);
   });
 
-  it('sin cambios, sin marcas', () => {
-    expect(solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 50);'))).toEqual([]);
+  it('un número que cambia sin quedar fijado también se marca', () => {
+    // la diagonal cambia el ancho y el alto, pero les deja un grado de libertad
+    const marks = solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[0], r.points[2], 200);'));
+    expect(marks.map((m) => [m.was, m.changed, m.determined, m.why])).toEqual([
+      [100, true, false, 'Lo cambia keepDistance() de la línea 2'],
+      [50, true, false, 'Lo cambia keepDistance() de la línea 2'],
+    ]);
+  });
+
+  it('un número libre no se marca', () => {
+    const marks = solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[1], r.points[2], 50);'));
+    expect(marks.map((m) => [m.was, m.changed, m.determined])).toEqual([[50, false, true]]); // el ancho (100) no
   });
 });

@@ -34,12 +34,15 @@ function sketchPoints(run) {
 }
 
 /**
- * Números escritos en el código que el motor ha cambiado: las coordenadas de
- * los point(x, y) que se ejecutan una vez (en un bucle no hay un único valor)
- * y los números de las figuras (uno escrito es uno solo aunque se ejecute en un
- * bucle: docs/DISENO.md §4.3). [{ start, end, text (lo que se escribe), value,
- * was (lo escrito), why (qué restricciones lo cambian) }]. El editor los marca
- * y writeBackEdits los escribe.
+ * Números escritos en el código que mandan las restricciones: los que el motor
+ * ha cambiado y los que fijan del todo (no les queda ningún grado de libertad),
+ * aunque coincidan. Son las coordenadas de los point(x, y) que se ejecutan una
+ * vez (en un bucle no hay un único valor) y los números de las figuras (uno
+ * escrito es uno solo aunque se ejecute en un bucle: docs/DISENO.md §4.3).
+ * [{ start, end, text (el valor calculado, como se escribiría), value, was (lo
+ * escrito), changed (si no coinciden), determined (si lo fijan del todo), why
+ * (qué restricciones) }]. El editor los tacha con el valor calculado detrás y
+ * writeBackEdits escribe los que cambian.
  */
 export function solvedLiterals(run) {
   const sk = run.sketch;
@@ -47,35 +50,41 @@ export function solvedLiterals(run) {
   const count = new Map();
   for (const v of sk.vars) count.set(v.id, (count.get(v.id) || 0) + 1);
   const out = [];
-  const add = (node, value, why) => {
+  const add = (node, value, determined, keys, scalars) => {
     const text = formatNumber(value);
     const was = numericLiteral(node);
-    if (was === Number(text)) return;
+    const changed = was !== Number(text);
+    if (!changed && !determined) return;
     // a - 20 → a - (-5), no a --5
     const before = run.code ? run.code.slice(0, node.start).trimEnd().slice(-1) : '';
     const safe = text.startsWith('-') && (before === '-' || before === '+') ? '(' + text + ')' : text;
-    out.push({ start: node.start, end: node.end, text: safe, value: Number(text), was, why });
+    const why = governedBy(run, keys, scalars, determined ? 'fija' : 'cambia');
+    out.push({ start: node.start, end: node.end, text: safe, value: Number(text), was, changed, determined, why });
   };
   for (const v of sk.vars) {
     if (v.fixed || count.get(v.id) > 1) continue;
-    if (Math.abs(v.x - v.x0) < 0.005 && Math.abs(v.y - v.y0) < 0.005) continue;
+    const determined = v.dof === 0;
+    if (!determined && Math.abs(v.x - v.x0) < 0.005 && Math.abs(v.y - v.y0) < 0.005) continue;
     const node = run.calls.get(v.id);
     if (!node || node.arguments.length < 2) continue;
-    const why = governedBy(run, [v.key], [pointScalarKey(v.key, 'x'), pointScalarKey(v.key, 'y')]);
-    add(node.arguments[0], v.x, why);
-    add(node.arguments[1], v.y, why);
+    const scalars = [pointScalarKey(v.key, 'x'), pointScalarKey(v.key, 'y')];
+    add(node.arguments[0], v.x, determined, [v.key], scalars);
+    add(node.arguments[1], v.y, determined, [v.key], scalars);
   }
   for (const n of sk.numbers || []) {
     const node = run.nums && run.nums.get(n.k);
-    if (!node || Math.abs(n.x - n.x0) < 0.005) continue;
-    add(node, n.x, governedBy(run, [], [numberKey(n.k)]));
+    const determined = n.dof === 0;
+    if (!node || (!determined && Math.abs(n.x - n.x0) < 0.005)) continue;
+    add(node, n.x, determined, [], [numberKey(n.k)]);
   }
   return out;
 }
 
 /** Ediciones que escriben en el código los números que ha cambiado el motor (ver solvedLiterals). */
 export function writeBackEdits(run) {
-  return solvedLiterals(run).map(({ start, end, text }) => ({ start, end, text }));
+  return solvedLiterals(run)
+    .filter((m) => m.changed)
+    .map(({ start, end, text }) => ({ start, end, text }));
 }
 
 /**
@@ -83,7 +92,7 @@ export function writeBackEdits(run) {
  * un punto de figura que depende de él (scalars, claves de incógnitas del
  * motor). Texto para el editor.
  */
-function governedBy(run, keys, scalars) {
+function governedBy(run, keys, scalars, verb = 'cambia') {
   const sk = run.sketch;
   const moved = new Set(keys);
   for (const g of sk.consts || []) {
@@ -100,10 +109,10 @@ function governedBy(run, keys, scalars) {
     if (!lines.includes(line)) lines.push(line);
     if (node.callee.type === 'Identifier') fns.add(node.callee.name);
   }
-  if (!lines.length) return 'Lo ha cambiado el motor de restricciones';
-  if (lines.length === 1) return `Lo cambia ${[...fns][0] || 'una restricción'}() de la línea ${lines[0]}`;
+  if (!lines.length) return verb === 'fija' ? 'Lo fijan las restricciones' : 'Lo ha cambiado el motor de restricciones';
+  if (lines.length === 1) return `Lo ${verb} ${[...fns][0] || 'una restricción'}() de la línea ${lines[0]}`;
   const ls = lines.sort((x, y) => x - y);
-  return `Lo cambian las restricciones de las líneas ${ls.slice(0, -1).join(', ')} y ${ls[ls.length - 1]}`;
+  return `Lo ${verb}n las restricciones de las líneas ${ls.slice(0, -1).join(', ')} y ${ls[ls.length - 1]}`;
 }
 
 /**

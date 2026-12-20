@@ -91,10 +91,10 @@ const model = editor.getModel();
 const selectionDecos = editor.createDecorationsCollection();
 
 // ---- números que ha cambiado el motor -------------------------------------------
-// Si una restricción cambia un número escrito (el ancho de un rect, la x de un
-// point), el editor lo marca con el valor resuelto y dice qué restricción lo
-// cambia: el código no queda con un valor que no se ve en el dibujo sin que se
-// note (docs/DISENO.md §4.3). Se escribe con la acción rápida (Ctrl+.) o con
+// Si las restricciones mandan sobre un número escrito (el ancho de un rect, la x
+// de un point) porque lo cambian o lo fijan del todo, el editor lo tacha, pone
+// detrás el valor calculado y dice qué restricción manda: cambiarlo ahí no
+// tendría efecto (docs/DISENO.md §4.3). Se escribe con la acción rápida (Ctrl+.) o con
 // «Escribir los valores resueltos» del menú del editor.
 let solvedIds = []; // decoraciones del modelo, en el mismo orden que solvedMarks
 let solvedMarks = [];
@@ -112,7 +112,7 @@ function markSolved(run) {
         options: {
           inlineClassName: 'solved-literal',
           after: { content: ` → ${m.text}`, inlineClassName: 'solved-after' },
-          hoverMessage: { value: `**Valor resuelto: ${m.text}.** ${m.why}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).` },
+          hoverMessage: { value: solvedHover(m) },
           stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
         },
       };
@@ -120,12 +120,18 @@ function markSolved(run) {
   );
 }
 
-/** Ediciones que escriben los valores resueltos donde están ahora las marcas (i: solo esa). */
+function solvedHover(m) {
+  const head = `**Vale ${m.text}.** ${m.why}`;
+  if (!m.changed) return `${head}: cambiarlo aquí no tiene efecto; cambia la restricción.`;
+  return `${head}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).`;
+}
+
+/** Ediciones que escriben los valores calculados que no coinciden, donde están ahora las marcas (i: solo esa). */
 function solvedEdits(i = null) {
   const out = [];
   solvedIds.forEach((id, k) => {
     const r = model.getDecorationRange(id);
-    if (!r || (i != null && k !== i)) return;
+    if (!r || !solvedMarks[k].changed || (i != null && k !== i)) return;
     out.push({ start: model.getOffsetAt(r.getStartPosition()), end: model.getOffsetAt(r.getEndPosition()), text: solvedMarks[k].text });
   });
   return out;
@@ -146,9 +152,9 @@ monaco.languages.registerCodeActionProvider('javascript', {
     const cmd = (title, args) => ({ title, kind: 'quickfix', isPreferred: args.length === 1, command: { id: writeSolvedCmd, title, arguments: args } });
     solvedIds.forEach((id, k) => {
       const r = model.getDecorationRange(id);
-      if (r && monaco.Range.areIntersectingOrTouching(r, range)) actions.push(cmd(`Escribir el valor resuelto (${solvedMarks[k].text})`, [k]));
+      if (r && solvedMarks[k].changed && monaco.Range.areIntersectingOrTouching(r, range)) actions.push(cmd(`Escribir el valor resuelto (${solvedMarks[k].text})`, [k]));
     });
-    if (actions.length && solvedIds.length > 1) actions.push(cmd('Escribir todos los valores resueltos', []));
+    if (actions.length && solvedMarks.filter((x) => x.changed).length > 1) actions.push(cmd('Escribir todos los valores resueltos', []));
     return { actions, dispose() {} };
   },
 });

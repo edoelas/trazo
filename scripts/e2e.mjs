@@ -1462,7 +1462,7 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
-// un número que ha cambiado una restricción: el editor lo marca con el valor resuelto
+// un número que mandan las restricciones: el editor lo tacha con el valor calculado detrás
 {
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);\n'));
@@ -1484,7 +1484,8 @@ await page.waitForTimeout(100);
   await settle();
   await settle();
   ok((await code()).includes('const r1 = rect(p1, 200, 151);'), 'la acción rápida escribe el valor resuelto en el código');
-  ok((await page.$$('.monaco-editor .solved-after')).length === 0, 'y la marca desaparece');
+  const struck2 = await page.$$eval('.monaco-editor .solved-literal', (es) => es.map((e) => e.textContent));
+  ok(struck2.join() === '200', `escrito, sigue tachado porque lo fija la restricción (${struck2})`);
   // la acción del menú escribe todos
   await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);\nkeepDistance(r1.points[1], r1.points[2], 90);\n'));
   await settle();
