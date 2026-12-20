@@ -17,7 +17,8 @@
 
 import * as walk from 'acorn-walk';
 import { apply } from './scene.js';
-import { solveSketch, refKeys, movingKeys, figurePointKey } from './solver.js';
+import { solveSketch, movingKeys, figurePointKey } from './solver.js';
+import { refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { signedDistance } from './geom.js';
@@ -630,24 +631,11 @@ function overdefines(kind, picks, run) {
   else refs = [L(A.e), L(B.e)];
   const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed }));
   for (const p of pts) if (p.gkey && !vars.some((v) => v.key === p.gkey)) vars.push({ key: p.gkey, x: p.x, y: p.y, fixed: true });
-  const pos = new Map(vars.map((v) => [v.key, v]));
-  const at = (k) => pos.get(k);
-  // el valor que tiene ahora (se cumple: el motor no mueve nada)
-  let value;
-  if (kind === 'angle') {
-    const u = [at(refs[0].b).x - at(refs[0].a).x, at(refs[0].b).y - at(refs[0].a).y];
-    const v = [at(refs[1].b).x - at(refs[1].a).x, at(refs[1].b).y - at(refs[1].a).y];
-    value = (Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]) * 180) / Math.PI;
-  } else if (kind === 'distance') value = Math.hypot(at(refs[1].key).x - at(refs[0].key).x, at(refs[1].key).y - at(refs[0].key).y);
-  else {
-    const l = refs[1].type === 'l' && refs[0].type === 'p' ? refs[1] : refs[0];
-    const a = at(l.a);
-    const b = at(l.b);
-    const q = refs[0].type === 'p' ? at(refs[0].key) : { x: (at(refs[1].a).x + at(refs[1].b).x) / 2, y: (at(refs[1].a).y + at(refs[1].b).y) / 2 };
-    value = Math.abs(signedDistance(a.x, a.y, b.x, b.y, q.x, q.y));
-  }
-  const existing = sk.constraints.filter((c) => !c.driven).map((c) => ({ kind: c.kind, refs: c.refs, value: c.value }));
+  const pos = new Map(vars.map((v) => [v.key, [v.x, v.y]]));
   const solverKind = kind === 'angle' ? 'angle' : 'distance';
+  // el valor que tiene ahora (se cumple: el motor no mueve nada)
+  const value = kindMeasure({ kind: solverKind, refs }, (k) => pos.get(k));
+  const existing = sk.constraints.filter((c) => !c.driven).map((c) => ({ kind: c.kind, refs: c.refs, value: c.value }));
   const before = solveSketch(vars, existing).total;
   const after = solveSketch(vars, [...existing, { kind: solverKind, refs, value }]).total;
   if (before == null || after == null) return false;

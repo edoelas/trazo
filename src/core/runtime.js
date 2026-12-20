@@ -16,7 +16,8 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, refKeys, movingKeys, freePointKey, figurePointKey } from './solver.js';
+import { solveSketch, movingKeys, freePointKey, figurePointKey } from './solver.js';
+import { refKeys } from './kinds.js';
 import { figureShape, FIGURE_LIMIT } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 

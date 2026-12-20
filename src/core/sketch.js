@@ -9,45 +9,10 @@
 //     cada una, para el visor.
 
 import { apply } from './scene.js';
-import { refKeys, constraintKey } from './solver.js';
-import { signedDistance } from './geom.js';
+import { constraintKey } from './solver.js';
+import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { formatNumber, numericLiteral, lineOf } from './edits.js';
 
-const KEEP_LABEL = {
-  coincident: 'Coincidentes',
-  horizontal: 'Horizontal',
-  vertical: 'Vertical',
-  distance: 'Distancia',
-  angle: 'Ángulo',
-  parallel: 'Paralelas',
-  perpendicular: 'Perpendiculares',
-  onLine: 'Sobre la recta',
-  onCircle: 'Sobre la circunferencia',
-  equal: 'Misma longitud',
-  tangent: 'Tangente',
-  concentric: 'Concéntricas',
-  midpoint: 'Punto medio',
-  symmetric: 'Simétricos',
-};
-// icono de cada restricción (src/icons.js)
-const KEEP_ICON = {
-  coincident: 'consCoincident',
-  horizontal: 'consHorizontal',
-  vertical: 'consVertical',
-  distance: 'consDistance',
-  angle: 'consAngle',
-  parallel: 'consParallel',
-  perpendicular: 'consPerpendicular',
-  onLine: 'consOnline',
-  onCircle: 'consOnCircle',
-  equal: 'consEqual',
-  tangent: 'consTangent',
-  concentric: 'consConcentric',
-  midpoint: 'consMidpoint',
-  symmetric: 'consSymmetric',
-};
-// argumento numérico (el valor) de cada restricción en su llamada
-const VALUE_ARG = { distance: 2, angle: 2 };
 
 /**
  * Posición en el documento de cada punto del boceto: los libres (point) y los
@@ -114,44 +79,6 @@ function refLabel(run, r) {
   return '?';
 }
 
-/**
- * Medida actual de una distancia o un ángulo (en las coordenadas en que se
- * escriben los puntos, como el valor de keepDistance / keepAngle). Para las
- * cotas de referencia (measureDistance / measureAngle). null si falta un punto.
- */
-function measure(c, pts) {
-  const P = (k) => pts.get(k)?.v;
-  const R = c.refs;
-  const line = (r) => {
-    const a = P(r.a);
-    const b = P(r.b);
-    return a && b ? { a, b, ux: b.x - a.x, uy: b.y - a.y } : null;
-  };
-  const dist = (p, l) => Math.abs(signedDistance(l.a.x, l.a.y, l.b.x, l.b.y, p.x, p.y));
-  if (c.kind === 'angle') {
-    const u = line(R[0]);
-    const v = line(R[1]);
-    if (!u || !v) return null;
-    return (Math.atan2(u.ux * v.uy - u.uy * v.ux, u.ux * v.ux + u.uy * v.uy) * 180) / Math.PI;
-  }
-  if (R[0].type === 'l') {
-    const l = line(R[0]);
-    const a = P(R[1].a);
-    const b = P(R[1].b);
-    return l && a && b ? dist({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, l) : null;
-  }
-  const p = P(R[0].key);
-  if (!p) return null;
-  if (R[1].type === 'l') {
-    const l = line(R[1]);
-    return l ? dist(p, l) : null;
-  }
-  const q = P(R[1].key);
-  return q ? Math.hypot(q.x - p.x, q.y - p.y) : null;
-}
-
-const DRIVING_FN = { distance: 'keepDistance', angle: 'keepAngle' };
-const DRIVEN_FN = { distance: 'measureDistance', angle: 'measureAngle' };
 
 /**
  * Las restricciones de la ejecución: [{ key, index, kind, label, icon, text
@@ -174,17 +101,21 @@ export function constraintList(run) {
     let reason = null;
     let drivenEdit = null;
     let value = c.value;
-    const argNode = !c.driven && VALUE_ARG[c.kind] != null && node ? node.arguments[VALUE_ARG[c.kind]] : null;
+    const kind = CONSTRAINT_KINDS[c.kind];
+    const argNode = !c.driven && kind?.valueArg != null && node ? node.arguments[kind.valueArg] : null;
     if (c.driven) {
-      value = measure(c, pts);
+      value = kindMeasure(c, (k) => {
+        const v = pts.get(k)?.v;
+        return v ? [v.x, v.y] : null;
+      });
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
     if (c.pending) reason = c.pending;
-    if (DRIVING_FN[c.kind] && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
+    if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
       const args = node.arguments;
       drivenEdit = c.driven
-        ? () => (value == null ? [] : [{ start: node.callee.start, end: node.callee.end, text: DRIVING_FN[c.kind] }, { start: args[1].end, end: args[1].end, text: `, ${formatNumber(Math.round(value * 100) / 100)}` }])
-        : () => [{ start: node.callee.start, end: node.callee.end, text: DRIVEN_FN[c.kind] }, { start: args[1].end, end: args[args.length - 1].end, text: '' }];
+        ? () => (value == null ? [] : [{ start: node.callee.start, end: node.callee.end, text: kind.fn }, { start: args[1].end, end: args[1].end, text: `, ${formatNumber(Math.round(value * 100) / 100)}` }])
+        : () => [{ start: node.callee.start, end: node.callee.end, text: kind.measureFn }, { start: args[1].end, end: args[args.length - 1].end, text: '' }];
     }
     if (argNode) {
       const lit = numericLiteral(argNode);
@@ -198,8 +129,8 @@ export function constraintList(run) {
       key: constraintKey(c),
       index,
       kind: c.kind,
-      label: (KEEP_LABEL[c.kind] || c.kind) + (c.driven ? ' (referencia)' : ''),
-      icon: KEEP_ICON[c.kind] || 'constrain',
+      label: (kind?.label || c.kind) + (c.driven ? ' (referencia)' : ''),
+      icon: kind?.icon || 'constrain',
       text,
       names: c.refs.map((r) => refLabel(run, r)).join(' · '),
       line: node ? lineOf(node) : null,

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
-import { refKeys, movingKeys, freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
+import { movingKeys, freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
+import { refKeys } from '../src/core/kinds.js';
 import FONTS from '../src/fonts/metrics.json';
 
 function exec(code, pin = []) {

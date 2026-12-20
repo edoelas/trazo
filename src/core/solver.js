@@ -11,7 +11,7 @@
 // Las ecuaciones de cada tipo de restricción están en kinds.js. También va en
 // el Worker de blob (worker-source.js), con geom.js y kinds.js delante.
 
-import { kindInit, kindResiduals } from './kinds.js';
+import { kindInit, kindResiduals, refKeys } from './kinds.js';
 
 // ---- claves: el único sitio que sabe cómo se escriben --------------------------
 
@@ -25,21 +25,6 @@ export const figurePointKey = (op, i) => `g${op}.${i}`;
 export const constraintKey = (c) => `${c.id}:${c.n}`;
 
 const SOLVER_TOL = 1e-3; // por encima, la restricción no se cumple (px o grados·px)
-
-/**
- * Claves de los puntos que usa una restricción, en orden: un punto ('p'), los dos
- * de un lado ('l'), el centro de una circunferencia ('c'). Es la única definición:
- * la usan el motor, el runtime y la interfaz.
- */
-export function refKeys(c) {
-  const out = [];
-  for (const r of c.refs) {
-    if (r.type === 'p') out.push(r.key);
-    else if (r.type === 'l') out.push(r.a, r.b);
-    else if (r.type === 'c') out.push(r.c);
-  }
-  return out;
-}
 
 /**
  * Claves de los puntos libres que mueven las restricciones: los no fijos que usa

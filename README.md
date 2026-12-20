@@ -720,7 +720,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/program.js`, `src/std/` | Biblioteca estándar: se instrumenta una vez (nodos marcados `__lib`) y se une al código del usuario; sitúa sus errores en la línea del usuario. |
 | `src/core/constraints.js` | Restricciones desde el visor: qué relaciones caben y cómo se escriben (o quitan) las líneas `keep…()`. |
 | `src/core/solver.js` | Motor de restricciones: resuelve el boceto, detecta conflictos y cuenta grados de libertad. |
-| `src/core/kinds.js` | Una ficha por tipo de restricción del motor: sus ecuaciones y lo que se fija al empezar (de qué lado estaba…). El motor solo recorre las fichas. |
+| `src/core/kinds.js` | Una ficha por tipo de restricción del motor: sus ecuaciones, lo que se fija al empezar (de qué lado estaba…), su etiqueta, su icono, la función que la escribe y, en las cotas, cómo se mide. El motor y la lista de restricciones solo recorren las fichas. |
 | `src/core/geom.js` | Geometría básica común (distancia con signo a una recta…), sin dependencias: la usan el motor, el runtime y la interfaz, para que todos midan igual. |
 | `src/core/sketch.js` | Lista de restricciones, cotas, marcas para el visor y escritura de las posiciones resueltas en los `point(x, y)`. |
 | `src/core/guidelines.js` | Líneas guía (`guideX` / `guideY`): dónde se inserta una nueva, qué literal cambia al moverla y qué sentencia se borra al quitarla. |
