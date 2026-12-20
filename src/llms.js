@@ -61,6 +61,7 @@ const README_SECTIONS = [
   { title: 'La API: un núcleo mínimo' },
   { title: 'Biblioteca estándar' },
   { title: 'Geometría de construcción', skip: ['Restricciones desde el visor'] },
+  { title: 'Operaciones booleanas' },
   { title: 'Texto' },
   { title: 'Límites actuales' },
 ];

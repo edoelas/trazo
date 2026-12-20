@@ -40,6 +40,10 @@ interface Circle { readonly kind: 'circle'; readonly c: PointLike; readonly r: n
 interface FigureSide { readonly kind: 'segment' | 'curve'; readonly a: Point; readonly b: Point }
 /** Lo que se dibuja con un trazo: sus puntos (el inicio y el final de cada tramo, en orden) y sus lados (del punto i al i + 1, y en uno cerrado, del último al primero). Sirven para restricciones y cotas: keepDistance(r.points[0], r.points[3], 80), keepHorizontal(r.sides[0]). */
 interface Figure { readonly kind: 'figure'; readonly closed: boolean; readonly points: Point[]; readonly sides: FigureSide[] }
+/** Resultado de una operación booleana: sus piezas, cada una una figura (un contorno exterior y sus agujeros). Cuántas hay puede cambiar al mover las entradas: recórrelas con for (const p of u.pieces). Se puede volver a combinar entero: subtract(u, c). */
+interface Pieces { readonly kind: 'pieces'; readonly pieces: Figure[] }
+/** Lo que combinan las operaciones booleanas: una figura cerrada (rect, circle, polygon, close()…) o el resultado de otra booleana. */
+type Shape = Figure | Circle | Pieces;
 
 /** Caja de un texto: [x, y, ancho, alto] o {x, y, w, h}. Ancho o alto null: automático. Un punto: texto sin caja. */
 type TextBoxLike = [number, number, number | null, number | null] | { x: number; y: number; w?: number | null; h?: number | null } | PointLike;
@@ -194,6 +198,37 @@ declare function curveTo(c1: PointLike, c2: PointLike, p: PointLike): void;
 declare function end(estilo?: Style): Figure;
 /** Cierra el trazo volviendo al inicio: una forma (triángulo, polígono, círculo…). Devuelve la figura (sus puntos y sus lados). */
 declare function close(estilo?: Style): Figure;
+
+// ## Operaciones booleanas
+// Combinan figuras cerradas. Las entradas pasan a construcción (no se pintan,
+// pero se ven con H, se eligen y se restringen) y el resultado se recalcula al
+// moverlas. El resultado son sus piezas: una figura por pieza separada; un
+// agujero es parte de su pieza. El estilo es el de la línea de la booleana, o
+// el suyo como último argumento. Los textos no se combinan.
+/**
+ * Unión: lo que cubre alguna de las figuras.
+ * @example
+ * const u = union(rect([0, 0], 100, 60), circle([100, 30], 30));
+ */
+declare function union(...figuras: (Shape | Style)[]): Pieces;
+/**
+ * Resta: la primera figura menos todas las demás.
+ * @example
+ * const placa = subtract(rect([0, 0], 120, 80), circle([60, 40], 15));
+ */
+declare function subtract(...figuras: (Shape | Style)[]): Pieces;
+/**
+ * Intersección: lo que cubren todas las figuras a la vez.
+ * @example
+ * const lente = intersection(circle([0, 0], 50), circle([60, 0], 50));
+ */
+declare function intersection(...figuras: (Shape | Style)[]): Pieces;
+/**
+ * Exclusión: lo que cubre un número impar de figuras (lo solapado se quita).
+ * @example
+ * exclude(rect([0, 0], 100, 100), rect([50, 50], 100, 100));
+ */
+declare function exclude(...figuras: (Shape | Style)[]): Pieces;
 
 // ## Puntos
 /** Crea un punto con nombre. Si x e y son números escritos tal cual, se puede arrastrar en el visor. Es un punto libre: el motor de restricciones lo mueve para cumplir las keep…() (sus números son la posición de partida). Con { fixed: true } queda fijo: no se arrastra ni lo mueven las restricciones. */

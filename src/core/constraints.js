@@ -269,6 +269,7 @@ export function candidates(run, { guides = false } = {}) {
     }
     if (item.kind !== 'path') continue;
     if (item.lib && !callNode) continue;
+    if (item.boolean) continue; // piezas de una booleana: se restringen sus entradas (los cruces, más adelante)
     // geometría del trazo: el inicio y el final de cada tramo, y los lados rectos
     const verts = [];
     const types = [];

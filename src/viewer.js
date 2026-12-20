@@ -349,7 +349,7 @@ export class Viewer {
     // si no los hay, los puntos de la forma
     const spec = this.cb.specHandles ? this.cb.specHandles(sel) : [];
     if (spec.length) spec.forEach((h) => out.push(this._specHandle(sel, h)));
-    else if (sel.kind !== 'point') sel.anchors.forEach((_, k) => out.push(this._handle(sel, k, false)));
+    else if (sel.kind !== 'point') sel.anchors.forEach((a, k) => !a.calc && out.push(this._handle(sel, k, false)));
     return out;
   }
 

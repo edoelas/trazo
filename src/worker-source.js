@@ -13,6 +13,8 @@ import kindsSource from './core/kinds.js?raw';
 import solverSource from './core/solver.js?raw';
 import figureSource from './core/figure.js?raw';
 import runtimeSource from './core/runtime.js?raw';
+import pathBoolSource from 'path-bool/dist/path-bool.js?raw';
+import booleanSource from './core/boolean.js?raw';
 import { wrapperSource, libLines } from './core/runtime.js';
 
 export const WORKER_MODULES = [
@@ -24,16 +26,32 @@ export const WORKER_MODULES = [
   ['runtime.js', runtimeSource],
 ];
 
-/** El módulo sin import ni export (solo admite «import … from '…';» y «export function/const/class»). */
+/** El módulo sin import ni export (solo admite «import … from '…';», «export function/const/class» y «export { … };»). */
 export function classic(src) {
-  return src.replace(/^import [^;]*;\r?$/gm, '').replace(/^export\s+/gm, '');
+  return src
+    .replace(/^import [^;]*;\r?$/gm, '')
+    .replace(/^export\s*\{[^}]*\};?\r?$/gm, '')
+    .replace(/^\/\/# sourceMappingURL=.*$/gm, '')
+    .replace(/^export\s+/gm, '');
+}
+
+/** El módulo en su propio ámbito: solo salen los nombres que exporta (así no pisa los del núcleo). */
+export function scoped(src, names) {
+  const list = names.join(', ');
+  return `const { ${list} } = (() => {\n${classic(src)}\nreturn { ${list} };\n})();`;
 }
 
 export const RUNTIME_CLASSIC = WORKER_MODULES.map(([, src]) => classic(src)).join('\n');
 
+// Las booleanas (path-bool, unos 170 KB, y boolean.js): cada una en su ámbito, y
+// solo cuando el código las usa (el Worker de blob se crea en cada ejecución)
+export const BOOLEAN_CLASSIC = [scoped(pathBoolSource, ['PathBoolean', 'PathBooleanOperation', 'FillRule']), scoped(booleanSource, ['booleanOp'])].join('\n');
+const USES_BOOLEANS = /\b(union|subtract|intersection|exclude)\b/;
+
 /** Código completo del Worker: el núcleo, el código del usuario envuelto y el mensaje de vuelta. */
 export function blobWorkerSource(names, code, lib, userStart) {
-  const pre = `${RUNTIME_CLASSIC}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars, numArgs: __ev.data.numArgs }, \n`;
+  const core = USES_BOOLEANS.test(code) || USES_BOOLEANS.test(lib) ? `${RUNTIME_CLASSIC}\n${BOOLEAN_CLASSIC}` : RUNTIME_CLASSIC;
+  const pre = `${core}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars, numArgs: __ev.data.numArgs }, \n`;
   const lineOffset = pre.split('\n').length - 1 + libLines(lib);
   return (
     pre +

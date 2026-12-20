@@ -17,7 +17,7 @@ npm run e2e:mobile   # la misma, en un teléfono emulado (táctil)
 
 ## La API: un núcleo mínimo
 
-El núcleo tiene solo 24 órdenes (más las restricciones). Todo lo de uso frecuente (círculos,
+El núcleo tiene solo 28 órdenes (más las restricciones). Todo lo de uso frecuente (círculos,
 rectángulos, colores, interpolación…) está en la **biblioteca estándar**,
 escrita encima de ellas (ver más abajo).
 
@@ -28,6 +28,7 @@ escrita encima de ellas (ver más abajo).
 | Estado y transformación | `push()`, `pop()`, `translate(x, y)`, `rotate(grados)`, `scale(sx, sy)` |
 | Puntos | `point(x, y)`: punto con nombre que se puede arrastrar |
 | Trazos | `begin(p)`, `lineTo(p)`, `curveTo(c1, c2, p)`, `end(estilo)`, `close(estilo)` |
+| Operaciones booleanas | `union(…)`, `subtract(…)`, `intersection(…)`, `exclude(…)` (ver [Operaciones booleanas](#operaciones-booleanas)) |
 | Texto | `textBox(caja, texto, opciones)`, `measureText(caja, texto, opciones)`, `font(opciones)` (ver [Texto](#texto)) |
 
 Del propio JavaScript: `Math.random()` tiene semilla (cada ejecución da el
@@ -444,6 +445,42 @@ generados. Sus números también aparecen como cotas y en Detalles.
   dentro de un `scale(2)`, una distancia de 50 se ve como 100.
 - Todavía no hay radios variables: la tangencia mueve los centros y los lados,
   no el radio.
+
+## Operaciones booleanas
+
+`union`, `subtract`, `intersection` y `exclude` combinan figuras cerradas:
+
+```js
+const placa = rect([0, 0], 120, 80);
+const taladro = circle([60, 40], 15);
+const u = subtract(placa, taladro, { fill: "#f2cc8f" });
+```
+
+- **Las entradas pasan a construcción.** `placa` y `taladro` ya no se pintan,
+  pero siguen ahí: se ven en discontinua con «Ver construcción» (H), se eligen,
+  se arrastran y se restringen, y el resultado se recalcula. Las restricciones
+  se escriben sobre las entradas, que tienen un nombre fijo en el código.
+- **El resultado son sus piezas**: `{ kind: 'pieces', pieces: [figura, …] }`.
+  Cada pieza separada es una figura y un objeto en el visor (en el árbol,
+  «Resta · pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
+  solo se tocan en un punto son piezas separadas. Cuántas hay puede cambiar al
+  mover las entradas, así que se recorren: `for (const p of u.pieces)`.
+- **Se encadenan**: el resultado entero es entrada de otra booleana,
+  `subtract(union(a, b), c)`.
+- `subtract(a, b, c)` es `a` menos todas las demás; `exclude` deja lo que
+  cubre un número impar de figuras.
+- **Estilo**: el global en la línea de la booleana, o el suyo como último
+  argumento. Todas las piezas lo comparten; «Solo este objeto» lo escribe en
+  la llamada a la booleana. Las entradas conservan el suyo.
+- Las figuras pueden tener transformaciones distintas: se combinan en las
+  coordenadas de la llamada a la booleana.
+- Se combinan las figuras cerradas que devuelven las funciones de dibujo
+  (`rect`, `circle`, `polygon`, `close()`…, también las tuyas). Los
+  textos y las líneas abiertas dan error.
+- Las curvas se conservan exactas (no se aproximan con polígonos). Lo calcula
+  [path-bool](https://github.com/r-flash/PathBool.js).
+- Todavía no se restringen los puntos del resultado (los cruces entre las
+  figuras): se restringen las entradas.
 
 ## Texto
 

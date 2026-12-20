@@ -150,7 +150,7 @@ export function isFixedPoint(call) {
  */
 export function resolveAnchor(anchor, run) {
   const { trace, calls } = run;
-  if (anchor.calc) throw new EditNotPossible('Este punto lo calcula la figura: se mueve cambiando aquello de lo que sale');
+  if (anchor.calc) throw new EditNotPossible('Este punto lo calcula la figura: se mueve cambiando aquello de lo que sale (las figuras de entrada de una booleana se ven con H)');
   // 1) El punto viene de point(x, y): se editan sus argumentos.
   if (anchor.ref != null) {
     const pointOp = trace[anchor.ref];
@@ -259,10 +259,19 @@ function optsTarget(entry, run) {
   return t;
 }
 
+/** ¿Recibe estilo propio la acción? (end, close, textBox y las piezas de una booleana) */
+const hasOpts = (entry) => entry.op in SHAPE_OPTS_INDEX || (entry.op === 'shape' && !!entry.data && !!entry.data.boolean);
+
+/** Posición del estilo en la llamada: en una booleana, el último argumento (o detrás de las figuras). */
+function optsIndex(entry, call) {
+  if (entry.op !== 'shape') return SHAPE_OPTS_INDEX[entry.op];
+  return entry.data.styled ? call.arguments.length - 1 : call.arguments.length;
+}
+
 function optsTargetRaw(entry, run) {
   const call = run.calls.get(entry.loc);
   if (!call) throw new EditNotPossible('no se encuentra la llamada en el código');
-  const idx = SHAPE_OPTS_INDEX[entry.op];
+  const idx = optsIndex(entry, call);
   const args = call.arguments;
   if (args.some((a) => a.type === 'SpreadElement')) throw new EditNotPossible('la llamada usa "...": no se puede editar el estilo');
   if (args.length < idx) throw new EditNotPossible(`a ${entry.op}() le faltan argumentos`);
@@ -330,7 +339,7 @@ export function setStyleAtOrigin(item, prop, value, run) {
 export function setStyleLocal(item, prop, value, run) {
   const op = run.trace[item.from.create];
   if (item.kind === 'background') return setStyleAtOrigin(item, prop, value, run);
-  if (!(op.op in SHAPE_OPTS_INDEX)) throw new EditNotPossible('Este objeto no admite estilo propio');
+  if (!hasOpts(op)) throw new EditNotPossible('Este objeto no admite estilo propio');
   return setOptsProperty(optsTarget(op, run), prop, value, run.code);
 }
 
@@ -342,8 +351,12 @@ export function setStyleLocal(item, prop, value, run) {
  */
 export function constructionEdits(item, on, run) {
   if (item.kind !== 'path') throw new EditNotPossible(item.kind === 'text' ? 'Los textos no pueden ser de construcción: siempre se pintan' : 'Solo las figuras pasan a construcción');
+  if (item.consumedBy != null) {
+    const call = run.calls.get(run.trace[item.consumedBy].loc);
+    throw new EditNotPossible(`Es una entrada de ${call ? `${call.callee.name}() (línea ${lineOf(call)})` : 'una operación booleana'}: es de construcción mientras la use`);
+  }
   const op = run.trace[item.from.create];
-  if (!(op.op in SHAPE_OPTS_INDEX)) throw new EditNotPossible('Este objeto no admite estilo propio');
+  if (!hasOpts(op)) throw new EditNotPossible('Este objeto no admite estilo propio');
   const t = optsTarget(op, run);
   const f = item.from.construction;
   const prop = !on && t.obj && f && f.via === 'opts' ? t.obj.properties.find((p) => propKey(p) === 'construction') : null;

@@ -20,6 +20,10 @@
 // hojas: su interior no se muestra.
 
 const CALL_LABEL = {
+  union: 'Unión',
+  subtract: 'Resta',
+  intersection: 'Intersección',
+  exclude: 'Exclusión',
   circle: 'Circunferencia',
   ellipse: 'Elipse',
   rect: 'Rectángulo',
@@ -67,6 +71,8 @@ function itemInfo(item, run) {
   if (item.kind === 'path') label = item.closed ? 'Forma' : 'Trazo';
   if (fn && CALL_LABEL[fn]) label = CALL_LABEL[fn];
   else if (fn && item.lib) label = `${fn}()`;
+  // una booleana con varias piezas: cada pieza es un objeto
+  if (item.boolean && item.pieces > 1) label += ` · pieza ${item.piece + 1} de ${item.pieces}`;
   const icon =
     item.kind === 'text' ? 'textT' : item.kind === 'point' ? 'point' : item.kind === 'background' ? 'paint' : fn === 'circle' || fn === 'ellipse' ? 'circle' : fn === 'rect' || fn === 'rectCenter' ? 'rectSharp' : fn === 'roundRect' ? 'rectRound' : fn === 'line' || fn === 'segment' ? 'line' : item.closed ? 'polygon' : 'bezier';
   return {

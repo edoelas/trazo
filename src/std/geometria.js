@@ -83,8 +83,7 @@ function circleThrough(a, b, c, estilo) {
   const s2 = s.x * s.x + s.y * s.y;
   const centro = point((p2 * (q.y - s.y) + q2 * (s.y - p.y) + s2 * (p.y - q.y)) / d, (p2 * (s.x - q.x) + q2 * (p.x - s.x) + s2 * (q.x - p.x)) / d);
   const r = Math.hypot(p.x - centro.x, p.y - centro.y);
-  ellipse(centro, r, r, estilo);
-  return { kind: 'circle', c: centro, r };
+  return _figura({ kind: 'circle', c: centro, r }, ellipse(centro, r, r, estilo));
 }
 
 /**

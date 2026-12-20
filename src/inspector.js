@@ -322,7 +322,8 @@ export class Inspector {
     const creator = chain[chain.length - 1];
     const creatorText = item.lib ? `${libCall?.callee.name}()` : `${item.op}()`;
     // «Pasar a construcción / a trazo»: cualquier figura con estilo propio escribible
-    const conv = item.kind === 'path' && localTarget(item, run) ? { id: item.id, on: !item.construction } : null;
+    // (las entradas de una booleana no: son de construcción mientras la booleana las use)
+    const conv = item.kind === 'path' && item.consumedBy == null && localTarget(item, run) ? { id: item.id, on: !item.construction } : null;
     this.origin = [
       { text: `${creatorText} · línea ${L(creator)}`, line: L(creator) },
       ...chain

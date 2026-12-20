@@ -323,24 +323,39 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 
 ### 4.5 Operaciones booleanas
 
-[Decidido, sin implementar]
-- **Las entradas se marcan después de pintadas.** En
+- [Vigente] **Las entradas se marcan después de pintadas.** En
   `const a = rect(…); union(a, b)`, `a` ya se pintó al crearse. La figura
-  recuerda la acción que la creó y la booleana añade a la traza una orden «pasan
-  a construcción» con sus entradas, que la escena aplica al montarse. Es
-  interna: no se expone como función. Descartado: obligar a escribir las
+  recuerda la acción que la creó y su trazo completo (`__geo`, oculto) y la
+  booleana añade a la traza una orden interna `consumed` con sus entradas, que
+  la escena aplica al montarse (`construction` y `consumedBy`). Mientras la
+  booleana la use, una entrada no puede «Pasar a trazo». Descartado: obligar a escribir las
   entradas con `{ construction: true }` (largo, y si se olvida se pinta dos
   veces) y que las booleanas reciban descripciones de figuras sin pintar
   (cambiaría la biblioteca entera).
-- Una booleana (`union`, `subtract`, `intersection`, `exclude`) es **una función más**: recibe
-  figuras y devuelve una figura nueva cuyo trazo se calcula.
-- **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
+- [Vigente] Una booleana (`union`, `subtract`, `intersection`, `exclude`) es
+  **una orden del núcleo** (necesita el trazo completo y la transformación de
+  cada figura, que solo conoce la ejecución): recibe figuras cerradas o
+  resultados de otras booleanas y, al final, el estilo. Las figuras se pasan a
+  las coordenadas de la llamada. Los textos y las líneas abiertas son un error.
+- [Vigente] **Devuelve sus piezas**: `{ kind: 'pieces', pieces: [figura, …] }`,
+  siempre, haya una o varias. El número de piezas puede cambiar al arrastrar
+  (un corte que a veces parte la figura en dos), y así el código no se rompe:
+  `u.pieces[i]`, `for (const p of u.pieces)`, y `u` entero se vuelve a
+  combinar. Deja sitio para lo que es del resultado entero (los cruces).
+  Descartado: una lista de figuras (obliga a `[0]` en el caso habitual y no
+  hay dónde poner los datos del resultado) y una figura o una lista según
+  cuántas piezas haya (el código se rompería al arrastrar).
+- [Vigente] Cada pieza es una acción `shape` de la traza (una figura de varios
+  contornos, §4.2) y un objeto en la escena, con el estilo de la llamada. «Solo
+  este objeto» escribe el estilo en la llamada a la booleana (su último
+  argumento). Las piezas todavía no son candidatas para restringir.
+- [Vigente] **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
   geometría sigue ahí, se puede elegir y restringir, y el motor puede moverla.
   El resultado se recalcula en cada ejecución.
-- **Las restricciones apuntan a las entradas**, que tienen un nombre fijo en el
+- [Vigente] **Las restricciones apuntan a las entradas**, que tienen un nombre fijo en el
   código. Así se evita el problema clásico de los CAD de que las referencias
   cambien cuando cambia el resultado.
-- Los vértices del resultado que nacen del cruce de dos aristas se identifican
+- [Decidido, sin implementar] Los vértices del resultado que nacen del cruce de dos aristas se identifican
   por ese par («cruce del lado 2 de `a` con el lado 0 de `b`»). Ese nombre es
   estable y su posición depende de números del código, así que se pueden usar
   también en restricciones. Si el cruce desaparece, la restricción se marca

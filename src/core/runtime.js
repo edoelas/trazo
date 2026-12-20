@@ -19,6 +19,8 @@
 import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey, radiusKey } from './solver.js';
 import { refKeys, refRadiusKeys } from './kinds.js';
 import { figureShape } from './figure.js';
+import { booleanOp } from './boolean.js';
+import { multiply, invert } from './geom.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
 // Posición del argumento de estilo en cada orden que crea una figura
@@ -259,6 +261,11 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   let openPath = null;
   let pathRaw = null; // lo que se pasó a begin / lineTo / curveTo, para la figura
   let pathTypes = null;
+  let pathSegs = null; // los tramos con sus puntos de control, para las booleanas
+  // transformación actual (translate / rotate / scale, con push / pop), como la
+  // escena: las booleanas pasan cada figura a las coordenadas de su llamada
+  let matrix = [1, 0, 0, 1, 0, 0];
+  const matrixStack = [];
   function needPath(op) {
     if (!openPath) fail(`${op}() necesita un trazo empezado con begin(p)`);
   }
@@ -493,10 +500,11 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
    * la acción end/close que crea la figura (la misma que usa la escena) y el
    * número de punto.
    */
-  function figure(entry, closed, raw = pathRaw, types = pathTypes) {
+  function figure(entry, closed, raw = pathRaw, types = pathTypes, contours = pathSegs && [pathSegs]) {
     const { keep, sides } = figureShape(raw.map((r) => r[1]), types, closed);
     pathRaw = null;
     pathTypes = null;
+    pathSegs = null;
     const loc = userCallLoc();
     const deps = figureDeps(raw);
     // los números escritos que llegan a las medidas de la figura (rect(p, 30, 20))
@@ -509,12 +517,75 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums, calc }, enumerable: false });
       return g;
     });
-    return {
+    const fig = {
       kind: 'figure',
       closed,
       points,
       sides: sides.map((sd) => ({ kind: sd.curve ? 'curve' : 'segment', a: points[sd.a], b: points[sd.b] })),
     };
+    // su trazo completo (con los puntos de control) y su transformación, para las booleanas
+    Object.defineProperty(fig, '__geo', { value: { contours, closed, matrix: matrix.slice(), op: entry.i }, enumerable: false });
+    return fig;
+  }
+
+  /** Figura de varios contornos cerrados (una pieza de una booleana o __shape). */
+  function shapeFigure(contours, opts, data = {}) {
+    const list = contours.map((c) => {
+      if (!Array.isArray(c) || !c.length || c[0].type !== 'M' || c.slice(1).some((s) => s.type !== 'L' && s.type !== 'C')) fail('cada contorno empieza con M y sigue con L o C');
+      return c.map((s) => (s.type === 'C' ? { type: 'C', c1: pt(s.c1, 'c1'), c2: pt(s.c2, 'c2'), p: pt(s.p, 'p') } : { type: s.type, p: pt(s.p, 'p') }));
+    });
+    const e = record('shape', { contours: list, ...data }, opts);
+    const raw = [];
+    const types = [];
+    for (const c of list) for (const s of c) {
+      raw.push([s.p, s.p]);
+      types.push(s.type);
+    }
+    return figure(e, true, raw, types, list);
+  }
+
+  const BOOLEAN_FN = { union: 'union', subtract: 'subtract', intersection: 'intersection', exclude: 'exclude' };
+  const isStyleArg = (v) => v != null && typeof v === 'object' && !Array.isArray(v) && !('kind' in v) && !('__geo' in v) && !('lines' in v);
+
+  /**
+   * union / subtract / intersection / exclude: figuras cerradas (o resultados de
+   * otras booleanas) y, al final, el estilo. Las entradas pasan a construcción;
+   * el resultado son sus piezas: { kind: 'pieces', pieces: [figura, …] }.
+   */
+  function booleanCall(op, args) {
+    const fn = BOOLEAN_FN[op];
+    const list = args.slice();
+    const opts = list.length && isStyleArg(list[list.length - 1]) ? list.pop() : undefined;
+    const figs = [];
+    list.forEach((v, i) => {
+      const what = `${fn}(): la figura ${i + 1}`;
+      if (v && typeof v === 'object' && v.kind === 'pieces' && Array.isArray(v.pieces)) figs.push(...v.pieces);
+      else if (v && typeof v === 'object' && v.__geo) {
+        if (!v.__geo.closed) fail(`${what} es una línea abierta (end()): solo se combinan figuras cerradas`);
+        figs.push(v);
+      } else if (v && typeof v === 'object' && 'lines' in v && 'bounds' in v) fail(`${what} es un texto: los textos no se combinan, solo las figuras`);
+      else fail(`${what} debe ser una figura cerrada (rect, circle, polygon, close()…) o el resultado de otra booleana (recibido: ${describe(v)})`);
+    });
+    if (list.length < 2) fail(`${fn}() necesita al menos dos figuras: ${fn}(a, b)`);
+    const st = style(opts);
+    // cada figura, a las coordenadas de esta llamada (pueden tener translate / rotate distintos)
+    const inv = invert(matrix);
+    const shapes = figs.map((g) => {
+      const m = multiply(inv, g.__geo.matrix);
+      const T = (p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+      return g.__geo.contours.map((c) => c.map((s) => (s.type === 'C' ? { type: 'C', c1: T(s.c1), c2: T(s.c2), p: T(s.p) } : { type: s.type, p: T(s.p) })));
+    });
+    let res;
+    try {
+      res = booleanOp(op, shapes);
+    } catch (e) {
+      fail(`${fn}(): no se ha podido calcular (${e.message})`);
+    }
+    // las entradas pasan a construcción (la escena lo aplica al montarse)
+    record('consumed', { ops: figs.map((g) => g.__geo.op) });
+    const n = res.pieces.length;
+    // styled: el estilo es el último argumento (así el visor sabe dónde escribirlo)
+    return { kind: 'pieces', pieces: res.pieces.map((pc, i) => shapeFigure(pc.contours, st, { boolean: op, piece: i, pieces: n, ...(opts !== undefined ? { styled: true } : {}) })) };
   }
 
   /**
@@ -700,11 +771,13 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     push() {
       fontStack.push({ ...fontState });
       fillStack.push(fillNow);
+      matrixStack.push(matrix);
       record('push');
     },
     pop() {
       if (fontStack.length) fontState = fontStack.pop();
       if (fillStack.length) fillNow = fillStack.pop();
+      if (matrixStack.length) matrix = matrixStack.pop();
       record('pop');
     },
 
@@ -769,13 +842,31 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       return textResult(txLayout(fonts, b, textContent(content), o));
     },
     translate(x, y) {
-      record('translate', { x: num(x, 'x'), y: num(y, 'y') });
+      const e = record('translate', { x: num(x, 'x'), y: num(y, 'y') });
+      matrix = multiply(matrix, [1, 0, 0, 1, e.data.x, e.data.y]);
     },
     rotate(deg) {
-      record('rotate', { deg: num(deg, 'ángulo') });
+      const e = record('rotate', { deg: num(deg, 'ángulo') });
+      const r = (e.data.deg * Math.PI) / 180;
+      matrix = multiply(matrix, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]);
     },
     scale(sx, sy = sx) {
-      record('scale', { x: num(sx, 'sx'), y: num(sy, 'sy') });
+      const e = record('scale', { x: num(sx, 'sx'), y: num(sy, 'sy') });
+      matrix = multiply(matrix, [e.data.x, 0, 0, e.data.y, 0, 0]);
+    },
+
+    // Operaciones booleanas: las entradas pasan a construcción y el resultado son sus piezas
+    union(...args) {
+      return booleanCall('union', args);
+    },
+    subtract(...args) {
+      return booleanCall('subtract', args);
+    },
+    intersection(...args) {
+      return booleanCall('intersection', args);
+    },
+    exclude(...args) {
+      return booleanCall('exclude', args);
     },
 
     // Construcción
@@ -813,6 +904,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       openPath = true;
       pathRaw = [[p, p0]];
       pathTypes = ['M'];
+      pathSegs = [{ type: 'M', p: { x: p0.x, y: p0.y } }];
       record('begin', { p: p0 });
     },
     lineTo(p) {
@@ -820,6 +912,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       const q = pt(p, 'p');
       pathRaw.push([p, q]);
       pathTypes.push('L');
+      pathSegs.push({ type: 'L', p: { x: q.x, y: q.y } });
       record('lineTo', { p: q });
     },
     curveTo(c1, c2, p) {
@@ -827,7 +920,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       const q = pt(p, 'p');
       pathRaw.push([p, q]);
       pathTypes.push('C');
-      record('curveTo', { c1: pt(c1, 'c1'), c2: pt(c2, 'c2'), p: q });
+      const e = record('curveTo', { c1: pt(c1, 'c1'), c2: pt(c2, 'c2'), p: q });
+      pathSegs.push({ type: 'C', c1: { x: e.data.c1.x, y: e.data.c1.y }, c2: { x: e.data.c2.x, y: e.data.c2.y }, p: { x: q.x, y: q.y } });
     },
     // end() y close() devuelven la figura: sus puntos y sus lados (figure.js)
     end(opts) {
@@ -972,18 +1066,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     __shape(contours, opts) {
       if (openPath) fail('ya hay un trazo empezado: termínalo con end() o close() antes de empezar otro');
       if (!Array.isArray(contours) || !contours.length) fail('la figura no tiene contornos');
-      const list = contours.map((c) => {
-        if (!Array.isArray(c) || !c.length || c[0].type !== 'M' || c.slice(1).some((s) => s.type !== 'L' && s.type !== 'C')) fail('cada contorno empieza con M y sigue con L o C');
-        return c.map((s) => (s.type === 'C' ? { type: 'C', c1: pt(s.c1, 'c1'), c2: pt(s.c2, 'c2'), p: pt(s.p, 'p') } : { type: s.type, p: pt(s.p, 'p') }));
-      });
-      const e = record('shape', { contours: list }, style(opts));
-      const raw = [];
-      const types = [];
-      for (const c of list) for (const s of c) {
-        raw.push([s.p, s.p]);
-        types.push(s.type);
-      }
-      return figure(e, true, raw, types);
+      return shapeFigure(contours, style(opts));
     },
     // un número escrito en el código del usuario (K: su número en la tabla nums)
     __n(k, v) {

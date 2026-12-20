@@ -1,3 +1,5 @@
+import { multiply, invert } from './geom.js';
+
 // Escena: se obtiene reproduciendo la traza.
 //
 // La traza es la representación intermedia (qué se hizo y desde dónde). La
@@ -19,30 +21,8 @@ const fromAll = (via) => Object.fromEntries(STYLE_PROPS.map((k) => [k, { via }])
 
 const IDENTITY = [1, 0, 0, 1, 0, 0];
 
-export function multiply(m, n) {
-  // m · n, matrices [a, b, c, d, e, f] como en Canvas 2D
-  return [
-    m[0] * n[0] + m[2] * n[1],
-    m[1] * n[0] + m[3] * n[1],
-    m[0] * n[2] + m[2] * n[3],
-    m[1] * n[2] + m[3] * n[3],
-    m[0] * n[4] + m[2] * n[5] + m[4],
-    m[1] * n[4] + m[3] * n[5] + m[5],
-  ];
-}
-
-export function invert(m) {
-  const det = m[0] * m[3] - m[1] * m[2];
-  if (!det) return IDENTITY.slice();
-  return [
-    m[3] / det,
-    -m[1] / det,
-    -m[2] / det,
-    m[0] / det,
-    (m[2] * m[5] - m[3] * m[4]) / det,
-    (m[1] * m[4] - m[0] * m[5]) / det,
-  ];
-}
+// multiply e invert viven en geom.js (también van en el Worker de blob)
+export { multiply, invert };
 
 export function apply(m, p) {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
@@ -88,6 +68,7 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   };
   const saved = [];
   let path = null;
+  const created = new Map(); // acción que creó cada objeto -> objeto (para «consumed»)
 
   const add = (entry, kind, geom, anchors, { styled = true, extra = {}, override = {} } = {}) => {
     let id = objectId(entry);
@@ -125,6 +106,7 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
     // geometría de construcción (construction: true): un trazo que no se pinta;
     // los textos siempre se pintan
     if (kind === 'path' && style.construction) item.construction = true;
+    created.set(entry.i, item);
     scene.items.push(item);
     scene.byId.set(id, item);
     return item;
@@ -283,9 +265,19 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
           }
           segs.push({ type: 'Z' });
         }
-        add(e, 'path', { segs, closed: true, contours: d.contours.length }, anchors, { extra: { parts: [e.i] } });
+        add(e, 'path', { segs, closed: true, contours: d.contours.length }, anchors, { extra: { parts: [e.i], ...(d.boolean ? { boolean: d.boolean, piece: d.piece, pieces: d.pieces } : {}) } });
         break;
       }
+      // Las entradas de una booleana pasan a construcción: ya se pintaron al
+      // crearse; aquí dejan de pintarse (consumedBy: la acción de la booleana)
+      case 'consumed':
+        for (const op of d.ops) {
+          const it = created.get(op);
+          if (!it) continue;
+          it.construction = true;
+          it.consumedBy = e.i;
+        }
+        break;
       default:
         break;
     }

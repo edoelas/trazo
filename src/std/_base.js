@@ -6,6 +6,13 @@ function _punto(p, fn, nombre) {
   throw new Error(`${fn}(): ${nombre} debe ser un punto: [x, y], {x, y} o point(x, y) (recibido: ${_ver(p)})`);
 }
 
+// Una función que dibuja pero devuelve otra cosa (circle devuelve la
+// circunferencia) conserva el trazo de su figura f, para las booleanas.
+function _figura(obj, f) {
+  Object.defineProperty(obj, '__geo', { value: f.__geo, enumerable: false });
+  return obj;
+}
+
 function _numero(v, fn, nombre) {
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`${fn}(): ${nombre} debe ser un número (recibido: ${_ver(v)})`);
   return v;

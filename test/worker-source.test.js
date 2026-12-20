@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { compile } from '../src/core/program.js';
 import { createRuntime } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
-import { blobWorkerSource, classic, RUNTIME_CLASSIC } from '../src/worker-source.js';
+import { blobWorkerSource, classic, scoped, RUNTIME_CLASSIC, BOOLEAN_CLASSIC } from '../src/worker-source.js';
 
 /** Monta el Worker de blob como en el navegador y le pasa un mensaje. */
 function runInBlobWorker(code) {
@@ -29,5 +29,16 @@ describe('Worker de blob', () => {
     expect(res.logs.map((l) => l.text)).toContain('4');
     expect(res.sketch.constraints.every((c) => c.ok)).toBe(true);
     expect(res.trace.length).toBeGreaterThan(5);
+  });
+
+  it('las booleanas: path-bool y boolean.js van en su propio ámbito, solo si el código las usa', () => {
+    const res = runInBlobWorker('push();\ntranslate(10, 0);\nconst a = rect([0, 0], 100, 100);\npop();\nconst u = subtract(a, circle([60, 50], 20));\nconsole.log(u.pieces.length, u.pieces[0].points.length);');
+    expect(res.error).toBeNull();
+    expect(res.logs.map((l) => l.text)).toEqual(['1 8']);
+    const without = compile('rect([0, 0], 10, 10);');
+    const src = blobWorkerSource(createRuntime().names, without.code, without.lib.code, without.lib.nextId);
+    expect(src).not.toContain(BOOLEAN_CLASSIC);
+    expect(BOOLEAN_CLASSIC).not.toMatch(/^\s*(import|export)\s/m);
+    expect(scoped('function a() { return 1; }\nfunction b() { return a(); }\nexport { a, b };', ['b'])).toBe('const { b } = (() => {\nfunction a() { return 1; }\nfunction b() { return a(); }\n\nreturn { b };\n})();');
   });
 });

@@ -17,7 +17,7 @@ function line(a, b, estilo) {
   begin(a);
   lineTo(b);
   const f = end(estilo);
-  return { kind: 'segment', a, b, points: f.points, sides: f.sides };
+  return _figura({ kind: 'segment', a, b, points: f.points, sides: f.sides }, f);
 }
 
 /**
@@ -179,8 +179,7 @@ function ellipse(c, rx, ry, estilo) {
 function circle(c, r, estilo) {
   _punto(c, 'circle', 'c');
   _numero(r, 'circle', 'r');
-  ellipse(c, r, r, estilo);
-  return { kind: 'circle', c, r };
+  return _figura({ kind: 'circle', c, r }, ellipse(c, r, r, estilo));
 }
 
 /**
