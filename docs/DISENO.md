@@ -371,6 +371,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   punto sigue siendo un agujero de la misma pieza. Las piezas se ordenan de
   izquierda a derecha y de arriba abajo. Estas reglas son de Trazo, no de la
   librería: cada librería decide distinto en estos casos.
+- [Vigente] **Botones en la barra (grupo Combinar)**: uno por operación, con
+  las figuras seleccionadas. Escriben `const uN = op(a, b, …);` como las demás
+  herramientas: en el cursor o, si ahí no se ven las entradas, detrás de la
+  última. Las entradas van en el orden de selección (en `subtract` importa) y
+  las que no tienen nombre lo reciben, numeradas en el orden del código; una
+  pieza se escribe `u.pieces[i]` si hay varias. Sin al menos dos figuras
+  cerradas, o con una que se dibuja en una función o un bucle, avisan y no
+  escriben nada. Descartado: un solo botón con flecha que recuerde la última
+  operación (como los de Dibujo): las cuatro son igual de habituales.
 - [Vigente] **Librería: path-bool**
   ([PathBool.js](https://github.com/r-flash/PathBool.js), MIT, la booleana del
   editor Graphite pasada a TypeScript por su autor). Trabaja con las Bézier sin

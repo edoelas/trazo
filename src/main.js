@@ -12,7 +12,7 @@ import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, ne
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
-import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits } from './core/constraints.js';
+import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
@@ -842,6 +842,41 @@ function selectConstraint(key) {
   hint(`${c.label}${c.text ? ' ' + c.text : ''}: ${c.names}${c.ok ? '' : ' · no se cumple'} · línea ${c.line} (Supr: quitarla)`);
 }
 
+/** Ayuda de cada botón de booleanas. */
+const BOOL_HELP = {
+  union: 'junta las figuras seleccionadas en una',
+  subtract: 'a la primera figura seleccionada le quita las demás',
+  intersection: 'deja solo lo común a todas las figuras seleccionadas',
+  exclude: 'deja lo que cubre un número impar de figuras (quita los solapes)',
+};
+
+/**
+ * Botones de booleanas: const uN = op(a, b, …) con lo seleccionado, en el
+ * orden en que se eligió. Las entradas pasan a construcción y queda
+ * seleccionado el resultado.
+ */
+function runBoolean(op) {
+  // en el orden en que se eligieron: el principal es el último (Mayús+clic)
+  const sc = lastRun?.scene;
+  const items = sc ? [...multiSel, selectedId].map((id) => id && sc.byId.get(id)).filter(Boolean) : [];
+  let res = null;
+  const r = guideOp((run) => {
+    res = booleanEdits(op, items, run, insertOffset());
+    return res.edits;
+  });
+  if (!r.ok) return hint(r.reason);
+  // dónde queda la sentencia nueva en el código ya cambiado
+  const s = res.stmt;
+  let d = 0;
+  for (const e of res.edits) if (e !== s && e.start <= s.start) d += e.text.length - (e.end - e.start);
+  multiSel.clear();
+  pendingSelect = { start: s.start + d, end: s.start + d + s.text.length, version: model.getVersionId() };
+  const end = model.getPositionAt(s.start + d + s.text.length);
+  editor.setPosition(end);
+  editor.revealLineInCenterIfOutsideViewport(end.lineNumber);
+  hint(`${BOOLEAN_OPS[op].label}: const ${res.name} = ${op}(…) · las entradas pasan a construcción · Ctrl+Z para deshacer`);
+}
+
 function deleteConstraint(key) {
   let label = '';
   const r = guideOp((run) => {
@@ -1487,6 +1522,17 @@ const TOOLBAR = [
   { id: 'style', title: 'Estilo', items: [
     { id: 'style-fill', icon: 'fillTool', label: 'Relleno: escribe fill() en el código, el relleno de lo que se dibuje después', short: 'Relleno', pressed: () => stylePop.open && stylePop.kind === 'fill', run: () => stylePop.toggle('fill', document.getElementById('style-fill')) },
     { id: 'style-stroke', icon: 'strokeTool', label: 'Trazo: escribe stroke(), dash()… en el código (color, grosor, discontinuas, extremos, esquinas, posición), la línea de lo que se dibuje después', short: 'Trazo', pressed: () => stylePop.open && stylePop.kind === 'stroke', run: () => stylePop.toggle('stroke', document.getElementById('style-stroke')) },
+  ] },
+  // Booleanas: combinan las figuras seleccionadas (en Restar, a la primera
+  // elegida se le quitan las demás) y escriben const uN = union(a, b)
+  { id: 'boolean', title: 'Combinar', items: [
+    ...Object.entries(BOOLEAN_OPS).map(([op, b]) => ({
+      id: 'bool-' + op,
+      icon: 'bool' + op.charAt(0).toUpperCase() + op.slice(1),
+      label: `${b.label}: ${BOOL_HELP[op]} · escribe ${op}(a, b)`,
+      short: b.label,
+      run: () => runBoolean(op),
+    })),
   ] },
   // Restricciones, a la derecha del dibujo: un botón por herramienta (decide la
   // relación según se elijan puntos, lados o circunferencias)

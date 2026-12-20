@@ -481,6 +481,14 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   [path-bool](https://github.com/r-flash/PathBool.js).
 - Todavía no se restringen los puntos del resultado (los cruces entre las
   figuras): se restringen las entradas.
+- **Desde el visor**: selecciona dos o más figuras (Mayús+clic añade a la
+  selección) y pulsa un botón del grupo **Combinar** de la barra: **Unir**,
+  **Restar**, **Intersecar** o **Excluir**. Escribe `const u1 = subtract(a, b);`
+  donde está el cursor (o detrás de la última entrada, si desde ahí no se ve) y
+  deja seleccionado el resultado. Las entradas van en el orden en que las
+  elegiste: en Restar, a la primera se le quitan las demás. Las que no tienen
+  nombre lo reciben (`const r1 = rect(…)`); una pieza de otra booleana se
+  escribe `u.pieces[i]` si hay varias. Ctrl+Z lo deshace de una vez.
 
 ## Texto
 
@@ -639,8 +647,9 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   visor, no solo en el editor.
 - **Barra de herramientas**, de izquierda a derecha: ejecución;
   edición (Seleccionar, Eliminar); **Dibujo**, con lo básico y la biblioteca
-  estándar juntos; **Estilo** (Relleno y Trazo); **Restricciones**, un botón
-  por relación; vista y exportar. La ayuda, la referencia y los ajustes están
+  estándar juntos; **Estilo** (Relleno y Trazo); **Combinar** (las cuatro
+  booleanas con lo seleccionado); **Restricciones**, un botón por relación;
+  vista y exportar. La ayuda, la referencia y los ajustes están
   en la barra de actividad (en el móvil, que no la tiene, al final de esta
   barra).
 - **Relleno y Trazo.** Abren una ventanita con el color (o ninguno) y, en

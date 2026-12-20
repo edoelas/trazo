@@ -1321,6 +1321,45 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// Botones de booleanas (Combinar): escriben const uN = op(a, b) con lo seleccionado
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([50, 50], 150, 100);\nrect([150, 100], 150, 100);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  ok(!!(await page.$('#bool-union')) && !!(await page.$('#bool-subtract')) && !!(await page.$('#bool-intersection')) && !!(await page.$('#bool-exclude')), 'la barra tiene los cuatro botones de booleanas');
+  await page.click('#bool-union');
+  await page.waitForTimeout(150);
+  ok(/al menos dos figuras/.test(await page.textContent('#hint')), `sin dos figuras seleccionadas, avisa: ${await page.textContent('#hint')}`);
+  const at = async (x, y, mods = []) => {
+    const p = await toScreen(x, y);
+    for (const m of mods) await page.keyboard.down(m);
+    await page.mouse.click(p.x, p.y);
+    for (const m of mods) await page.keyboard.up(m);
+    await page.waitForTimeout(120);
+  };
+  await at(80, 80);
+  await at(270, 170, ['Shift']);
+  await page.click('#bool-subtract');
+  await settle();
+  const c = await code();
+  ok(c.includes('const r1 = rect([50, 50], 150, 100);') && c.includes('const r2 = rect([150, 100], 150, 100);') && c.includes('const u1 = subtract(r1, r2);'), `Restar da nombre a las figuras y escribe subtract(r1, r2): ${c.split('\n').slice(1).join(' ')}`);
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => {
+    const items = window.__trazo.run.scene.items;
+    const sel = window.__trazo.viewer.selectedId;
+    return { pieces: items.filter((i) => i.boolean).length, cons: items.filter((i) => i.kind === 'path' && !i.boolean && i.construction).length, sel: items.find((i) => i.id === sel)?.boolean || null };
+  });
+  ok(st.pieces === 1 && st.cons === 2, `las entradas pasan a construcción y queda una pieza: ${JSON.stringify(st)}`);
+  ok(st.sel === 'subtract', `queda seleccionado el resultado: ${JSON.stringify(st)}`);
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok(!(await code()).includes('subtract('), 'Ctrl+Z la deshace de una vez');
+  await page.evaluate(() => window.__trazo.select(null));
+}
+
 // Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
 {
   await page.evaluate(() => window.__trazo.select(null));

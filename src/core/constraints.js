@@ -184,7 +184,7 @@ function callName(callNode, run) {
 }
 
 /** Nombre corto para una figura sin nombre (const r1 = rect(…)). */
-const FIG_PREFIX = { rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's', guideX: 'g', guideY: 'g' };
+const FIG_PREFIX = { union: 'u', subtract: 'u', intersection: 'u', exclude: 'u', circle: 'k', rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's', guideX: 'g', guideY: 'g' };
 /** Guías: rectas de construcción cuyos dos puntos calcula la biblioteca (la recta se usa entera). */
 const GUIDE_FNS = new Set(['guideX', 'guideY']);
 
@@ -842,3 +842,48 @@ class KeepWriter {
   }
 }
 
+
+// ---- operaciones booleanas desde el visor ------------------------------------------
+
+/** Las cuatro operaciones: su nombre en la API y cómo se nombra en la interfaz. */
+export const BOOLEAN_OPS = {
+  union: { label: 'Unir', verb: 'unión' },
+  subtract: { label: 'Restar', verb: 'resta' },
+  intersection: { label: 'Intersecar', verb: 'intersección' },
+  exclude: { label: 'Excluir', verb: 'exclusión' },
+};
+
+/**
+ * Escribe const uN = op(a, b, …) con las figuras elegidas, en ese orden (en
+ * subtract, a la primera se le quitan las demás). Las que no tienen nombre lo
+ * reciben (const r1 = rect(…)); una pieza de otra booleana se escribe u.pieces[i]
+ * si hay más de una. La sentencia va donde está el cursor (at) o, si ahí no se ven
+ * las entradas, detrás de la última.
+ */
+export function booleanEdits(op, items, run, at = null) {
+  if (!BOOLEAN_OPS[op]) throw new EditNotPossible(`Operación desconocida: ${op}`);
+  if (!run.ast) throw new EditNotPossible('El código tiene errores');
+  const w = new KeepWriter(run, at);
+  const found = [];
+  for (const item of items) {
+    if (item.kind === 'text') throw new EditNotPossible('Los textos no se combinan: elige solo figuras');
+    if (item.kind !== 'path') throw new EditNotPossible('Elige solo figuras cerradas (rectángulos, círculos, polígonos…)');
+    if (!item.closed) throw new EditNotPossible('Una línea abierta no se combina: elige figuras cerradas');
+    const node = run.calls.get(item.userLoc);
+    if (!node || node.type !== 'CallExpression' || node.callee.type !== 'Identifier') throw new EditNotPossible('No encuentro en el código la llamada que dibuja esa figura');
+    if (inFunction(node, run) || inLoop(node, run)) throw new EditNotPossible(`Esa figura se dibuja dentro de una función o un bucle: guárdala en una constante (const r = ${node.callee.name}(…)) y escribe ${op}(…) a mano`);
+    found.push({ item, node });
+  }
+  // los nombres nuevos, en el orden del código (r1 antes que r2); las entradas, en el de la selección
+  for (const { node } of [...found].sort((p, q) => p.node.start - q.node.start)) w.figure(node, node.callee.name);
+  const refs = [];
+  for (const { item, node } of found) {
+    const name = w.figure(node, node.callee.name);
+    const ref = item.boolean && item.pieces > 1 ? `${name}.pieces[${item.piece}]` : name;
+    if (!refs.includes(ref)) refs.push(ref);
+  }
+  if (refs.length < 2) throw new EditNotPossible(`Elige al menos dos figuras para la ${BOOLEAN_OPS[op].verb} (Mayús+clic añade a la selección)`);
+  const name = nextName(run.code + w.taken, 'u');
+  const edits = w.finish(`const ${name} = ${op}(${refs.join(', ')});`);
+  return { edits, name, stmt: w.stmtEdit };
+}
