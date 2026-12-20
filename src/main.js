@@ -7,7 +7,7 @@ import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
 import { exporters, download } from './export/index.js';
-import { setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, localTarget, EditNotPossible } from './core/edits.js';
+import { setStyleLocal, setStyleAtOrigin, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
@@ -535,42 +535,9 @@ viewer.labels = (item, anchor) => {
   return call && !call.__lib ? call.__name ?? null : null; // los nombres internos de la biblioteca no se muestran
 };
 
-// Botones Relleno y Trazo: con selección escriben su estilo propio al momento;
-// sin selección, escriben fill(), stroke(), dash()… donde está el cursor
+// Botones Relleno y Trazo: no cambian los objetos (para eso está Detalles), escriben
+// fill(), stroke(), dash()… donde está el cursor: el estilo de lo que se dibuje después
 const stylePop = new StylePop({
-  target() {
-    const item = selectedItem();
-    if (multiSel.size && item && lastRun) {
-      const ok = selectedItems().filter((it) => it.kind !== 'point' && it.kind !== 'guide' && it.kind !== 'background' && localTarget(it, lastRun));
-      if (!ok.length) return { item, reason: 'Ninguno de los seleccionados admite estilo propio' };
-      const n = selectedItems().length;
-      return { item, items: ok, where: ok.length === n ? `el estilo propio de los ${n} objetos` : `el estilo propio de ${ok.length} de los ${n} objetos (los demás no lo admiten)` };
-    }
-    if (!item || !lastRun || item.kind === 'point' || item.kind === 'guide') return null;
-    if (item.kind === 'background') return { item, reason: 'El fondo se cambia en background(…) o en Detalles' };
-    const t = localTarget(item, lastRun);
-    if (!t) return { item, reason: 'Este objeto no admite estilo propio: cámbialo en Detalles o en el código' };
-    return { item, where: `${t.call.callee.name || '?'}() · línea ${t.call.loc.start.line}` };
-  },
-  apply(prop, value) {
-    const item = selectedItem();
-    if (!item) return;
-    if (!multiSel.size) return inspector.cb.style(item, prop, value, 'local', 'end');
-    // varios: todos los cambios en una sola edición (un solo Ctrl+Z)
-    const ids = selectedItems().map((it) => it.id);
-    editor.pushUndoStop();
-    schedule((run) => {
-      const out = [];
-      for (const id of ids) {
-        const cur = run.scene.byId.get(id);
-        if (!cur || cur.kind === 'point' || cur.kind === 'guide' || cur.kind === 'background' || !localTarget(cur, run)) continue;
-        if (JSON.stringify(cur.style[prop] ?? null) === JSON.stringify(value ?? null)) continue;
-        out.push(...setStyleLocal(cur, prop, value, run));
-      }
-      return uniqueEdits(out);
-    });
-    afterPending(() => editor.pushUndoStop());
-  },
   insert: (code) => insertAtCursor(code),
   changed: () => syncToolbar(),
 });
@@ -726,7 +693,6 @@ function onResult(run) {
   viewer.setSelection(selectedId, [...multiSel]);
   inspector.others = multiSel.size;
   inspector.update(selectedItem(), run);
-  stylePop.refresh();
   sceneTree.update(run);
   sceneTree.setSelection(selectedId, [...multiSel]);
   $('#view-info').textContent = run.scene ? (run.scene.autoSize ? 'tamaño automático' : `${run.scene.width} × ${run.scene.height}`) : '';
@@ -918,7 +884,7 @@ function selectMany(ids) {
   sceneTree.setSelection(selectedId, [...multiSel]);
   inspector.others = multiSel.size;
   inspector.update(selectedItem(), lastRun);
-  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra, Relleno y Trazo cambian todos`);
+  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra`);
 }
 
 /** Cambios sin repetir el mismo tramo (dos objetos de la misma llamada dan el mismo cambio). */
@@ -963,14 +929,13 @@ function select(id, { keepGroup = false, cons = null, add = false } = {}) {
   sceneTree.setSelection(id, [...multiSel]);
   inspector.setMessage('');
   inspector.others = multiSel.size;
-  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra, Relleno y Trazo cambian todos · Mayús+clic añade o quita`);
+  if (multiSel.size) hint(`${multiSel.size + 1} objetos seleccionados · arrastra uno para moverlos todos, Supr los borra · Mayús+clic añade o quita`);
   if (id && changed) {
     if (isMobile()) markPane('details');
     else openDetails(true);
   }
   viewer.setSelection(id, [...multiSel]);
   inspector.update(selectedItem(), lastRun);
-  stylePop.refresh();
   decorateSelection();
   const item = selectedItem();
   if (item) {
@@ -1488,8 +1453,8 @@ const TOOLBAR = [
   ] },
   // Estilo: ventanitas para elegir relleno y línea (discontinuas, extremos, esquinas, posición)
   { id: 'style', title: 'Estilo', items: [
-    { id: 'style-fill', icon: 'fillTool', label: 'Relleno: color o sin relleno del objeto seleccionado (sin selección, escribe fill() en el código)', short: 'Relleno', pressed: () => stylePop.open && stylePop.kind === 'fill', run: () => stylePop.toggle('fill', document.getElementById('style-fill')) },
-    { id: 'style-stroke', icon: 'strokeTool', label: 'Trazo: color, grosor, discontinuas, extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera', short: 'Trazo', pressed: () => stylePop.open && stylePop.kind === 'stroke', run: () => stylePop.toggle('stroke', document.getElementById('style-stroke')) },
+    { id: 'style-fill', icon: 'fillTool', label: 'Relleno: escribe fill() en el código, el relleno de lo que se dibuje después', short: 'Relleno', pressed: () => stylePop.open && stylePop.kind === 'fill', run: () => stylePop.toggle('fill', document.getElementById('style-fill')) },
+    { id: 'style-stroke', icon: 'strokeTool', label: 'Trazo: escribe stroke(), dash()… en el código (color, grosor, discontinuas, extremos, esquinas, posición), la línea de lo que se dibuje después', short: 'Trazo', pressed: () => stylePop.open && stylePop.kind === 'stroke', run: () => stylePop.toggle('stroke', document.getElementById('style-stroke')) },
   ] },
   // Restricciones, a la derecha del dibujo: un botón por herramienta (decide la
   // relación según se elijan puntos, lados o circunferencias)

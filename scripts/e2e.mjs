@@ -1174,7 +1174,7 @@ await page.waitForTimeout(100);
   await page.keyboard.press('Escape');
 }
 
-// Botones Relleno y Trazo: sin selección escriben en el código; con selección, el estilo propio
+// Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
 {
   await page.evaluate(() => window.__trazo.select(null));
   await page.evaluate(() => window.__trazo.editor.setValue('strokeWidth(4);\nfill("#f2cc8f");\npolygon([[40, 40], [200, 60], [180, 200], [60, 180]]);\n'));
@@ -1192,22 +1192,30 @@ await page.waitForTimeout(100);
   ok(await page.evaluate(() => { const it = window.__trazo.run.scene.items.find((i) => i.kind === 'path'); return it.style.lineJoin === 'bevel' && it.style.dash.join() === '3,2'; }), 'el polígono recibe el estilo global');
   const pid = await page.evaluate(() => window.__trazo.run.scene.items.find((i) => i.kind === 'path').id);
   await page.evaluate((id) => window.__trazo.select(id), pid);
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 1, column: 100 }));
+  const before = await code();
   await page.click('#style-stroke');
   await page.waitForSelector('#style-pop:not([hidden])');
-  ok(/polygon\(\) · línea 5/.test(await page.textContent('#style-pop .sp-where')), 'con selección dice dónde se escribe');
-  ok((await page.getAttribute('#style-pop [data-dash="dashed"]', 'aria-checked')) === 'true', 'marca el patrón del objeto');
+  ok(/Detalles/.test(await page.textContent('#style-pop .sp-where')) && !!(await page.$('#style-pop .sp-insert')), 'con selección también escribe en el código (el objeto se cambia en Detalles)');
   await page.click('#style-pop [data-choice="strokeAlign"][data-value="inside"]');
-  await settle();
-  await page.waitForTimeout(200);
-  await page.fill('#style-pop .sp-text', '4, 1, 1, 1');
-  await page.press('#style-pop .sp-text', 'Enter');
-  await settle();
-  await page.waitForTimeout(200);
-  ok((await code()).includes('polygon([[40, 40], [200, 60], [180, 200], [60, 180]], { strokeAlign: "inside", dash: [4, 1, 1, 1] });'), 'con selección escribe en su estilo propio');
+  await page.waitForTimeout(300);
+  ok((await code()) === before, 'elegir un valor no cambia el objeto seleccionado');
   await page.fill('#style-pop .sp-text', '3, x');
   await page.press('#style-pop .sp-text', 'Enter');
-  await page.waitForTimeout(200);
-  ok((await code()).includes('dash: [4, 1, 1, 1]'), 'un patrón mal escrito no cambia el código');
+  await page.waitForTimeout(100);
+  ok(!(await page.textContent('#style-pop .sp-code')).includes('dash('), 'un patrón mal escrito no entra en el código');
+  await page.fill('#style-pop .sp-text', '4, 1, 1, 1');
+  await page.press('#style-pop .sp-text', 'Enter');
+  await page.click('#style-pop .sp-insert');
+  await settle();
+  {
+    const c = await code();
+    ok(c.startsWith('strokeWidth(4);\ndash([4, 1, 1, 1]);\nstrokeAlign("inside");\n') && c.includes('polygon([[40, 40], [200, 60], [180, 200], [60, 180]]);'), 'escribe una línea nueva con el estilo por defecto y no toca el polígono');
+  }
+  ok(await page.isHidden('#style-pop'), 'al escribir se cierra la ventanita');
+  await page.evaluate(() => window.__trazo.select(window.__trazo.run.scene.items.find((i) => i.kind === 'path').id));
+  await page.click('#style-stroke');
+  await page.waitForSelector('#style-pop:not([hidden])');
   await page.keyboard.press('Escape');
   ok(await page.isHidden('#style-pop'), 'Esc cierra la ventanita');
   ok(!!(await page.$('#inspector [data-prop="dash"]')) && !!(await page.$('#inspector [data-prop="strokeAlign"]')), 'Detalles también tiene discontinua y posición');
@@ -1239,12 +1247,14 @@ await page.waitForTimeout(100);
   await page.click('#inspector [data-on="stroke"]');
   await after();
   ok(/stroke: "#[0-9a-f]{6}"/.test(await code()) && !!(await page.$('#inspector [data-key="strokeWidth"]')), 'Detalles: volver a ponerlo recupera el color y las opciones');
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 1, column: 100 }));
   await page.click('#style-fill');
   await page.click('#style-pop [data-none="fill"]');
-  await settle();
   await page.waitForTimeout(200);
-  ok((await code()).includes('fill: null'), 'Relleno: «sin relleno» en el objeto seleccionado');
-  await page.keyboard.press('Escape');
+  ok(!(await code()).includes('fill: null'), 'Relleno: «sin relleno» no cambia el objeto seleccionado');
+  await page.click('#style-pop .sp-insert');
+  await settle();
+  ok((await code()).startsWith('strokeWidth(4);\nfill(null);\n') && !(await code()).includes('fill: null'), 'Relleno: escribe fill(null) en una línea nueva');
 }
 
 // Imán a la geometría: los puntos con nombre y los medios se reutilizan como variables
@@ -1359,13 +1369,11 @@ await page.waitForTimeout(100);
   let src = await code();
   ok(src.includes('rect([30, 40], 60, 40);') && src.includes('rect([130, 40], 60, 40);') && src.includes('circle([300, 200], 30);'), 'arrastrar uno de los seleccionados los mueve todos');
   ok((await selCount()) === 2, 'tras moverlos siguen seleccionados');
-  // estilo a todos
+  // Trazo no cambia los seleccionados (escribe en el código)
   await page.click('#style-stroke');
   await page.click('#style-pop [data-dash="dashed"]');
-  await settle();
-  await page.waitForTimeout(200);
-  src = await code();
-  ok(src.includes('rect([30, 40], 60, 40, { dash: [3, 2] });') && src.includes('rect([130, 40], 60, 40, { dash: [3, 2] });'), 'Trazo cambia todos los seleccionados');
+  await page.waitForTimeout(300);
+  ok((await code()) === src, 'Trazo no cambia los seleccionados');
   await page.keyboard.press('Escape');
   // Mayús+clic en uno seleccionado lo quita
   await at(160, 60, ['Shift']);

@@ -329,6 +329,12 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   calculado, se ve en gris con un candado y la explicación.
 - **Estilo en el objeto o en el origen**: se ofrece dónde escribir el cambio y
   a cuántos objetos afecta; por defecto, donde cambia menos.
+- **Relleno y Trazo de la barra no tocan los objetos**, haya o no selección:
+  escriben una línea `fill(…)`, `stroke(…)`, `dash(…)`… donde está el cursor,
+  el estilo por defecto de lo que se dibuje después. El estilo de un objeto se
+  cambia en Detalles. Descartado: que con selección escribieran en el estilo
+  propio del objeto, porque repetía Detalles y la misma ventanita hacía dos
+  cosas distintas según hubiera selección.
 - **Lo que no se puede editar se explica** (gris, candado y «por qué»), nunca
   se esconde sin más.
 - **Imán**: a vértices, centros, puntos medios y cortes. Si el destino es un

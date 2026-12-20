@@ -1,10 +1,9 @@
 // Ventanitas de los botones Relleno y Trazo de la barra.
 //
-// Con un objeto seleccionado, cada cambio se escribe al momento en su estilo
-// propio ({ fill, stroke, dash, … } de la llamada que lo crea). Sin selección
-// sirven para escribir código: se eligen los valores y «Escribir en el código»
-// añade fill(…), stroke(…), dash(…)… donde está el cursor, así afectan a lo que
-// se dibuje después.
+// No tocan los objetos (para eso está Detalles): se eligen los valores y
+// «Escribir en el código» añade una línea fill(…), stroke(…), dash(…)… donde
+// está el cursor, el estilo por defecto de lo que se dibuje a partir de ahí sin
+// estilo propio.
 //
 // El trazo enseña una vista previa con el patrón de discontinuas a escala del
 // grosor, los extremos, las esquinas y si la línea va sobre el borde, por
@@ -22,8 +21,7 @@ import { dashPattern } from './render/canvas.js';
 
 export class StylePop {
   /**
-   * @param {{ target: () => ({ item, where, reason } | null), apply: (prop, value) => void, insert: (code: string) => void }} cb
-   *   target: el objeto seleccionado y dónde se escribe su estilo (null: sin selección)
+   * @param {{ insert: (code: string) => void, changed?: () => void }} cb
    */
   constructor(cb) {
     this.cb = cb;
@@ -34,7 +32,7 @@ export class StylePop {
     document.body.appendChild(this.el);
     this.kind = null;
     this.btn = null;
-    // valores elegidos sin selección (para escribir en el código) y cuáles se tocaron
+    // valores elegidos (para escribir en el código) y cuáles se tocaron
     this.draft = { ...DEFAULT_STYLE, fill: '#f2cc8f', stroke: '#264653', strokeWidth: 2 };
     this.dirty = new Set();
     this.el.addEventListener('input', (e) => this._onInput(e, false));
@@ -79,19 +77,6 @@ export class StylePop {
     this.cb.changed?.();
   }
 
-  /** La selección o el dibujo cambiaron: se vuelve a pintar con los valores nuevos (sin perder el foco de un campo). */
-  refresh() {
-    if (!this.open) return;
-    const a = document.activeElement;
-    if (a && this.el.contains(a) && (a.tagName === 'INPUT' && a.type !== 'checkbox' && a.type !== 'color')) {
-      this._preview();
-      return;
-    }
-    const key = a && this.el.contains(a) ? a.dataset.key || a.dataset.prop : null;
-    this.render();
-    if (key) this.el.querySelector(`[data-key="${key}"], [data-prop="${key}"]`)?.focus({ preventScroll: true });
-  }
-
   _place() {
     const r = (this.btn || document.body).getBoundingClientRect();
     const w = this.el.offsetWidth;
@@ -99,23 +84,15 @@ export class StylePop {
     this.el.style.top = `${Math.min(r.bottom + 4, Math.max(4, window.innerHeight - this.el.offsetHeight - 4))}px`;
   }
 
-  /** Valores que se enseñan: los del objeto seleccionado o el borrador. */
   _values() {
-    const t = this.cb.target();
-    return t && t.item ? { ...DEFAULT_STYLE, ...t.item.style } : this.draft;
+    return this.draft;
   }
 
   render() {
-    const t = this.cb.target();
     const v = this._values();
     const fill = this.kind === 'fill';
     this.el.setAttribute('aria-label', fill ? 'Relleno' : 'Trazo');
-    const where = t && t.item
-      ? t.reason
-        ? `<p class="sp-where sp-warn">${esc(t.reason)}</p>`
-        : `<p class="sp-where">Seleccionado: se escribe al momento en <b>${esc(t.where)}</b></p>`
-      : `<p class="sp-where">Sin selección: elige y escribe ${fill ? '<code>fill()</code>' : '<code>stroke()</code>, <code>dash()</code>…'} donde está el cursor (afecta a lo que se dibuje después)</p>`;
-    const locked = !!(t && t.item && t.reason);
+    const where = `<p class="sp-where">Escribe ${fill ? '<code>fill()</code>' : '<code>stroke()</code>, <code>dash()</code>…'} donde está el cursor: el estilo por defecto de lo que se dibuje después. Para cambiar un objeto, usa Detalles.</p>`;
     let body = '';
     if (fill) {
       body += this._colorRow('fill', 'Color', v.fill, 'Sin relleno');
@@ -130,17 +107,14 @@ export class StylePop {
       ).join('')}</div></div>`;
       body += `<label class="sp-row"><span class="sp-l"></span><input type="text" class="sp-text" data-prop="dash" value="${esc(formatDash(v.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" aria-label="Patrón: longitudes en veces el grosor"></label>`;
       body += `<p class="sp-help">En veces el grosor: <code>3, 2</code> es 3 dibujado, 2 vacío, y se repite. Un <code>0</code> con extremo redondo es un punto.</p>`;
-      // con un objeto seleccionado, en gris lo que no le cambia nada
-      const it = t && t.item;
-      const closed = it ? it.kind === 'text' || (it.kind === 'path' && it.closed) : null;
-      body += this._choiceRow('lineCap', 'Extremos', CAP_LABELS, CAP_ICON, v.lineCap, closed === true && !v.dash ? 'Una figura cerrada continua no tiene extremos (sí los tienen sus discontinuas)' : '');
+      body += this._choiceRow('lineCap', 'Extremos', CAP_LABELS, CAP_ICON, v.lineCap);
       body += this._choiceRow('lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON, v.lineJoin);
-      body += this._choiceRow('strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON, v.strokeAlign, closed === false ? 'Una línea abierta no tiene dentro ni fuera: va siempre centrada' : '');
+      body += this._choiceRow('strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON, v.strokeAlign);
       body += `<svg class="sp-preview" viewBox="0 0 220 70" aria-label="Vista previa"></svg>`;
       body += `</div>`;
     }
-    const foot = t && t.item ? '' : `<div class="sp-foot"><span class="sp-code"></span><button type="button" class="sp-insert" data-key="insert">Escribir en el código</button></div>`;
-    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body"${locked ? ' disabled' : ''}>${body}</fieldset>${foot}`;
+    const foot = `<div class="sp-foot"><span class="sp-code"></span><button type="button" class="sp-insert" data-key="insert">Escribir en el código</button></div>`;
+    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body">${body}</fieldset>${foot}`;
     this._preview();
   }
 
@@ -155,15 +129,10 @@ export class StylePop {
       .join('')}</div></div>`;
   }
 
-  /** Un valor cambió: al objeto seleccionado o al borrador. */
+  /** Un valor cambió en el borrador. */
   _set(prop, value) {
-    const t = this.cb.target();
-    if (t && t.item) {
-      if (!t.reason) this.cb.apply(prop, value);
-    } else {
-      this.draft[prop] = value;
-      this.dirty.add(prop);
-    }
+    this.draft[prop] = value;
+    this.dirty.add(prop);
   }
 
   _onInput(e, final) {
@@ -198,7 +167,7 @@ export class StylePop {
       const n = Number(el.value);
       if (!Number.isFinite(n) || n < 0) return;
       if (!final) {
-        if (!this._has()) this.draft.strokeWidth = n;
+        this.draft.strokeWidth = n;
         this._preview(n);
         return;
       }
@@ -231,17 +200,15 @@ export class StylePop {
     }
   }
 
-  _has() {
-    const t = this.cb.target();
-    return !!(t && t.item);
-  }
-
-  /** Sin selección no llega una nueva ejecución: se pinta al momento. */
+  /** El borrador no cambia el dibujo: se pinta al momento, sin perder el foco (Esc sigue cerrando la ventanita). */
   _afterLocal() {
-    if (!this._has()) this.render();
+    const a = document.activeElement;
+    const key = a && this.el.contains(a) ? a.dataset.key || a.dataset.prop || a.dataset.none : null;
+    this.render();
+    if (key) this.el.querySelector(`[data-key="${key}"], [data-prop="${key}"], [data-none="${key}"]`)?.focus({ preventScroll: true });
   }
 
-  /** Código que escribirían los valores tocados (sin selección). */
+  /** Código que escribirían los valores tocados. */
   code() {
     const order = this.kind === 'fill' ? ['fill'] : ['stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'strokeAlign'];
     return order

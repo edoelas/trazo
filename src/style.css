@@ -2240,13 +2240,6 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 12px;
 }
-#style-pop .sp-where b {
-  color: var(--text);
-  font-weight: 600;
-}
-#style-pop .sp-warn {
-  color: var(--warn);
-}
 #style-pop .sp-body {
   margin: 0;
   padding: 0;

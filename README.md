@@ -541,8 +541,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   vista.
 - **Selección múltiple.** Mayús, Ctrl o Cmd + clic (en el visor o en el árbol)
   añade o quita objetos; Mayús + arrastrar en el fondo selecciona con un
-  recuadro; Ctrl+A, todo. Mover, Supr y Relleno/Trazo actúan sobre todos a la
-  vez, con un solo Ctrl+Z.
+  recuadro; Ctrl+A, todo. Mover y Supr actúan sobre todos a la vez, con un solo
+  Ctrl+Z.
 - **Pestañas de dibujos.** Cada dibujo es una pestaña, como en un editor de
   código, en la cabecera común de código y dibujo (siempre a la vista, se vea
   lo que se vea); se guardan solos en el navegador mientras se escribe. El **+** crea
@@ -561,11 +561,11 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Relleno y Trazo.** Abren una ventanita con el color (o ninguno) y, en
   Trazo, el grosor, la discontinua (patrones habituales o escrita a mano, como
   `3, 2`), los extremos, las esquinas, la posición de la línea y una vista
-  previa. Con un objeto seleccionado, cada cambio se escribe al momento en su
-  estilo propio (`polygon(…, { dash: [3, 2] })`). Sin selección, «Escribir en
-  el código» añade `stroke(…)`, `dash(…)`, `lineJoin(…)`… donde está el cursor,
-  así afectan a lo que se dibuje después. Detalles también tiene estas
-  propiedades, con la opción de cambiarlas en el origen.
+  previa. No cambian ningún objeto, aunque haya uno seleccionado: «Escribir en
+  el código» añade una línea `stroke(…)`, `dash(…)`, `lineJoin(…)`… donde está
+  el cursor, el estilo por defecto de lo que se dibuje a partir de ahí sin
+  estilo propio. El estilo de un objeto se cambia en Detalles, en el objeto o
+  en el origen.
 - **Formas de dibujar (desplegable).** Los botones de dibujo con una flecha al
   lado tienen otras formas de dibujar lo mismo; el botón recuerda la última
   elegida. Los iconos son de dos colores: la forma en el color del texto y, en
