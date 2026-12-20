@@ -261,8 +261,10 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 
 **Medidas de las figuras.** Las restricciones también pueden cambiar los
 números escritos que llegan tal cual a una medida de una figura: el ancho y el
-alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
-`rect` de dentro. Así se acota, por ejemplo, el alto de un rectángulo.
+alto de `rect(p, 30, 20)`, el radio de `circle(c, 40)` o de `circleAround(c, 40)`,
+o el `20` de `tarjeta(p, 20)` si llega intacto al `rect` de dentro. Así se
+acota, por ejemplo, el alto de un rectángulo, o una circunferencia pasa a tocar
+una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
 - El número resuelto se escribe en su sitio, como las posiciones de los puntos.
 - El editor tacha en rojo los números que mandan las restricciones y muestra
   detrás, resaltado, el valor calculado (también hay una marca roja en la
@@ -276,7 +278,8 @@ alto de `rect(p, 30, 20)`, o el `20` de `tarjeta(p, 20)` si llega intacto al
 - Un número calculado (`rect(p, w * 2, h)`) no cambia: la restricción sale en
   rojo y explica qué medida se calcula y en qué línea.
 - Un número escrito una vez es uno solo: en un bucle, cambia en todas las
-  figuras que lo usan.
+  figuras que lo usan. Al pasar el ratón por su marca, el aviso dice cuántas
+  figuras lo usan; para cambiar solo una, hay que darle su propio número.
 - El motor prefiere mover puntos: una medida solo cambia si con los puntos no
   basta.
 - Las medidas cuentan en los grados de libertad del dibujo.

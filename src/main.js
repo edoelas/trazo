@@ -130,8 +130,10 @@ function markSolved(run) {
 
 function solvedHover(m) {
   const head = `**Vale ${m.text}.** ${m.why}`;
-  if (!m.changed) return `${head}: cambiarlo aquí no tiene efecto; cambia la restricción.`;
-  return `${head}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).`;
+  // el mismo número llega a varias figuras: al cambiarlo, cambian todas
+  const shared = m.shared ? `\n\n**Lo usan ${m.shared} figuras** (un bucle o varias llamadas): es un solo número en el código, así que cambian todas. Para cambiar solo una, dale su propio número.` : '';
+  if (!m.changed) return `${head}: cambiarlo aquí no tiene efecto; cambia la restricción.${shared}`;
+  return `${head}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).${shared}`;
 }
 
 /** Ediciones que escriben los valores calculados que no coinciden, donde están ahora las marcas (i: solo esa). */

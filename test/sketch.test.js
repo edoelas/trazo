@@ -133,7 +133,47 @@ describe('ejemplo «Restricciones»', () => {
     expect(r.error).toBeNull();
     expect(r.sketch.unstable).toBeFalsy();
     for (const c of r.sketch.constraints) expect(c.ok).toBe(true);
-    // chimenea (1), manivela (1) y punto en la rueda (1)
-    expect(r.sketch.total).toBe(3);
+    // chimenea (1), manivela (1), punto en la rueda (1) y el radio de la rueda (1)
+    expect(r.sketch.total).toBe(4);
+  });
+});
+
+describe('el radio de circle es una incógnita (fase 2)', () => {
+  const num = (r, v) => r.sketch.numbers.find((n) => n.x0 === v);
+  const C = 'const c = point(100, 100, { fixed: true });\n';
+
+  it('keepOnCircle con el centro y el punto fijos: cambia el radio escrito', () => {
+    const r = exec(C + 'const p = point(160, 180, { fixed: true });\nconst k = circle(c, 30);\nkeepOnCircle(p, k);');
+    expect(r.error).toBeNull();
+    expect(r.sketch.constraints[0].ok).toBe(true);
+    expect(num(r, 30).x).toBeCloseTo(100, 4); // |p − c| = 100
+    expect(r.sketch.radii).toHaveLength(1);
+  });
+
+  it('tangente a una recta fija: el radio pasa a ser la distancia del centro a la recta', () => {
+    const r = exec(C + 'const a = point(0, 160, { fixed: true });\nconst b = point(300, 160, { fixed: true });\nline(a, b);\nkeepTangent([a, b], circle(c, 20));');
+    expect(r.sketch.constraints[0].ok).toBe(true);
+    expect(num(r, 20).x).toBeCloseTo(60, 4);
+  });
+
+  it('dos circunferencias de centro fijo, tangentes por fuera: cambian sus radios', () => {
+    const r = exec(C + 'const d = point(200, 100, { fixed: true });\nconst k1 = circle(c, 30);\nconst k2 = circle(d, 40);\nkeepTangent(k1, k2);');
+    expect(r.sketch.constraints[0].ok).toBe(true);
+    expect(num(r, 30).x + num(r, 40).x).toBeCloseTo(100, 4);
+  });
+
+  it('prefiere mover puntos: con el centro libre, el radio no cambia', () => {
+    const r = exec('const c = point(100, 100);\nconst p = point(160, 180, { fixed: true });\nkeepOnCircle(p, circle(c, 30));');
+    expect(r.sketch.constraints[0].ok).toBe(true);
+    expect(num(r, 30).x).toBe(30);
+  });
+
+  it('se sigue por los parámetros de una función propia; un radio calculado no se mueve', () => {
+    const f = 'function rueda(m, radio) {\n  return circle(m, radio);\n}\n';
+    const r = exec(C + f + 'const p = point(160, 180, { fixed: true });\nkeepOnCircle(p, rueda(c, 30));');
+    expect(num(r, 30).x).toBeCloseTo(100, 4);
+    const calc = exec(C + 'const p = point(160, 180, { fixed: true });\nconst s = 15;\nkeepOnCircle(p, circle(c, s * 2));');
+    expect(calc.sketch.radii).toEqual([]);
+    expect(calc.sketch.constraints[0].ok).toBe(false);
   });
 });

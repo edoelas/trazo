@@ -525,7 +525,7 @@ describe('números que mandan las restricciones (marcas del editor)', () => {
     const code = 'const p1 = point(132, 72);\nconst r1 = rect(p1, 300, 151);\nkeepDistance(p1, r1.points[1], 200);';
     const marks = solvedLiterals(exec(code));
     // el alto (151) queda libre: no se marca
-    expect(marks).toEqual([{ start: code.indexOf('300'), end: code.indexOf('300') + 3, text: '200', value: 200, was: 300, changed: true, determined: true, why: 'Lo fija keepDistance() de la línea 3' }]);
+    expect(marks).toEqual([{ start: code.indexOf('300'), end: code.indexOf('300') + 3, text: '200', value: 200, was: 300, changed: true, determined: true, why: 'Lo fija keepDistance() de la línea 3', shared: 0 }]);
   });
 
   it('una vez escrito sigue marcado, porque lo fija la restricción', () => {
@@ -595,5 +595,23 @@ describe('la restricción se escribe donde está el cursor', () => {
     const [plan] = planConstraint('distance', [pick(r, 0, 0), pick(r, 100, 0)], r, { at: 0 });
     expect(applyEdits(r.code, plan.edits)).toBe('const a = point(0, 0);\nconst b = point(100, 0);\nkeepDistance(a, b, 100);\ncircle([50, 150], 10);\n');
     expect(plan.movedAfter).toBe(2);
+  });
+});
+
+describe('números compartidos y radios (marcas del editor)', () => {
+  it('un número que usan varias figuras lo dice: cambiarlo cambia todas', () => {
+    const code = 'for (let i = 0; i < 3; i++) {\n  const r = rect([i * 200, 0], 100, 50);\n  if (i === 0) keepDistance(r.points[0], r.points[1], 150);\n}';
+    const [m] = solvedLiterals(exec(code));
+    expect([m.was, m.value, m.shared]).toEqual([100, 150, 3]);
+    // con su propio número, no
+    const solo = solvedLiterals(exec('const r = rect([0, 0], 100, 50);\nkeepDistance(r.points[0], r.points[1], 150);'));
+    expect(solo[0].shared).toBe(0);
+  });
+
+  it('el radio que cambia una restricción se marca, con la restricción que lo manda', () => {
+    const code = 'const c = point(100, 100, { fixed: true });\nconst p = point(160, 180, { fixed: true });\nkeepOnCircle(p, circle(c, 30));';
+    const marks = solvedLiterals(exec(code));
+    expect(marks.map((m) => [m.was, m.value, m.determined, m.why])).toEqual([[30, 100, true, 'Lo fija keepOnCircle() de la línea 3']]);
+    expect(applyEdits(code, writeBackEdits(exec(code)))).toContain('circle(c, 100)');
   });
 });

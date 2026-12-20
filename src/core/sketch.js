@@ -11,7 +11,7 @@
 
 import { apply } from './scene.js';
 import { constraintKey, pointScalarKey, numberKey } from './solver.js';
-import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
+import { CONSTRAINT_KINDS, refKeys, refRadiusKeys, kindMeasure } from './kinds.js';
 import { formatNumber, numericLiteral, lineOf, EditNotPossible } from './edits.js';
 import { HANDLE_SPECS } from './handles.js';
 
@@ -50,7 +50,7 @@ export function solvedLiterals(run) {
   const count = new Map();
   for (const v of sk.vars) count.set(v.id, (count.get(v.id) || 0) + 1);
   const out = [];
-  const add = (node, value, determined, keys, scalars) => {
+  const add = (node, value, determined, keys, scalars, shared = 0) => {
     const text = formatNumber(value);
     const was = numericLiteral(node);
     const changed = was !== Number(text);
@@ -59,7 +59,7 @@ export function solvedLiterals(run) {
     const before = run.code ? run.code.slice(0, node.start).trimEnd().slice(-1) : '';
     const safe = text.startsWith('-') && (before === '-' || before === '+') ? '(' + text + ')' : text;
     const why = governedBy(run, keys, scalars, determined ? 'fija' : 'cambia');
-    out.push({ start: node.start, end: node.end, text: safe, value: Number(text), was, changed, determined, why });
+    out.push({ start: node.start, end: node.end, text: safe, value: Number(text), was, changed, determined, why, shared });
   };
   for (const v of sk.vars) {
     if (v.fixed || count.get(v.id) > 1) continue;
@@ -75,7 +75,9 @@ export function solvedLiterals(run) {
     const node = run.nums && run.nums.get(n.k);
     const determined = n.dof === 0;
     if (!node || (!determined && Math.abs(n.x - n.x0) < 0.005)) continue;
-    add(node, n.x, determined, [], [numberKey(n.k)]);
+    // un número que llega a varias figuras (un bucle, varias llamadas): cambian todas
+    const uses = (run.hcalls || []).filter((h) => h.nums && h.nums.some((x) => x.k === n.k)).length;
+    add(node, n.x, determined, [], [numberKey(n.k)], uses > 1 ? uses : 0);
   }
   return out;
 }
@@ -95,14 +97,14 @@ export function writeBackEdits(run) {
 function governedBy(run, keys, scalars, verb = 'cambia') {
   const sk = run.sketch;
   const moved = new Set(keys);
-  for (const g of sk.consts || []) {
+  for (const g of [...(sk.consts || []), ...(sk.radii || [])]) {
     const d = g.depends;
     if (d && [...d.x, ...d.y].some(([k]) => scalars.includes(k))) moved.add(g.key);
   }
   const lines = [];
   const fns = new Set();
   for (const c of sk.constraints) {
-    if (c.driven || !refKeys(c).some((k) => moved.has(k))) continue;
+    if (c.driven || ![...refKeys(c), ...refRadiusKeys(c)].some((k) => moved.has(k))) continue;
     const node = run.calls.get(c.id);
     if (!node) continue;
     const line = lineOf(node);

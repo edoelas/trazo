@@ -195,9 +195,16 @@ ver §10).
 - [Vigente] Hoy: los `point(x, y)` con los dos números escritos, y los
   **números escritos que llegan tal cual a una medida de una figura** de la
   biblioteca: los argumentos con tirador de un número (el ancho y el alto de
-  `rect`, el radio de `regularPolygon`…), siguiendo los parámetros de las
-  funciones del usuario como hacen los tiradores. `rect(p, 30, 20)` y
-  `tarjeta(p, 20)` sí; `rect(p, w * 2, h)` no.
+  `rect`, el radio de `regularPolygon` o de `circle`…), siguiendo los
+  parámetros de las funciones del usuario como hacen los tiradores.
+  `rect(p, 30, 20)` y `tarjeta(p, 20)` sí; `rect(p, w * 2, h)` no.
+- [Vigente] **El radio de una circunferencia** (`circle`, `circleAround`) entra
+  en las restricciones que lo usan (`keepOnCircle`, `keepTangent`) como un
+  punto auxiliar cuya x es el radio (`radiusKey`, `kindRadius`): así se mueve
+  con sus números por el mismo camino que los puntos de las figuras, sin un
+  caso aparte en el motor. Un radio calculado sigue siendo un número fijo.
+- [Vigente] **Un número compartido lo avisa**: si llega a varias figuras (un
+  bucle, varias llamadas), su marca en el editor dice cuántas cambian.
 - [Vigente] Cuánto mueve cada número a cada punto de la figura se mide
   cambiándolo un poco y volviendo a ejecutar el dibujo. El motor resuelve con
   esa aproximación y se repite mientras los números se sigan moviendo (hasta 8
@@ -488,11 +495,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 
 1. **Geometría automática** (hecha): las funciones de dibujo devuelven su
    geometría, y se pueden elegir todos los puntos y lados de cualquier figura.
-2. **Números del código como incógnitas**, reescritos en su sitio. Por
-   ejemplo, acotar la altura de un `rect`. Solo los que llegan tal cual a una
-   medida de una figura (§4.3). En curso: hechos los números de las figuras y
-   los puntos que siguen a sus puntos libres; falta el radio de `circle` (sus
-   restricciones usan el radio, no puntos) y un aviso para el número compartido.
+2. **Números del código como incógnitas** (hecha), reescritos en su sitio. Por
+   ejemplo, acotar la altura de un `rect` o el radio de un `circle`. Solo los
+   que llegan tal cual a una medida de una figura (§4.3), con un aviso cuando
+   el número lo comparten varias figuras.
 3. **Construcción como propiedad de cualquier figura** (§4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
 

@@ -1592,6 +1592,17 @@ await page.waitForTimeout(100);
   await settle();
   await settle();
   ok((await code()).includes('const r1 = rect(p1, 200, 90);'), 'Escribir los valores resueltos escribe todos');
+  // un número que usan varias figuras: el aviso lo dice; y el radio de circle también lo cambia el motor
+  await page.evaluate(() => window.__trazo.editor.setValue('for (let i = 0; i < 3; i++) {\n  const r = rect([i * 200, 0], 100, 50);\n  if (i === 0) keepDistance(r.points[0], r.points[1], 150);\n}\n'));
+  await settle();
+  const hover = () => page.evaluate(() => window.__trazo.editor.getModel().getAllDecorations().filter((d) => /solved-(literal|same)/.test(d.options.inlineClassName || '')).map((d) => d.options.hoverMessage.value));
+  const hs = await hover();
+  ok(hs.length === 1 && /Lo usan 3 figuras/.test(hs[0]), `el aviso del número compartido dice cuántas figuras cambian (${hs})`);
+  await page.evaluate(() => window.__trazo.editor.setValue('const c = point(100, 100, { fixed: true });\nconst p = point(160, 180, { fixed: true });\nkeepOnCircle(p, circle(c, 30));\n'));
+  await settle();
+  const rad = await page.$$eval('.monaco-editor .solved-after', (es) => es.map((e) => e.textContent.trim()));
+  const hr = await hover();
+  ok(rad.length === 1 && /→\s*100/.test(rad[0]) && /keepOnCircle\(\) de la línea 3/.test(hr[0]) && !/Lo usan/.test(hr[0]), `el radio de circle lo cambia el motor y se marca (${rad} / ${hr})`);
 }
 
 // cota: solo su línea (o su número) la elige; en los extremos manda la línea acotada

@@ -34,6 +34,21 @@ export function refKeys(c) {
   return out;
 }
 
+/**
+ * Radios que el motor puede cambiar en una restricción: las circunferencias con
+ * rk (su radio sale de un número escrito, como el de circle(c, 40)). Su valor
+ * es la x del punto auxiliar rk (ver radiusKey en solver.js).
+ */
+export function refRadiusKeys(c) {
+  return c.refs.filter((r) => r.type === 'c' && r.rk).map((r) => r.rk);
+}
+
+/** Radio de una circunferencia de una restricción: el del motor si lo puede cambiar. */
+export function kindRadius(r, P) {
+  const q = r.rk ? P(r.rk) : null;
+  return q ? q[0] : r.r;
+}
+
 /** Un lado: sus extremos y su dirección (sin normalizar). */
 function kindLine(P, r) {
   const a = P(r.a);
@@ -185,7 +200,7 @@ export const CONSTRAINT_KINDS = {
     residual(R, P) {
       const p = P(R[0].key);
       const q = P(R[1].c);
-      return [Math.hypot(p[0] - q[0], p[1] - q[1]) - R[1].r];
+      return [Math.hypot(p[0] - q[0], p[1] - q[1]) - kindRadius(R[1], P)];
     },
   },
   equal: {
@@ -218,18 +233,22 @@ export const CONSTRAINT_KINDS = {
         // por fuera (r1 + r2) o por dentro (|r1 − r2|), lo que estuviera más cerca al empezar
         const p = P(R[0].c);
         const q = P(R[1].c);
-        const want = init.inside ? Math.abs(R[0].r - R[1].r) : R[0].r + R[1].r;
+        const r0 = kindRadius(R[0], P);
+        const r1 = kindRadius(R[1], P);
+        const want = init.inside ? Math.abs(r0 - r1) : r0 + r1;
         return [Math.hypot(q[0] - p[0], q[1] - p[1]) - want];
       }
       // el centro, a un radio de la recta (del lado en que estaba)
-      return [kindDist(kindLine(P, R[0]), P(R[1].c)) - init.side * Math.abs(R[1].r)];
+      return [kindDist(kindLine(P, R[0]), P(R[1].c)) - init.side * Math.abs(kindRadius(R[1], P))];
     },
     init(R, P0) {
       if (R[0].type === 'l') return { side: kindSide(kindDist(kindLine(P0, R[0]), P0(R[1].c))) };
       const p = P0(R[0].c);
       const q = P0(R[1].c);
       const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      return { inside: Math.abs(d - Math.abs(R[0].r - R[1].r)) < Math.abs(d - (R[0].r + R[1].r)) };
+      const r0 = kindRadius(R[0], P0);
+      const r1 = kindRadius(R[1], P0);
+      return { inside: Math.abs(d - Math.abs(r0 - r1)) < Math.abs(d - (r0 + r1)) };
     },
   },
   midpoint: {

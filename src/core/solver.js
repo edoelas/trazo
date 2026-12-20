@@ -12,7 +12,7 @@
 // Las ecuaciones de cada tipo de restricción están en kinds.js. También va en
 // el Worker de blob (worker-source.js), con geom.js y kinds.js delante.
 
-import { kindInit, kindResiduals, refKeys } from './kinds.js';
+import { kindInit, kindResiduals, refKeys, refRadiusKeys } from './kinds.js';
 
 // ---- claves: el único sitio que sabe cómo se escriben --------------------------
 
@@ -26,6 +26,13 @@ export const figurePointKey = (op, i) => `g${op}.${i}`;
 export const pointScalarKey = (key, axis) => `${key}.${axis}`;
 /** Clave de un número escrito en el código (k: su número en la tabla nums) como incógnita del motor. */
 export const numberKey = (k) => `n${k}`;
+/**
+ * Clave del radio de una circunferencia que el motor puede cambiar (h: la llamada
+ * que la crea, su índice en hcalls). Entra en el motor como un punto auxiliar
+ * cuya x es el radio, para moverse con sus números igual que los puntos de las
+ * figuras (ver kindRadius).
+ */
+export const radiusKey = (h) => `r${h}`;
 /** Clave de una restricción: su llamada keep…() y la vez que se ejecuta. */
 export const constraintKey = (c) => `${c.id}:${c.n}`;
 
@@ -113,7 +120,7 @@ function solverEigen(S) {
 export function solveSketch(vars, constraints, { pin = [], scalars = [] } = {}) {
   const byKey = new Map(vars.map((v) => [v.key, v]));
   const used = new Set();
-  for (const c of constraints) for (const k of refKeys(c)) used.add(k);
+  for (const c of constraints) for (const k of [...refKeys(c), ...refRadiusKeys(c)]) used.add(k);
   // los números que el motor puede mover; owner: el punto libre al que pertenecen
   const free = new Map();
   for (const v of vars) {

@@ -16,8 +16,8 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey } from './solver.js';
-import { refKeys } from './kinds.js';
+import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey, radiusKey } from './solver.js';
+import { refKeys, refRadiusKeys } from './kinds.js';
 import { figureShape } from './figure.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
@@ -118,6 +118,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   const hStack = []; // y sus entradas en hcalls
   // puntos calculados de las figuras que usan las restricciones: { key, x, y, fixed, op, i, loc, deps }
   const geomConsts = new Map();
+  // radios que el motor puede cambiar (circle(c, 40)): { key, x: el radio, y: 0, fixed, loc, nums, calc, deps }
+  const radii = new Map();
   let userStart = Infinity; // primer id de nodo del código del usuario
   const logs = [];
   const callStack = []; // ids de nodos de llamada activos
@@ -550,7 +552,14 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   }
   function cCircle(v, fn, name) {
     if (!v || typeof v !== 'object' || v.kind !== 'circle') fail(`${fn}(): ${name} debe ser una circunferencia: circle(c, r) (recibido: ${describe(v)})`);
-    return { type: 'c', c: cPoint(v.c, fn, `el centro de ${name}`).key, r: num(v.r, `${fn}(): el radio de ${name}`) };
+    const ref = { type: 'c', c: cPoint(v.c, fn, `el centro de ${name}`).key, r: num(v.r, `${fn}(): el radio de ${name}`) };
+    // radio escrito tal cual (circle(c, 40)): el motor lo puede cambiar, como las medidas de las figuras
+    const rad = v.__rad;
+    if (rad && rad.nums.length) {
+      if (!radii.has(rad.key)) radii.set(rad.key, { key: rad.key, x: ref.r, y: 0, fixed: true, loc: rad.loc, nums: rad.nums, calc: rad.calc, deps: [] });
+      ref.rk = rad.key;
+    }
+    return ref;
   }
   const isCircleArg = (v) => v && typeof v === 'object' && v.kind === 'circle';
   /** Lo que mide una distancia: dos puntos, un punto y un lado, o dos lados. */
@@ -619,7 +628,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     },
     keepOnCircle(p, c) {
       if (!c || typeof c !== 'object' || c.kind !== 'circle') fail(`keepOnCircle(): el segundo argumento debe ser una circunferencia: circle(c, r) (recibido: ${describe(c)})`);
-      keep('onCircle', [cPoint(p, 'keepOnCircle', 'el punto'), { type: 'c', c: cPoint(c.c, 'keepOnCircle', 'el centro').key, r: num(c.r, 'keepOnCircle(): el radio') }]);
+      keep('onCircle', [cPoint(p, 'keepOnCircle', 'el punto'), cCircle(c, 'keepOnCircle', 'la circunferencia')]);
     },
     keepEqual(l1, l2) {
       keep('equal', [cLine(l1, 'keepEqual', 'el primer lado'), cLine(l2, 'keepEqual', 'el segundo lado')]);
@@ -886,6 +895,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         try {
           const r = f.apply(this, args);
           if (h) h.to = trace.length;
+          // una circunferencia (circle, circleAround): de qué números escritos sale su radio
+          if (h && r && typeof r === 'object' && r.kind === 'circle' && !Object.prototype.hasOwnProperty.call(r, '__rad') && Object.isExtensible(r)) {
+            Object.defineProperty(r, '__rad', { value: { key: radiusKey(hcalls.lastIndexOf(h)), loc: id, nums: h.nums, calc: h.calc }, enumerable: false });
+          }
           return r;
         } catch (e) {
           // pila de llamadas en el punto más profundo del error (para situarlo
@@ -989,7 +1002,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     } catch (e) {
       error = serializeError(e, currentLoc(), lineOffset);
     }
-    return { trace, logs, error, hcalls, scopes, vars: sketchVars, consts: [...geomConsts.values()], constraints };
+    return { trace, logs, error, hcalls, scopes, vars: sketchVars, consts: [...geomConsts.values()], radii: [...radii.values()], constraints };
   }
 
   return { api, run, trace, logs, names, hcalls };
@@ -1013,21 +1026,23 @@ const MOVE_TOL = 1e-6; // por debajo, el motor ya no mueve un número ni un punt
  * de algo: la solución es aproximada y hay que comprobarla) }.
  */
 function figureUnknowns(res, act, rerun) {
-  const used = new Set(act.flatMap(refKeys));
+  const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
   const free = new Map(res.vars.filter((v) => !v.fixed).map((v) => [v.key, v]));
-  const consts = res.consts.filter((g) => used.has(g.key) && ((g.nums && g.nums.length) || g.deps.some((d) => free.has(d))));
+  // los radios que se pueden cambiar entran como puntos auxiliares (x: el radio)
+  const radii = res.radii || [];
+  const consts = [...res.consts, ...radii].filter((g) => used.has(g.key) && ((g.nums && g.nums.length) || g.deps.some((d) => free.has(d))));
   const values = new Map();
   const points = new Set();
   for (const g of consts) {
     for (const { k, v } of g.nums || []) if (!values.has(k) && values.size + points.size < FIGURE_INPUT_LIMIT) values.set(k, v);
     for (const d of g.deps) if (free.has(d) && values.size + points.size < FIGURE_INPUT_LIMIT) points.add(d);
   }
-  const vars = [...res.vars, ...res.consts];
+  const vars = [...res.vars, ...res.consts, ...radii];
   if (!values.size && !points.size) return { vars, scalars: [], values: {}, linear: false };
   const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
   const measure = (r, h, key) => {
     if (r.error) return;
-    const moved = new Map(r.consts.map((g) => [g.key, g]));
+    const moved = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g]));
     for (const g of consts) {
       const g2 = moved.get(g.key);
       if (!g2) continue;
@@ -1146,6 +1161,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     sketch: {
       vars: res.vars.map((v) => ({ ...v, dof: sol.dof[v.key] ?? (v.fixed ? 0 : 2) })),
       consts: res.consts.map((g) => (depends.has(g.key) ? { ...g, fixed: false, depends: depends.get(g.key) } : g)),
+      radii: (res.radii || []).map((g) => (depends.has(g.key) ? { ...g, fixed: false, depends: depends.get(g.key) } : g)),
       numbers: [...written].map(([k, x0]) => ({ k, x0, x: numbers[k] ?? x0, dof: sol.scalarDof[numberKey(k)] ?? 1 })),
       constraints: (() => {
         let k = 0;

@@ -651,7 +651,7 @@ function overdefines(kind, picks, run) {
   else if (kind === 'edgeLength') refs = [P(A.e.a), P(A.e.b)];
   else if (kind === 'distanceLine') refs = A.type === 'point' ? [P(A.p), L(B.e)] : [P(B.p), L(A.e)];
   else refs = [L(A.e), L(B.e)];
-  const vars = [...sk.vars, ...(sk.consts || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed, depends: v.depends }));
+  const vars = [...sk.vars, ...(sk.consts || []), ...(sk.radii || [])].map((v) => ({ key: v.key, x: v.x, y: v.y, fixed: v.fixed, depends: v.depends }));
   const scalars = (sk.numbers || []).map((n) => ({ key: numberKey(n.k), value: n.x }));
   for (const p of pts) if (p.gkey && !vars.some((v) => v.key === p.gkey)) vars.push({ key: p.gkey, x: p.x, y: p.y, fixed: true });
   const pos = new Map(vars.map((v) => [v.key, [v.x, v.y]]));
