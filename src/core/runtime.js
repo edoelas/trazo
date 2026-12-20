@@ -561,11 +561,21 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     return [cPoint(a, fn, 'a'), cPoint(b, fn, 'b')];
   }
   // driven: cota de referencia (solo mide; el motor no la usa)
-  function keep(kind, refs, value = null, driven = false) {
+  function keep(kind, refs, value = null, driven = false, opts = null) {
     const id = currentLoc();
     const n = consCount.get(id) || 0;
     consCount.set(id, n + 1);
-    constraints.push(driven ? { kind, refs, value, id, n, driven: true } : { kind, refs, value, id, n });
+    const c = driven ? { kind, refs, value, id, n, driven: true } : { kind, refs, value, id, n };
+    if (opts && opts.print) c.print = true; // cota imprimible: sale en el PNG
+    constraints.push(c);
+  }
+  /** Opciones de una cota: { print: true } la imprime (se pinta en el dibujo y en el PNG). */
+  function dimOpts(o, fn) {
+    if (o === undefined) return null;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) fail(`${fn}(): las opciones deben ser un objeto, p. ej. { print: true } (recibido: ${describe(o)})`);
+    for (const k of Object.keys(o)) if (k !== 'print') fail(`${fn}(): opción desconocida «${k}» (la única es print)`);
+    if (o.print !== undefined && typeof o.print !== 'boolean') fail(`${fn}(): print debe ser true o false (recibido: ${describe(o.print)})`);
+    return o;
   }
 
   const api = {
@@ -581,22 +591,22 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (b === undefined) keep('vertical', [cLine(a, 'keepVertical', 'el lado')]);
       else keep('vertical', [cPoint(a, 'keepVertical', 'a'), cPoint(b, 'keepVertical', 'b')]);
     },
-    keepDistance(a, b, d) {
+    keepDistance(a, b, d, opciones) {
       num(d, 'keepDistance(): la distancia');
       if (d < 0) fail('keepDistance(): la distancia no puede ser negativa');
       // dos lados: el segundo queda paralelo al primero, a esa distancia
-      keep('distance', distanceRefs(a, b, 'keepDistance'), d);
+      keep('distance', distanceRefs(a, b, 'keepDistance'), d, false, dimOpts(opciones, 'keepDistance'));
     },
     // Cotas de referencia: muestran la medida sin imponerla
-    measureDistance(a, b) {
-      keep('distance', distanceRefs(a, b, 'measureDistance'), null, true);
+    measureDistance(a, b, opciones) {
+      keep('distance', distanceRefs(a, b, 'measureDistance'), null, true, dimOpts(opciones, 'measureDistance'));
     },
-    measureAngle(l1, l2) {
-      keep('angle', [cLine(l1, 'measureAngle', 'el primer lado'), cLine(l2, 'measureAngle', 'el segundo lado')], null, true);
+    measureAngle(l1, l2, opciones) {
+      keep('angle', [cLine(l1, 'measureAngle', 'el primer lado'), cLine(l2, 'measureAngle', 'el segundo lado')], null, true, dimOpts(opciones, 'measureAngle'));
     },
-    keepAngle(l1, l2, grados) {
+    keepAngle(l1, l2, grados, opciones) {
       num(grados, 'keepAngle(): el ángulo');
-      keep('angle', [cLine(l1, 'keepAngle', 'el primer lado'), cLine(l2, 'keepAngle', 'el segundo lado')], grados);
+      keep('angle', [cLine(l1, 'keepAngle', 'el primer lado'), cLine(l2, 'keepAngle', 'el segundo lado')], grados, false, dimOpts(opciones, 'keepAngle'));
     },
     keepParallel(l1, l2) {
       keep('parallel', [cLine(l1, 'keepParallel', 'el primer lado'), cLine(l2, 'keepParallel', 'el segundo lado')]);

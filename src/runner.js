@@ -13,6 +13,7 @@ import { SketchSyntaxError } from './core/instrument.js';
 import { compile, userError } from './core/program.js';
 import { buildScene } from './core/scene.js';
 import { attachHandles } from './core/handles.js';
+import { attachPrintDims } from './core/printdims.js';
 import { createRuntime } from './core/runtime.js';
 import { blobWorkerSource } from './worker-source.js';
 import EvalWorker from './worker.js?worker';
@@ -125,7 +126,14 @@ export class Runner {
         logs.unshift({ level: 'warn', text: this.notice, loc: null });
         this.notice = null;
       }
-      this._finish({ ...base, trace, logs, error, scene, hcalls, scopes, sketch, pointVars: ins.pointVars, pin: req.pin, ms: performance.now() - started });
+      const run = { ...base, trace, logs, error, scene, hcalls, scopes, sketch, pointVars: ins.pointVars, pin: req.pin };
+      // las cotas imprimibles son parte del dibujo (y del tamaño automático)
+      try {
+        attachPrintDims(run, this.margin());
+      } catch (e) {
+        console.error(e);
+      }
+      this._finish({ ...run, ms: performance.now() - started });
     };
 
     // refused: el navegador no deja crear el Worker (al crearlo, o un error sin

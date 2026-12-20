@@ -231,6 +231,10 @@ polygon([a, b, c]);
 | `keepSymmetric(p, q, eje)` | p y q simétricos respecto a la recta del lado `eje` |
 | `measureDistance(a, b)` / `measureAngle(l1, l2)` | **cotas de referencia**: muestran la medida (entre paréntesis) sin imponerla; no mueven nada |
 
+Las cotas (`keepDistance`, `keepAngle`, `measureDistance` y `measureAngle`)
+aceptan al final unas opciones: con `{ print: true }` la cota es
+**imprimible**, por ejemplo `keepDistance(a, b, 200, { print: true })`.
+
 Un **lado** es `[p, q]`, `line(p, q)`, `segment(p, q)`, `lineThrough(p, q)` o el lado
 recto de una figura (`r.sides[1]`). Un punto también puede ser un punto de una
 figura (`r.points[2]`).
@@ -379,6 +383,12 @@ lados.
 - La cota se ve en rojo si la restricción no se cumple, en gris si su valor se
   calcula (`k * 10`) y entre paréntesis si es de referencia.
 - Vista → Restricciones en el dibujo (D) las oculta, junto con las marcas.
+- **Cotas imprimibles.** En Detalles, «imprimir la cota» escribe
+  `{ print: true }` en la llamada (y la quita al desmarcarla). Una cota
+  imprimible es parte del dibujo: se pinta con un estilo técnico fijo (línea
+  fina negra, flechas y el número, con medidas en unidades del documento) y
+  sale en el PNG. Sin `size()`, el lienzo automático crece para que quepa.
+  El número se lee desde abajo o desde la derecha, como en un plano.
 
 **Marcas.** Las restricciones sin número (horizontal, paralela, coincidente…)
 se ven en el visor como una pequeña etiqueta con su icono junto a lo que
@@ -755,7 +765,8 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/text.js` | Maquetación de texto (saltos, `fit`, `overflow`, alineación) con las métricas precalculadas. Sin imports: se incrusta en el Worker. |
 | `src/core/glyphs.js`, `src/fonts.js`, `src/fonts/` | Contornos de las letras (cargados bajo demanda por cara) y métricas que se envían al Worker. Se generan con `scripts/build-fonts.mjs`. |
 | `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
-| `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras). |
+| `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras, y las cotas imprimibles). |
+| `src/core/printdims.js` | Geometría de las cotas imprimibles (`{ print: true }`) y su sitio en el tamaño automático. |
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
 | `src/worker.js`, `src/worker-source.js`, `src/runner.js` | Ejecución aislada (Worker de módulo, o montado desde blob con la lista de módulos de `worker-source.js`), límite de tiempo, solo la última petición. |
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |

@@ -573,6 +573,15 @@ const inspector = new Inspector($('#inspector'), {
     });
     hint(r.ok ? (driven ? 'La cota vuelve a mandar (keep…) · Ctrl+Z para deshacer' : 'Ahora es una cota de referencia: solo mide (measure…) · Ctrl+Z para deshacer') : r.reason);
   },
+  // cota imprimible: { print: true } en la propia llamada
+  constraintPrint(key, on) {
+    const r = guideOp((run) => {
+      const c = constraintList(run).find((x) => x.key === key);
+      if (!c || !c.printEdit) throw new EditNotPossible('Esta cota se repite en un bucle o una función: cámbiala en el código');
+      return c.printEdit(on);
+    });
+    hint(r.ok ? (on ? 'La cota se imprime: sale en el dibujo y en el PNG · Ctrl+Z para deshacer' : 'La cota ya no se imprime · Ctrl+Z para deshacer') : r.reason);
+  },
   convert(id) {
     const r = guideOp((run) => convertEdits(run, id));
     if (!r.ok) inspector.setMessage(r.reason);

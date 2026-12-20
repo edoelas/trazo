@@ -6,6 +6,7 @@ import { renderScene, hitPath, isFillable, setMatrix } from './render/canvas.js'
 import { apply, invert, multiply } from './core/scene.js';
 import { nearestTarget, SNAP_KINDS } from './core/snap.js';
 import { iconDataUrl } from './icons.js';
+import { printDimLayout } from './core/printdims.js';
 
 const HANDLE_R = 5;
 const HIT_R = 9;
@@ -1073,7 +1074,9 @@ export class Viewer {
         const ang = Math.atan2(uy, ux);
         const L = 7 * ui;
         const tw = ctx.measureText(dm.text).width + 8 * ui;
-        const short = len < tw + 2 * L + 6 * ui; // no cabe el número entre las flechas
+        // imprimible: encima de la que se pinta en el dibujo (misma geometría)
+        const pl = dm.print ? printDimLayout(dm) : null;
+        const short = pl ? pl.short : len < tw + 2 * L + 6 * ui; // no cabe el número entre las flechas
         // cota desplazada a un lado (por fuera de la figura), con líneas de referencia;
         // si su etiqueta pisa otra, un escalón más lejos
         const side = dm.side ?? 1;
@@ -1081,7 +1084,12 @@ export class Viewer {
         let at = null;
         let A2 = A;
         let B2 = B;
-        for (let step = 0; step < 5; step++) {
+        if (pl) {
+          off = pl.off * s;
+          A2 = S(pl.a2);
+          B2 = S(pl.b2);
+          at = S(pl.at);
+        } else for (let step = 0; step < 5; step++) {
           off = side ? side * (18 + step * 18) * ui : step * 18 * ui;
           A2 = { x: A.x + uy * off, y: A.y - ux * off };
           B2 = { x: B.x + uy * off, y: B.y - ux * off };
@@ -1127,7 +1135,11 @@ export class Viewer {
         const mid = (dm.a0 + dm.a1) / 2;
         // la etiqueta, en la bisectriz; si cae sobre otra, el arco se abre más
         let at = null;
-        for (let step = 0; step < 5; step++) {
+        const pl = dm.print ? printDimLayout(dm) : null;
+        if (pl) {
+          r = pl.r * s;
+          at = S(pl.at);
+        } else for (let step = 0; step < 5; step++) {
           const lr = r + 14 * ui;
           at = { x: C.x + lr * Math.cos(mid), y: C.y + lr * Math.sin(mid) };
           if (!clash(boxAt(dm, at))) break;

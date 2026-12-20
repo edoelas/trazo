@@ -335,6 +335,14 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   se adapta el segundo elemento elegido, como en un CAD.
 - **Al añadir una cota no se mueve nada**: se escribe con el valor que mide en
   ese momento.
+- **Cotas imprimibles: una opción de la propia cota**
+  (`keepDistance(a, b, 200, { print: true })`), no una orden global: cada
+  dibujo elige qué medidas enseña, y el código dice cuáles. Son parte del
+  dibujo (se pintan en `renderScene`, así el visor y el PNG coinciden) con un
+  estilo técnico fijo en unidades del documento, y cuentan para el tamaño
+  automático. La cota interactiva del visor se pinta encima, en el mismo
+  sitio. Descartado: `printDimensions()` para todas (no deja elegir) y un
+  estilo configurable (de momento no hace falta).
 - **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
   colocan sin taparse entre sí.
 - El visor solo escribe restricciones en el nivel superior del programa. Las

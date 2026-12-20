@@ -203,10 +203,12 @@ declare function keepCoincident(a: Point, b: Point): void;
 declare function keepHorizontal(a: Point | Side, b?: Point): void;
 /** Misma vertical: dos puntos, o los extremos de un lado. */
 declare function keepVertical(a: Point | Side, b?: Point): void;
+/** Opciones de una cota. print: true la imprime (se pinta en el dibujo y sale en el PNG). */
+interface DimOptions { print?: boolean }
 /** Distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia). */
-declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distancia: number): void;
+declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distancia: number, opciones?: DimOptions): void;
 /** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). */
-declare function keepAngle(lado1: Side, lado2: Side, grados: number): void;
+declare function keepAngle(lado1: Side, lado2: Side, grados: number, opciones?: DimOptions): void;
 /** Los dos lados son paralelos. */
 declare function keepParallel(lado1: Side, lado2: Side): void;
 /** Los dos lados son perpendiculares. */
@@ -226,9 +228,9 @@ declare function keepMidpoint(p: Point, lado: Side): void;
 /** p y q, simétricos respecto a la recta del lado (el eje). */
 declare function keepSymmetric(p: Point, q: Point, eje: Side): void;
 /** Cota de referencia: muestra la distancia (como keepDistance) sin imponerla. */
-declare function measureDistance(a: Point | Circle | Side, b: Point | Circle | Side): void;
+declare function measureDistance(a: Point | Circle | Side, b: Point | Circle | Side, opciones?: DimOptions): void;
 /** Cota de referencia: muestra el ángulo entre dos lados (como keepAngle) sin imponerlo. */
-declare function measureAngle(lado1: Side, lado2: Side): void;
+declare function measureAngle(lado1: Side, lado2: Side, opciones?: DimOptions): void;
 
 // ## Texto
 /** Tipografía para los textos siguientes (se guarda con push() y se recupera con pop()). */

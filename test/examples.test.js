@@ -37,7 +37,7 @@ describe('documentación de la biblioteca (JSDoc)', () => {
     expect(declared.filter((n) => !listed.includes(n))).toEqual([]);
     const cons = REFERENCE[0].groups.find((g) => g.title === 'Restricciones');
     expect(cons.note).toMatch(/boceto/);
-    expect(cons.entries.map(signature)).toContain('keepDistance(a, b, distancia)');
+    expect(cons.entries.map(signature)).toContain('keepDistance(a, b, distancia, [opciones])');
     expect(REFERENCE.flatMap((p) => p.groups).every((g) => g.entries.length)).toBe(true);
   });
   it('lee grupos, notas, descripciones y ejemplos de las declaraciones', () => {

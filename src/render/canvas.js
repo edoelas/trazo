@@ -6,6 +6,7 @@
 
 import { multiply, closedShape } from '../core/scene.js';
 import { glyphCommands, hasOutlines, unitsPerEm } from '../core/glyphs.js';
+import { PRINT_DIM } from '../core/printdims.js';
 
 const textPaths = new WeakMap();
 
@@ -186,6 +187,72 @@ export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scen
     }
     if (stroke && strokeWidth > 0) strokePath(ctx, path, item);
     if (item.clip) ctx.restore();
+  }
+  if (scene.printDims && scene.printDims.length) drawPrintDims(ctx, scene.printDims, base);
+  ctx.restore();
+}
+
+/** Cotas imprimibles (geometría de core/printdims.js), con su estilo técnico fijo. */
+export function drawPrintDims(ctx, dims, base = [1, 0, 0, 1, 0, 0]) {
+  const { arrow: L, font: F, color, width } = PRINT_DIM;
+  ctx.save();
+  setMatrix(ctx, base);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'butt';
+  const arrow = (tip, ang) => {
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(tip.x - L * Math.cos(ang - 0.3), tip.y - L * Math.sin(ang - 0.3));
+    ctx.lineTo(tip.x - L * Math.cos(ang + 0.3), tip.y - L * Math.sin(ang + 0.3));
+    ctx.closePath();
+    ctx.fill();
+  };
+  const line = (p, q) => {
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+  };
+  for (const d of dims) {
+    // prolongaciones de los lados (el pie de la cota cae fuera): a trazos
+    if (d.ext.length) {
+      ctx.setLineDash([2, 2]);
+      for (const s of d.ext) line(s.a, s.b);
+      ctx.setLineDash([]);
+    }
+    if (d.kind === 'linear') {
+      for (const [p, q] of d.refs) line(p, q);
+      const ang = Math.atan2(d.b2.y - d.a2.y, d.b2.x - d.a2.x);
+      const ux = Math.cos(ang);
+      const uy = Math.sin(ang);
+      if (d.short) {
+        const e = L + 4;
+        line({ x: d.a2.x - ux * e, y: d.a2.y - uy * e }, { x: d.b2.x + ux * e, y: d.b2.y + uy * e });
+        arrow(d.b2, ang + Math.PI);
+        arrow(d.a2, ang);
+      } else {
+        line(d.a2, d.b2);
+        arrow(d.b2, ang);
+        arrow(d.a2, ang + Math.PI);
+      }
+    } else {
+      const ccw = d.a1 < d.a0;
+      ctx.beginPath();
+      ctx.arc(d.c.x, d.c.y, d.r, d.a0, d.a1, ccw);
+      ctx.stroke();
+      if (d.arrows) {
+        arrow({ x: d.c.x + d.r * Math.cos(d.a1), y: d.c.y + d.r * Math.sin(d.a1) }, d.a1 + (ccw ? -Math.PI / 2 : Math.PI / 2));
+        arrow({ x: d.c.x + d.r * Math.cos(d.a0), y: d.c.y + d.r * Math.sin(d.a0) }, d.a0 + (ccw ? Math.PI / 2 : -Math.PI / 2));
+      }
+    }
+    setMatrix(ctx, multiply(base, [Math.cos(d.angle), Math.sin(d.angle), -Math.sin(d.angle), Math.cos(d.angle), d.at.x, d.at.y]));
+    ctx.font = `${F}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.text, 0, 0);
+    setMatrix(ctx, base);
   }
   ctx.restore();
 }

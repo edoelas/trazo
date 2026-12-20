@@ -285,6 +285,12 @@ export class Inspector {
       d.element.dataset.cons = 'driven';
       d.on('change', () => this.cb.constraintDriven(c.key));
     }
+    if (c.printEdit) {
+      // cota imprimible: se pinta en el dibujo y sale en el PNG
+      const pr = p.addBinding({ v: c.print }, 'v', { label: 'imprimir la cota' });
+      pr.element.dataset.cons = 'print';
+      pr.on('change', (ev) => this.cb.constraintPrint(c.key, ev.value));
+    }
     this._text(p, 'relaciona', c.names);
     this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
     const del = p.addButton({ title: 'Quitar restricción', label: '' });

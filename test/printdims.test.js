@@ -1,0 +1,149 @@
+import { describe, it, expect } from 'vitest';
+import { compile, userError } from '../src/core/program.js';
+import { runSketch } from '../src/core/runtime.js';
+import FONTS from '../src/fonts/metrics.json';
+import { buildScene } from '../src/core/scene.js';
+import { attachHandles } from '../src/core/handles.js';
+import { applyEdits } from '../src/core/edits.js';
+import { constraintList, sketchDims } from '../src/core/sketch.js';
+import { attachPrintDims, printDimLayout, PRINT_DIM } from '../src/core/printdims.js';
+import { drawPrintDims } from '../src/render/canvas.js';
+
+function exec(code, margin = 20) {
+  const ins = compile(code);
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const error = userError(res.error, ins.lib);
+  const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids, margin }), res.hcalls);
+  const run = { ...ins, code, trace: res.trace, logs: res.logs, error, scene, hcalls: res.hcalls, sketch: res.sketch };
+  attachPrintDims(run, margin);
+  return run;
+}
+
+const AB = 'const a = point(0, 0);\nconst b = point(120, 0);\nline(a, b);\n';
+
+describe('cotas imprimibles: la opción print', () => {
+  it('keepDistance, measureDistance, keepAngle y measureAngle aceptan { print: true }', () => {
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });\nmeasureDistance(a, b, { print: false });\nconst c = point(0, 50);\nline(a, c);\nkeepAngle([a, b], [a, c], 90, { print: true });\nmeasureAngle([a, b], [a, c], { print: true });');
+    expect(r.error).toBeNull();
+    expect(r.sketch.constraints.map((c) => !!c.print)).toEqual([true, false, true, true]);
+    expect(constraintList(r).map((c) => c.print)).toEqual([true, false, true, true]);
+    expect(sketchDims(r).map((d) => !!d.print)).toEqual([true, false, true, true]);
+  });
+
+  it('opciones mal escritas: error que explica qué se esperaba', () => {
+    expect(exec(AB + 'keepDistance(a, b, 120, true);').error.message).toMatch(/opciones deben ser un objeto/);
+    expect(exec(AB + 'keepDistance(a, b, 120, { imprimir: true });').error.message).toMatch(/opción desconocida «imprimir»/);
+    expect(exec(AB + 'measureDistance(a, b, { print: 1 });').error.message).toMatch(/print debe ser true o false/);
+  });
+});
+
+describe('cotas imprimibles: la casilla escribe en el código', () => {
+  const toggle = (code, on, k = 0) => {
+    const c = constraintList(exec(code))[k];
+    expect(c.printEdit).toBeTypeOf('function');
+    return applyEdits(code, c.printEdit(on));
+  };
+
+  it('añade { print: true } y lo quita', () => {
+    const on = toggle(AB + 'keepDistance(a, b, 120);', true);
+    expect(on).toContain('keepDistance(a, b, 120, { print: true });');
+    expect(toggle(on, false)).toContain('keepDistance(a, b, 120);');
+    // una cota de referencia: las opciones van en el tercer argumento
+    expect(toggle(AB + 'measureDistance(a, b);', true)).toContain('measureDistance(a, b, { print: true });');
+    // print: false ya escrito: se cambia el valor
+    expect(toggle(AB + 'keepDistance(a, b, 120, { print: false });', true)).toContain('keepDistance(a, b, 120, { print: true });');
+  });
+
+  it('unas opciones que no son un objeto escrito no se tocan', () => {
+    const code = AB + 'const o = {};\nkeepDistance(a, b, 120, o);';
+    const c = constraintList(exec(code))[0];
+    expect(() => c.printEdit(true)).toThrow();
+  });
+
+  it('pasar a referencia y al revés conserva las opciones', () => {
+    const code = AB + 'keepDistance(a, b, 120, { print: true });';
+    const [c] = constraintList(exec(code));
+    const m = applyEdits(code, c.drivenEdit());
+    expect(m).toContain('measureDistance(a, b, { print: true });');
+    const [d] = constraintList(exec(m));
+    expect(applyEdits(m, d.drivenEdit())).toContain('keepDistance(a, b, 120, { print: true });');
+  });
+});
+
+describe('cotas imprimibles: parte del dibujo', () => {
+  it('la escena lleva su geometría, en unidades del documento', () => {
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });\nmeasureDistance(a, b);');
+    expect(r.scene.printDims).toHaveLength(1);
+    const [d] = r.scene.printDims;
+    expect(d).toMatchObject({ kind: 'linear', text: '120', short: false });
+    expect(Math.abs(d.off)).toBe(PRINT_DIM.off);
+    expect(Math.abs(d.a2.y)).toBeCloseTo(PRINT_DIM.off);
+    expect(d.refs).toHaveLength(2);
+    expect(d.angle).toBeCloseTo(0);
+  });
+
+  it('sin print, nada; el tamaño automático no cambia', () => {
+    const r = exec(AB + 'keepDistance(a, b, 120);');
+    expect(r.scene.printDims).toEqual([]);
+    const plain = exec(AB);
+    expect(r.scene.bounds).toEqual(plain.scene.bounds);
+  });
+
+  it('el tamaño automático agranda el documento para que quepa la cota (con el margen)', () => {
+    const plain = exec(AB);
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });');
+    const { box } = r.scene.printDims[0];
+    const b = r.scene.bounds;
+    expect(b.h).toBeGreaterThan(plain.scene.bounds.h);
+    expect(b.y).toBeLessThanOrEqual(box.y - 20);
+    expect(b.y + b.h).toBeGreaterThanOrEqual(box.y + box.h + 20 - 1e-9);
+    expect(r.scene.height).toBe(b.h);
+  });
+
+  it('con size(), el documento es el que es', () => {
+    const r = exec('size(300, 200);\n' + AB + 'keepDistance(a, b, 120, { print: true });');
+    expect(r.scene.bounds).toEqual({ x: 0, y: 0, w: 300, h: 200 });
+    expect(r.scene.printDims).toHaveLength(1);
+  });
+
+  it('la de un ángulo: arco con el número en la bisectriz, sin girar', () => {
+    const r = exec(AB + 'const c = point(0, 80);\nline(a, c);\nkeepAngle([a, b], [a, c], 90, { print: true });');
+    const [d] = r.scene.printDims;
+    expect(d).toMatchObject({ kind: 'angle', angle: 0, arrows: true });
+    expect(d.r).toBeGreaterThanOrEqual(14);
+    expect(d.r).toBeLessThanOrEqual(40);
+    const mid = (d.a0 + d.a1) / 2;
+    expect(Math.atan2(d.at.y - d.c.y, d.at.x - d.c.x)).toBeCloseTo(Math.atan2(Math.sin(mid), Math.cos(mid)));
+  });
+
+  it('el número siempre se lee (no queda boca abajo) y una cota corta lo saca fuera', () => {
+    const d = printDimLayout({ kind: 'linear', a: { x: 100, y: 0 }, b: { x: 0, y: 0 }, side: 1, text: '100' });
+    expect(Math.abs(d.angle)).toBeCloseTo(0);
+    // por fuera: más lejos de la figura que la propia línea (aquí, el lado de abajo)
+    expect(d.a2.y).toBeCloseTo(PRINT_DIM.off);
+    expect(d.at.y).toBeGreaterThan(d.a2.y);
+    // en vertical se lee desde la derecha, tanto hacia abajo como hacia arriba
+    for (const [a, b] of [[{ x: 0, y: 0 }, { x: 0, y: 100 }], [{ x: 0, y: 100 }, { x: 0, y: 0 }]]) {
+      const v = printDimLayout({ kind: 'linear', a, b, side: 1, text: '100' });
+      expect(v.angle).toBeCloseTo(-Math.PI / 2);
+      expect(Math.sign(v.at.x - v.a2.x)).toBe(Math.sign(v.off * (b.y - a.y)) || 1);
+    }
+    const s = printDimLayout({ kind: 'linear', a: { x: 0, y: 0 }, b: { x: 10, y: 0 }, side: 1, text: '10' });
+    expect(s.short).toBe(true);
+    expect(s.at.x).toBeGreaterThan(10);
+  });
+
+  it('se pinta: líneas, flechas y el número', () => {
+    const calls = [];
+    const ctx = new Proxy({}, {
+      get: (t, k) => (k in t ? t[k] : (...args) => calls.push([k, ...args])),
+      set: (t, k, v) => ((t[k] = v), true),
+    });
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });');
+    drawPrintDims(ctx, r.scene.printDims);
+    expect(calls.filter((c) => c[0] === 'fillText').map((c) => c[1])).toEqual(['120']);
+    expect(calls.filter((c) => c[0] === 'fill')).toHaveLength(2); // dos flechas
+    expect(calls.filter((c) => c[0] === 'stroke')).toHaveLength(3); // dos de referencia y la de cota
+    expect(ctx.strokeStyle).toBe(PRINT_DIM.color);
+  });
+});

@@ -269,20 +269,23 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   // Documento: el de size() o, por defecto, el contenido más un margen
   if (scene.autoSize) {
     const b = contentBounds(scene.items);
-    scene.bounds = b
-      ? {
-          x: Math.floor(b.x - margin),
-          y: Math.floor(b.y - margin),
-          w: Math.ceil(b.x + b.w + margin) - Math.floor(b.x - margin),
-          h: Math.ceil(b.y + b.h + margin) - Math.floor(b.y - margin),
-        }
-      : { x: 0, y: 0, w: DEFAULT_SIZE.w, h: DEFAULT_SIZE.h };
+    scene.bounds = b ? documentBounds(b, margin) : { x: 0, y: 0, w: DEFAULT_SIZE.w, h: DEFAULT_SIZE.h };
   } else {
     scene.bounds = { x: 0, y: 0, w: scene.width, h: scene.height };
   }
   scene.width = scene.bounds.w;
   scene.height = scene.bounds.h;
   return scene;
+}
+
+/** Documento de tamaño automático: el contenido b más el margen, en enteros. */
+export function documentBounds(b, margin = DEFAULT_MARGIN) {
+  return {
+    x: Math.floor(b.x - margin),
+    y: Math.floor(b.y - margin),
+    w: Math.ceil(b.x + b.w + margin) - Math.floor(b.x - margin),
+    h: Math.ceil(b.y + b.h + margin) - Math.floor(b.y - margin),
+  };
 }
 
 /** Puntos de muestra de la geometría (coordenadas locales). */

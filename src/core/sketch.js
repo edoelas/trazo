@@ -12,7 +12,7 @@
 import { apply } from './scene.js';
 import { constraintKey, pointScalarKey, numberKey } from './solver.js';
 import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
-import { formatNumber, numericLiteral, lineOf } from './edits.js';
+import { formatNumber, numericLiteral, lineOf, EditNotPossible } from './edits.js';
 import { HANDLE_SPECS } from './handles.js';
 
 
@@ -162,7 +162,8 @@ function refLabel(run, r) {
  * Las restricciones de la ejecución: [{ key, index, kind, label, icon, text
  * (valor), names, line, ok, residual, value, valueEdit(v) | null, reason,
  * driven (cota de referencia), drivenEdit() | null (pasa de cota que manda a
- * cota de referencia y al revés), keys (puntos que usa), ops, ids (objetos de
+ * cota de referencia y al revés), print (cota imprimible), printEdit(on) | null
+ * (pone o quita { print: true }), keys (puntos que usa), ops, ids (objetos de
  * la escena: los puntos) }].
  */
 export function constraintList(run) {
@@ -178,6 +179,7 @@ export function constraintList(run) {
     let valueEdit = null;
     let reason = null;
     let drivenEdit = null;
+    let printEdit = null;
     let value = c.value;
     const kind = CONSTRAINT_KINDS[c.kind];
     const argNode = !c.driven && kind?.valueArg != null && node ? node.arguments[kind.valueArg] : null;
@@ -193,7 +195,8 @@ export function constraintList(run) {
       const args = node.arguments;
       drivenEdit = c.driven
         ? () => (value == null ? [] : [{ start: node.callee.start, end: node.callee.end, text: kind.fn }, { start: args[1].end, end: args[1].end, text: `, ${formatNumber(Math.round(value * 100) / 100)}` }])
-        : () => [{ start: node.callee.start, end: node.callee.end, text: kind.measureFn }, { start: args[1].end, end: args[args.length - 1].end, text: '' }];
+        : () => [{ start: node.callee.start, end: node.callee.end, text: kind.measureFn }, { start: args[1].end, end: args[2].end, text: '' }]; // solo el valor: las opciones se quedan
+      printEdit = (on) => printOptionEdits(node, c.driven ? 2 : 3, on, run.code);
     }
     if (argNode) {
       const lit = numericLiteral(argNode);
@@ -220,11 +223,40 @@ export function constraintList(run) {
       reason,
       driven: !!c.driven,
       drivenEdit,
+      print: !!c.print,
+      printEdit,
       keys,
       ids,
       raw: c,
     };
   });
+}
+
+/**
+ * Pone o quita { print: true } en la llamada de una cota (idx: dónde van sus
+ * opciones). Un objeto de opciones que no es un literal no se toca.
+ */
+function printOptionEdits(node, idx, on, code) {
+  const args = node.arguments;
+  const obj = args[idx];
+  if (!obj) {
+    if (!on) return [];
+    return [{ start: args[args.length - 1].end, end: args[args.length - 1].end, text: ', { print: true }' }];
+  }
+  if (obj.type !== 'ObjectExpression') throw new EditNotPossible(`Las opciones de la línea ${lineOf(node)} se calculan: cámbialas en el código`);
+  const prop = obj.properties.find((p) => p.type === 'Property' && (p.key.name === 'print' || p.key.value === 'print'));
+  if (on) {
+    if (prop) return [{ start: prop.value.start, end: prop.value.end, text: 'true' }];
+    const last = obj.properties[obj.properties.length - 1];
+    return last ? [{ start: last.end, end: last.end, text: ', print: true' }] : [{ start: obj.start, end: obj.end, text: '{ print: true }' }];
+  }
+  if (!prop) return [];
+  // era la única opción: fuera el objeto entero (con su coma)
+  if (obj.properties.length === 1) return [{ start: args[idx - 1].end, end: obj.end, text: '' }];
+  const i = obj.properties.indexOf(prop);
+  const next = obj.properties[i + 1];
+  const prev = obj.properties[i - 1];
+  return [next ? { start: prop.start, end: next.start, text: '' } : { start: prev.end, end: prop.end, text: '' }];
 }
 
 /**
@@ -335,7 +367,7 @@ export function sketchDims(run, list = constraintList(run)) {
     const R = c.raw.refs;
     const P = (k) => pts.get(k);
     if (c.value == null) continue;
-    const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, driven: c.driven, min: c.kind === 'distance' ? 0 : undefined };
+    const base = { value: c.value, text: c.text, line: c.line, editable: !!c.valueEdit, reason: c.reason, edits: c.valueEdit, bad: !c.ok, cons: c.key, driven: c.driven, print: c.print, min: c.kind === 'distance' ? 0 : undefined };
     if (c.kind === 'distance' && R[0].type === 'l') {
       // dos lados paralelos: del punto medio del segundo, en perpendicular al primero
       const [a, b, c2, d2] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
