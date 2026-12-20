@@ -255,15 +255,16 @@ await page.mouse.move(sc.x + 100, sc.y - 97, { steps: 4 });
 await page.mouse.up();
 const ch = (await page.locator('#console-pane').boundingBox()).height;
 ok(Math.abs(dw - 420) <= 5 && Math.abs(ch - ch0 - 100) <= 5, `columna y consola redimensionables (${Math.round(dw)} px, consola +${Math.round(ch - ch0)} px)`);
-await page.click('#quick');
+ok(!(await page.isVisible('#toolbar #quick')) && !(await page.isVisible('#toolbar #help')) && !(await page.isVisible('#toolbar #settings')), 'la barra de arriba no repite ayuda, referencia ni ajustes');
+await page.click('#toggle-quick');
 ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
 ok((await page.$$('#quick-help .help-sec h3')).length >= 4, 'la ayuda rápida va por temas');
 await page.click('#quick-close');
 ok(!(await page.isVisible('#quick-help')), 'y se cierra');
 
 // 8d2) la referencia F2: panel flotante con el núcleo (restricciones incluidas) y la biblioteca, y un buscador
-await page.click('#quick');
-await page.click('#help');
+await page.click('#toggle-quick');
+await page.click('#toggle-ref');
 ok((await page.isVisible('#help-ref')) && (await page.isVisible('#quick-help')) && !!(await page.$('#sidebar #help-ref')), 'la referencia es un panel del lateral, y puede estar abierta con la ayuda rápida');
 ok((await page.isVisible('#split-pane-ref')) && (await page.getAttribute('#toggle-ref', 'aria-pressed')) === 'true', 'con su separador y su botón en la barra de actividad');
 await page.click('#toggle-quick');
@@ -282,6 +283,15 @@ await page.fill('#ref-search', '');
 await page.focus('#ref-search');
 await page.keyboard.press('Escape');
 ok(!(await page.isVisible('#help-ref')), 'Esc en el buscador cierra la referencia');
+await page.click('#viewer');
+await page.keyboard.press('F2');
+ok(await page.isVisible('#help-ref'), 'F2 abre la referencia sin botón en la barra de arriba');
+await page.click('#toggle-ref');
+await page.click('#viewer');
+await page.keyboard.press('Control+Comma');
+ok(await page.isVisible('#prefs-pane'), 'Ctrl+, abre los ajustes');
+await page.keyboard.press('Control+Comma');
+ok(!(await page.isVisible('#prefs-pane')), 'y otra vez los cierra');
 
 // 8e) «+» de las pestañas: vacío o un ejemplo
 const tabNames = async () => page.$$eval('#doc-tabs .doc-tab', (ts) => ts.map((t) => t.querySelector('.dt-name, .dt-input')?.textContent ?? t.querySelector('input')?.value));
@@ -406,7 +416,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(500);
 await settle();
-await page.click('#settings');
+await page.click('#toggle-prefs');
 await page.selectOption('#set-scale', '2');
 await page.click('#prefs-close');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
@@ -426,7 +436,7 @@ await page.waitForTimeout(500);
 await settle();
 let b = await page.evaluate(() => window.__trazo.run.scene.bounds);
 ok(b.x === 80 && b.y === 30 && b.w === 240 && b.h === 140, `sin size(): documento = contenido + margen 20 (${JSON.stringify(b)})`);
-await page.click('#settings');
+await page.click('#toggle-prefs');
 await page.evaluate(() => {
   const ed = window.__trazo.editor;
   ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: 'stroke(null);\nrect([100, 50], 200, 100);' }]);
@@ -724,13 +734,13 @@ await page.waitForTimeout(100);
   // bloquear
   await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nguideX(250);\nguideY(80);\nline([40, 60], [260, 110]);\n'));
   await settle();
-  await page.click('#settings');
+  await page.click('#toggle-prefs');
   await page.check('#set-lock-guides');
   await page.click('#prefs-close');
   q = await toScreen(250, 220);
   await raw(q, await toScreen(300, 220));
   ok((await code()).includes('guideX(250);'), 'bloqueadas no se mueven');
-  await page.click('#settings');
+  await page.click('#toggle-prefs');
   await page.uncheck('#set-lock-guides');
   ok((await page.textContent('#clear-guides')).includes('(2)'), 'Ajustes cuenta las líneas guía');
   await page.click('#clear-guides');
@@ -990,7 +1000,7 @@ await page.waitForTimeout(100);
 
 // 22) ajustes: secciones y botones de la barra
 {
-  await page.click('#settings');
+  await page.click('#toggle-prefs');
   ok((await page.isVisible('#sidebar #prefs-pane')) && !(await page.$('dialog[open]')), 'Ajustes es un panel del lateral, no un diálogo');
   ok((await page.$$('#set-toolbar [data-tb-group]')).length >= 7, 'Ajustes lista las secciones de la barra');
   await page.click('#set-toolbar input[data-tb="view"]');
@@ -998,15 +1008,13 @@ await page.waitForTimeout(100);
   ok(await page.isDisabled('#set-toolbar input[data-tb="fit"]'), 'sus botones quedan desactivados en Ajustes');
   await page.click('#set-toolbar input[data-tb="slot-rect"]');
   ok(!(await page.$('#toolbar #slot-rect')) && !!(await page.$('#toolbar #tool-point')), 'se puede ocultar un botón suelto');
-  ok(await page.isDisabled('#set-toolbar input[data-tb="settings"]'), 'el botón Ajustes no se puede ocultar');
-  await page.click('#set-toolbar input[data-tb="help"]');
-  ok(!!(await page.$('#toolbar #settings')) && !(await page.$('#toolbar #quick')), 'sin la sección Ayuda, Ajustes sigue en la barra');
+  ok(!(await page.$('#set-toolbar input[data-tb="settings"]')), 'Ajustes no lista la ayuda ni los ajustes (están en la barra de actividad)');
   await page.reload();
   await page.waitForFunction(() => window.__trazo?.run?.scene);
   ok(!(await page.$('#toolbar #fit')) && !(await page.$('#toolbar #slot-rect')), 'la configuración de la barra se recuerda');
-  await page.click('#settings');
+  await page.click('#toggle-prefs');
   await page.click('#reset-toolbar');
-  ok(!!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #slot-rect')) && !!(await page.$('#toolbar #quick')), 'Restablecer vuelve a la barra por defecto');
+  ok(!!(await page.$('#toolbar #fit')) && !!(await page.$('#toolbar #slot-rect')), 'Restablecer vuelve a la barra por defecto');
   await page.keyboard.press('Escape');
   ok(!(await page.isVisible('#prefs-pane')), 'Esc dentro de Ajustes los cierra');
 }

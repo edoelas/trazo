@@ -241,6 +241,12 @@ header {
   flex: 1;
 }
 /* pantallas medianas: botones de la barra algo más estrechos, para que quepa en una fila */
+/* ayuda y ajustes: en el escritorio están en la barra de actividad */
+@media (min-width: 761px) {
+  #toolbar .tb-mobile {
+    display: none;
+  }
+}
 @media (min-width: 761px) and (max-width: 1560px) {
   header .tb-group .icon-btn {
     width: calc(var(--btn) - 4px);

@@ -1480,19 +1480,12 @@ const TOOLBAR = [
   ] },
   { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
   'spacer',
-  { id: 'help', title: 'Ayuda y ajustes', items: [
-    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
-    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
-    {
-      id: 'settings',
-      icon: 'gear',
-      label: 'Ajustes',
-      key: `${MOD}+,`,
-      match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',',
-      fixed: true, // siempre visible: desde aquí se vuelve a configurar la barra
-      pressed: () => extraOpen.prefs,
-      run: () => togglePanel('prefs'),
-    },
+  // solo en el móvil, que no tiene barra de actividad: en el escritorio están en
+  // ella. Siempre visibles (desde Ajustes se vuelve a configurar la barra)
+  { id: 'help', title: 'Ayuda y ajustes', mobile: true, items: [
+    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: () => false, pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: () => false, pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+    { id: 'settings', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: () => false, pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
   ] },
 ];
 // Barra de actividad (borde derecho): paneles y disposición
@@ -1515,9 +1508,9 @@ const ACTIVITY = [
     pressed: () => settings.console,
     run: () => setPanel('console', !settings.console),
   },
-  { id: 'toggle-quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: () => false, pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
-  { id: 'toggle-ref', icon: 'book', label: 'Referencia de la API', key: 'F2', match: () => false, pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
-  { id: 'toggle-prefs', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: () => false, pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
+  { id: 'toggle-quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+  { id: 'toggle-ref', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+  { id: 'toggle-prefs', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
 ];
 $('#activity').innerHTML = ACTIVITY.map(
   (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
@@ -1540,19 +1533,18 @@ const ACTIONS = [
 // funcionan aunque el botón esté oculto.
 const tbVisible = (id) => !settings.tbHidden.includes(id);
 function renderToolbar(sync = true) {
-  const groups = TOOLBAR.map((g) => (g === 'spacer' ? g : { ...g, items: g.items.filter((a) => a.fixed || tbVisible(a.id)) })).filter(
-    (g) => g === 'spacer' || ((tbVisible(g.id) || g.items.some((a) => a.fixed)) && g.items.length),
+  const groups = TOOLBAR.map((g) => (g === 'spacer' || g.mobile ? g : { ...g, items: g.items.filter((a) => tbVisible(a.id)) })).filter(
+    (g) => g === 'spacer' || g.mobile || (tbVisible(g.id) && g.items.length),
   );
   $('#toolbar').innerHTML =
     '<span class="brand">Trazo</span>' +
     groups
       .map((g, k) => {
         if (g === 'spacer') return '<span class="spacer"></span>';
-        const items = tbVisible(g.id) ? g.items : g.items.filter((a) => a.fixed);
         const sep = k > 0 && groups[k - 1] !== 'spacer' ? '<span class="tb-sep" aria-hidden="true"></span>' : '';
         return (
           sep +
-          `<div class="tb-group" role="group" aria-label="${g.title}" data-group="${g.id}">${items
+          `<div class="tb-group${g.mobile ? ' tb-mobile' : ''}" role="group" aria-label="${g.title}" data-group="${g.id}">${g.items
             .map((a) => {
               const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${
                 a.pressed ? 'aria-pressed="false"' : ''
@@ -2143,7 +2135,7 @@ function syncSettingsPane() {
 // Ajustes de la barra: una casilla por sección y, dentro, una por botón
 function renderToolbarSettings() {
   const box = $('#set-toolbar');
-  box.innerHTML = TOOLBAR.filter((g) => g !== 'spacer')
+  box.innerHTML = TOOLBAR.filter((g) => g !== 'spacer' && !g.mobile)
     .map((g) => {
       const on = tbVisible(g.id);
       return `<div class="tb-config-group" data-tb-group="${g.id}">
@@ -2151,7 +2143,7 @@ function renderToolbarSettings() {
         <div class="tb-config-items">${g.items
           .map(
             (a) =>
-              `<label class="tb-config-item" title="${a.label}${a.fixed ? ' · siempre visible' : ''}"><input type="checkbox" data-tb="${a.id}" ${a.fixed || tbVisible(a.id) ? 'checked' : ''} ${a.fixed || !on ? 'disabled' : ''} />${icon(a.icon)}<span>${a.short || a.label.replace(/ \(.*\)$|:.*$/, '')}</span></label>`,
+              `<label class="tb-config-item" title="${a.label}"><input type="checkbox" data-tb="${a.id}" ${tbVisible(a.id) ? 'checked' : ''} ${!on ? 'disabled' : ''} />${icon(a.icon)}<span>${a.short || a.label.replace(/ \(.*\)$|:.*$/, '')}</span></label>`,
           )
           .join('')}</div>
       </div>`;

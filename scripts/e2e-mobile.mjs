@@ -178,6 +178,9 @@ await page.tap('#delete');
 await settle();
 ok(!(await code()).includes('lineTo([430, -150]);'), 'el botón Eliminar borra la forma tocada');
 
+// sin barra de actividad, la ayuda y los ajustes están en la barra de arriba
+ok((await visible('#toolbar #quick')) && (await visible('#toolbar #settings')), 'en el móvil, ayuda y ajustes siguen en la barra de arriba');
+
 // 8) pestañas de los dibujos y «+» dentro de la pantalla
 await page.tap('#mobile-tabs [data-pane="code"]');
 ok(await visible('#doc-tabs .doc-tab.cur'), 'en Código se ven las pestañas de los dibujos');

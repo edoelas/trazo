@@ -356,7 +356,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   ajustes son paneles, no diálogos: no bloquean el editor (se descartaron los
   paneles flotantes, que tapaban el dibujo).
 - **Barra de herramientas** agrupada: ejecución, edición, dibujo, estilo,
-  restricciones, vista, exportar, y al fondo, ayuda y ajustes. Es configurable.
+  restricciones, vista y exportar. Es configurable. La ayuda, la referencia y
+  los ajustes no se repiten en ella: están en la barra de actividad (solo en
+  el móvil, que no tiene barra de actividad, aparecen al final de la barra).
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los
   botones pulsados.
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste

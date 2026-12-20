@@ -557,7 +557,9 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Barra de herramientas**, de izquierda a derecha: ejecución;
   edición (Seleccionar, Eliminar); **Dibujo**, con lo básico y la biblioteca
   estándar juntos; **Estilo** (Relleno y Trazo); **Restricciones**, un botón
-  por relación; vista, exportar y, al fondo, ayuda y ajustes.
+  por relación; vista y exportar. La ayuda, la referencia y los ajustes están
+  en la barra de actividad (en el móvil, que no la tiene, al final de esta
+  barra).
 - **Relleno y Trazo.** Abren una ventanita con el color (o ninguno) y, en
   Trazo, el grosor, la discontinua (patrones habituales o escrita a mano, como
   `3, 2`), los extremos, las esquinas, la posición de la línea y una vista
