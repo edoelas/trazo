@@ -184,7 +184,9 @@ function callName(callNode, run) {
 }
 
 /** Nombre corto para una figura sin nombre (const r1 = rect(…)). */
-const FIG_PREFIX = { rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's' };
+const FIG_PREFIX = { rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's', guideX: 'g', guideY: 'g' };
+/** Guías: rectas de construcción cuyos dos puntos calcula la biblioteca (la recta se usa entera). */
+const GUIDE_FNS = new Set(['guideX', 'guideY']);
 
 /**
  * Puntos, lados y circunferencias que se pueden elegir. La geometría de cada
@@ -247,6 +249,12 @@ export function candidates(run, { guides = false } = {}) {
         const rd = apply(item.matrix, rim);
         circles.push({ item, c, r: Math.hypot(rim.x - c.x, rim.y - c.y), rDoc: Math.hypot(rd.x - c.doc.x, rd.y - c.doc.y), node: callNode, entity: callName(callNode, run) });
       }
+      continue;
+    }
+    if (item.kind === 'guide' && hc && GUIDE_FNS.has(hc.fn) && item.a && item.b) {
+      // una guía: solo la recta (sus dos puntos son internos), que recibe nombre si no lo tiene
+      const P = [item.a, item.b].map((q, i) => ({ ...pointDesc(item, q, { type: 'geom', call: callNode, index: i, fn: hc.fn }, null), gkey: figurePointKey(item.from.create, i) }));
+      edges.push({ item, a: P[0], b: P[1], shape: 'line', entity: callName(callNode, run), node: callNode, side: null, guide: true });
       continue;
     }
     if (item.kind === 'guide') {
@@ -799,6 +807,8 @@ class KeepWriter {
     return nm;
   }
   side(e) {
+    // una guía: su nombre (const g1 = guideX(…))
+    if (e.guide) return this.figure(e.node, e.item.handleCall != null ? this.run.scene.hcalls[e.item.handleCall].fn : 'guideX');
     // lado de una figura con algún punto calculado: r1.sides[i]
     if (e.node && e.side != null && (e.a.src.type === 'geom' || e.b.src.type === 'geom') && !e.entity) {
       const hc = e.item.handleCall != null ? this.run.scene.hcalls[e.item.handleCall] : null;

@@ -33,6 +33,8 @@ const CALL_LABEL = {
   segment: 'Segmento',
   ray: 'Semirrecta',
   lineThrough: 'Recta',
+  guideX: 'Guía vertical',
+  guideY: 'Guía horizontal',
   circleAround: 'Circunferencia',
   circleThrough: 'Circunferencia',
   parallel: 'Paralela',

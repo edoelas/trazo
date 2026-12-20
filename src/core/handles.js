@@ -9,6 +9,9 @@
 //   @handle ry dy c            número: distancia vertical al centro c
 //   @handle ancho,alto size p  dos números: la esquina p + (ancho, alto)
 //   @handle ancho,alto halfsize c  igual, pero medidos desde el centro c
+//   @handle x coordx           número: una x del documento (una guía vertical);
+//   @handle y coordy           número: una y del documento. No tienen punto en
+//                              el visor: se cambian moviendo el objeto entero.
 //   @handle t along e          número: posición sobre la entidad e (distancia
 //                              desde e.a en una recta; ángulo en una
 //                              circunferencia). El punto que devuelve la
@@ -23,7 +26,8 @@ import * as acorn from 'acorn';
 import { STD_SOURCE } from '../std/index.js';
 import { EditNotPossible, resolveAnchor, resolveArgPath, resolveNumberArg, moveAnchorEdits, formatNumber } from './edits.js';
 
-const KINDS = new Set(['point', 'radius', 'dx', 'dy', 'size', 'halfsize', 'along']);
+const KINDS = new Set(['point', 'radius', 'dx', 'dy', 'size', 'halfsize', 'along', 'coordx', 'coordy']);
+const COORD = new Set(['coordx', 'coordy']);
 
 /** { nombreFunción: { params: [...], handles: [{ params, idx, kind, center, angle }] } } */
 export function parseHandleSpecs(source) {
@@ -49,7 +53,7 @@ export function parseHandleSpecs(source) {
       if (!KINDS.has(kind0)) throw new Error(`@handle de ${fn}(): tipo desconocido "${kind0}"`);
       const kind = kind0 === 'point' && /\[\]\s*$/.test(types[ps[0]] || '') ? 'points' : kind0;
       const c = center ? params.indexOf(center) : -1;
-      if (kind0 !== 'point' && c < 0) throw new Error(`@handle de ${fn}(): falta el punto de referencia en "${m[1]}"`);
+      if (kind0 !== 'point' && !COORD.has(kind0) && c < 0) throw new Error(`@handle de ${fn}(): falta el punto de referencia en "${m[1]}"`);
       handles.push({ params: ps, idx, kind, center: c, angle: rest.length ? acorn.parseExpressionAt(rest.join(' '), 0, { ecmaVersion: 'latest' }) : null });
     }
     if (handles.length) specs[fn] = { params, handles };
@@ -161,6 +165,7 @@ export function itemHandles(item, scene) {
       if (e && typeof v === 'number') out.push({ key: `h${i}`, ...alongPoint(e, v), kind: 'point', label: null });
       return;
     }
+    if (COORD.has(h.kind)) return; // sin punto: se mueve el objeto entero
     const c = asPoint(call.args[h.center]);
     if (!c) return;
     if (h.kind === 'size' || h.kind === 'halfsize') {
@@ -257,7 +262,9 @@ export function handleEdits(item, key, p, run, decimals = 0) {
     const e = asEntity(call.args[h.center]);
     if (!e) return [];
     values = [alongParam(e, p)];
-  } else if (h.kind === 'size') values = [p.x - c.x, p.y - c.y];
+  } else if (h.kind === 'coordx') values = [p.x];
+  else if (h.kind === 'coordy') values = [p.y];
+  else if (h.kind === 'size') values = [p.x - c.x, p.y - c.y];
   else if (h.kind === 'halfsize') values = [Math.abs(p.x - c.x) * 2, Math.abs(p.y - c.y) * 2];
   else if (h.kind === 'dx') values = [Math.abs(p.x - c.x)];
   else if (h.kind === 'dy') values = [Math.abs(p.y - c.y)];
@@ -274,7 +281,7 @@ export function handleEdits(item, key, p, run, decimals = 0) {
 export function describeHandles(fn) {
   const spec = HANDLE_SPECS[fn];
   if (!spec) return '';
-  const what = { point: 'punto', points: 'cada punto', radius: 'radio', dx: 'ancho', dy: 'alto', size: 'tamaño', halfsize: 'tamaño', along: 'se desliza' };
+  const what = { point: 'punto', points: 'cada punto', radius: 'radio', dx: 'ancho', dy: 'alto', size: 'tamaño', halfsize: 'tamaño', along: 'se desliza', coordx: 'posición', coordy: 'posición' };
   return spec.handles.map((h) => `${h.params.join(', ')} (${what[h.kind]})`).join(' · ');
 }
 
@@ -298,6 +305,12 @@ export function movablePoints(item, run) {
       if (kind !== 'point' && kind !== 'points') continue;
       out.push({ key: h.key, x: h.x, y: h.y, label: h.label });
     }
+    // una coordenada (la x de una guía): mover el objeto la desplaza
+    cs.spec.handles.forEach((h, i) => {
+      const v = cs.call.args[h.idx[0]];
+      if (!COORD.has(h.kind) || typeof v !== 'number') return;
+      out.push({ key: `h${i}`, x: h.kind === 'coordx' ? v : 0, y: h.kind === 'coordy' ? v : 0, label: h.params[0] });
+    });
   } else if (item.anchors) {
     item.anchors.forEach((a, i) => out.push({ anchor: i, x: a.x, y: a.y }));
   }

@@ -20,6 +20,33 @@ function segment(a, b) {
 }
 
 /**
+ * Línea guía vertical en x: una recta de construcción (infinita; no se pinta).
+ * Arrastrar desde la regla izquierda la crea; arrastrarla cambia x. Sirve para
+ * las restricciones: keepOnLine(p, guideX(100)).
+ * @param {number} x posición (coordenadas del documento)
+ * @returns {Line}
+ * @handle x coordx
+ */
+function guideX(x) {
+  _numero(x, 'guideX', 'x');
+  const g = __g('line', [x, 0], [x, 1]);
+  return { kind: 'line', a: g.a, b: g.b };
+}
+
+/**
+ * Línea guía horizontal en y: una recta de construcción (infinita; no se
+ * pinta). Arrastrar desde la regla superior la crea; arrastrarla cambia y.
+ * @param {number} y posición (coordenadas del documento)
+ * @returns {Line}
+ * @handle y coordy
+ */
+function guideY(y) {
+  _numero(y, 'guideY', 'y');
+  const g = __g('line', [0, y], [1, y]);
+  return { kind: 'line', a: g.a, b: g.b };
+}
+
+/**
  * Recta que pasa por a y por b (infinita; no se pinta).
  * @param {PointLike} a
  * @param {PointLike} b

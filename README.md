@@ -23,7 +23,7 @@ escrita encima de ellas (ver más abajo).
 
 | Grupo | Órdenes |
 |---|---|
-| Documento | `size(ancho, alto)`, `background(color)`, `guideX(x)`, `guideY(y)` (líneas guía del visor) |
+| Documento | `size(ancho, alto)`, `background(color)` |
 | Estilo (`null`: ninguno) | `fill(color)`, `stroke(color)`, `strokeWidth(n)`, `dash(patrón)`, `lineCap(extremo)`, `lineJoin(esquina)`, `strokeAlign(posición)` (ver [Líneas](#líneas)) |
 | Estado y transformación | `push()`, `pop()`, `translate(x, y)`, `rotate(grados)`, `scale(sx, sy)` |
 | Puntos | `point(x, y)`: punto con nombre que se puede arrastrar |
@@ -103,7 +103,7 @@ Funciones de uso frecuente escritas en el propio Trazo, solo con el núcleo
 |---|---|
 | Formas | `line`, `polyline`, `polygon`, `rect`, `roundRect`, `ellipse`, `circle`, `regularPolygon`, `star` |
 | Puntos y números | `lerp`, `polar`, `distance` |
-| Geometría | `segment`, `lineThrough`, `ray`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `circleAround`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
+| Geometría | `segment`, `lineThrough`, `ray`, `guideX`, `guideY`, `circleThrough`, `midpoint`, `parallel`, `perpendicular`, `bisector`, `circleAround`, `offset`, `angledLine`, `project`, `mirror`, `intersections`, `intersect`, `tangents` |
 | Color | `rgb`, `hsl` |
 | Azar | `random`, `pick` |
 
@@ -603,15 +603,16 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   arrastrar puntos (Alt lo invierte mientras se pulsa).
 - **Reglas** arriba y a la izquierda (Mayús+R), en unidades del documento: se
   adaptan al zoom, sombrean el tramo del documento y marcan el puntero.
-- **Líneas guía** escritas en el código: `guideX(x)` (vertical) y `guideY(y)`
-  (horizontal), en coordenadas del documento. Arrastrar desde una regla añade
-  la llamada donde está el cursor; arrastrar la guía
-  cambia su número; soltarla sobre la regla borra la línea; doble clic permite
-  escribir la posición. Todo se deshace con Ctrl+Z. Como con los puntos, solo
-  se tocan literales: `guideX(w / 2)` o las guías creadas en un bucle se ven
-  pero se cambian en el código. Con el ajuste activado, los puntos (al crearlos
-  o arrastrarlos) se pegan a ellas. No se pintan ni salen en el PNG. En Ajustes
-  se pueden ocultar, bloquear o quitar todas.
+- **Líneas guía**: `guideX(x)` (vertical) y `guideY(y)` (horizontal), en
+  coordenadas del documento. Son **geometría de construcción** como cualquier
+  otra: devuelven una recta infinita, se ven en discontinua (se ocultan con
+  «Ver construcción»), se eligen, se arrastran enteras (cambia su número), Supr
+  las borra y sirven para las restricciones (`keepOnLine(p, guideX(100))`; con
+  la herramienta, la guía recibe nombre: `const g1 = guideX(100)`). Arrastrar
+  desde una regla escribe la llamada donde está el cursor. Con el imán, los
+  puntos (al crearlos o arrastrarlos) se pegan a ellas y a sus cruces. Como con
+  los puntos, solo se tocan literales: `guideX(w / 2)` se ve pero se cambia en
+  el código. No se pintan ni salen en el PNG.
 - **Puntos visibles solo con su forma seleccionada.** La opción **Ocultos**
   muestra la geometría oculta: puntos que no forman parte de ninguna forma.
 - **Árbol de la escena** encima de los detalles: los objetos agrupados según
@@ -746,7 +747,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/kinds.js` | Una ficha por tipo de restricción del motor: sus ecuaciones, lo que se fija al empezar (de qué lado estaba…), su etiqueta, su icono, la función que la escribe y, en las cotas, cómo se mide. El motor y la lista de restricciones solo recorren las fichas. |
 | `src/core/geom.js` | Geometría básica común (distancia con signo a una recta…), sin dependencias: la usan el motor, el runtime y la interfaz, para que todos midan igual. |
 | `src/core/sketch.js` | Lista de restricciones, cotas, marcas para el visor y escritura de las posiciones resueltas en los `point(x, y)`. |
-| `src/core/guidelines.js` | Líneas guía (`guideX` / `guideY`): dónde se inserta una nueva, qué literal cambia al moverla y qué sentencia se borra al quitarla. |
+| `src/core/guidelines.js` | Crear una línea guía desde una regla: escribe `guideX` / `guideY` en el cursor (lo demás lo hacen como cualquier construcción). |
 | `src/core/handles.js` | Tiradores declarados (`@handle` en el JSDoc de la biblioteca): dónde se dibujan y qué argumento reescribe cada arrastre. |
 | `src/core/runtime.js` | La API mínima (`fill`, `begin`, `point`, …). No dibuja: **añade acciones a la traza** con `loc` (nodo del código), `stack` (llamadas del usuario), `iter` (vueltas de bucle) y `sc` (ámbito: función, bucle o vuelta, anidados en orden real; solo se guardan los que dibujan algo). `Math.random()` tiene semilla, así cada ejecución es idéntica. |
 | `src/core/scene.js` | Reproduce la traza → objetos con geometría local, matriz, estilo resuelto y `from`: de qué acción viene cada valor. Identidad estable `origen>…|bucle:vuelta`. |

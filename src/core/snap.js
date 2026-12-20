@@ -16,6 +16,7 @@ export const SNAP_KINDS = {
   center: 'centro',
   midpoint: 'punto medio',
   intersection: 'corte',
+  line: 'sobre la recta',
 };
 
 const MAX_SEGMENTS = 400; // con más lados no se buscan cortes (sería lento)

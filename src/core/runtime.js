@@ -640,13 +640,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     background(c) {
       record('background', { color: color(c, 'color') });
     },
-    // Líneas guía del visor (coordenadas del documento; no se pintan)
-    guideX(x) {
-      record('guideline', { axis: 'x', v: num(x, 'x') });
-    },
-    guideY(y) {
-      record('guideline', { axis: 'y', v: num(y, 'y') });
-    },
 
     // Estado de estilo (null: sin relleno / sin línea)
     fill(c) {
@@ -919,9 +912,23 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       closeFrame('f', k);
     },
     // geometría de construcción (solo la biblioteca): no se pinta, se ve en el visor
+    // geometría de construcción; devuelve sus dos puntos como puntos fijos del
+    // motor (así una recta hecha con [x, y], como una guía, sirve para restringir)
     __g(shape, a, b) {
-      if (shape === 'circle') record('guide', { shape, c: pt(a, 'c'), r: num(b, 'r') });
-      else record('guide', { shape, a: pt(a, 'a'), b: pt(b, 'b') });
+      if (shape === 'circle') {
+        record('guide', { shape, c: pt(a, 'c'), r: num(b, 'r') });
+        return null;
+      }
+      const e = record('guide', { shape, a: pt(a, 'a'), b: pt(b, 'b') });
+      const loc = userCallLoc();
+      const fixed = (v, i) => {
+        if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
+        const q = pt(v, i ? 'b' : 'a');
+        const g = new GeomPoint(q.x, q.y, figurePointKey(e.i, i));
+        Object.defineProperty(g, '__fig', { value: { op: e.i, i, loc, deps: [], nums: [], calc: [] }, enumerable: false });
+        return g;
+      };
+      return { a: fixed(a, 0), b: fixed(b, 1) };
     },
     // un número escrito en el código del usuario (K: su número en la tabla nums)
     __n(k, v) {

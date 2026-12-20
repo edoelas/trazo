@@ -77,7 +77,6 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
     items: [],
     byId: new Map(),
     autoSize: true,
-    guideLines: [], // guideX / guideY: { axis, v, i (acción), loc, stack }
     background: DEFAULT_BACKGROUND, // fondo si el código no llama a background()
   };
 
@@ -131,9 +130,6 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   for (const e of trace) {
     const d = e.data;
     switch (e.op) {
-      case 'guideline':
-        scene.guideLines.push({ axis: d.axis, v: d.v, i: e.i, loc: e.loc, stack: e.stack });
-        break;
       case 'size':
         scene.width = d.w;
         scene.height = d.h;

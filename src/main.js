@@ -12,7 +12,7 @@ import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, convertEdits } from './core/constraints.js';
-import { guideLineTarget, addGuideLineEdits, moveGuideLineEdits, deleteGuideLineEdits, deleteAllGuideLinesEdits } from './core/guidelines.js';
+import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
 import { EXAMPLE } from './example.js';
@@ -178,26 +178,8 @@ const runner = new Runner(onResult, { margin: () => settings.margin });
 const viewer = new Viewer($('#viewer'), {
   select: (id, opts = {}) => select(id, { add: !!opts.add }),
   selectBox: (box) => selectBox(box),
-  // líneas guía: guideX / guideY en el código
-  canEditGuide: (k) => guideOp((run) => {
-    const t = guideLineTarget(run.scene.guideLines[k], run);
-    if (!t.ok) throw new EditNotPossible(t.reason);
-    return null;
-  }),
+  // líneas guía: arrastrar desde una regla escribe guideX / guideY (luego son construcción)
   guideAdd: (axis, v) => guideOp((run) => addGuideLineEdits(axis, v, run, 2, insertOffset())),
-  guideMove: (k, v) => guideOp((run) => moveGuideLineEdits(run.scene.guideLines[k], v, run)),
-  guideRemove: (k) => guideOp((run) => deleteGuideLineEdits(run.scene.guideLines[k], run)),
-  guideClear: () => {
-    let skipped = 0;
-    const r = guideOp((run) => {
-      const all = deleteAllGuideLinesEdits(run);
-      skipped = all.skipped;
-      if (!all.edits.length) throw new EditNotPossible('Las líneas guía se crean en bucles o funciones: quítalas en el código');
-      return all.edits;
-    });
-    if (r.ok) r.reason = `Líneas guía quitadas del código${skipped ? ` (${skipped} en bucles o funciones se quedan)` : ''} · Ctrl+Z para deshacer`;
-    return r;
-  },
   dimSelect: (dm) => dm.cons && selectConstraint(dm.cons),
   consSelect: (key) => selectConstraint(key),
   // cotas de las restricciones: el valor se escribe en su literal del código
@@ -1117,8 +1099,6 @@ const settings = {
   construction: false,
   dims: true, // cotas de las restricciones en el visor
   rulers: true,
-  guideLines: true,
-  lockGuides: false,
   console: true,
   details: true,
   leftPct: 44,
@@ -1292,8 +1272,6 @@ function applyViewOptions() {
     showConstruction: settings.showConstruction,
     dims: settings.dims,
     rulers: settings.rulers,
-    guideLines: settings.guideLines,
-    lockGuides: settings.lockGuides,
   });
   applyLayout();
 }
@@ -2132,9 +2110,6 @@ function syncSettingsPane() {
   $('#set-margin').value = settings.margin;
   $('#set-grid-size').value = String(settings.gridSize);
   $('#set-scale').value = String(settings.scale);
-  $('#set-guides').checked = settings.guideLines;
-  $('#set-lock-guides').checked = settings.lockGuides;
-  syncGuideCount();
   renderToolbarSettings();
 }
 
@@ -2205,25 +2180,12 @@ $('#set-grid-size').addEventListener('change', (e) => {
   applyViewOptions();
 });
 for (const [id, key] of [
-  ['#set-guides', 'guideLines'],
-  ['#set-lock-guides', 'lockGuides'],
 ]) {
   $(id).addEventListener('change', (e) => {
     settings[key] = e.target.checked;
     saveSettings();
     applyViewOptions();
   });
-}
-$('#clear-guides').addEventListener('click', () => {
-  const r = viewer.clearGuideLines();
-  const btn = $('#clear-guides');
-  btn.disabled = true;
-  btn.textContent = r.ok ? 'Quitadas del código' : r.reason;
-});
-function syncGuideCount() {
-  const n = viewer.guideLines.length;
-  $('#clear-guides').disabled = !n;
-  $('#clear-guides').textContent = n ? `Quitar las líneas guía (${n})` : 'No hay líneas guía';
 }
 $('#set-scale').addEventListener('change', (e) => {
   settings.scale = Number(e.target.value);

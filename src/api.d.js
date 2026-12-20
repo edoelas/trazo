@@ -137,10 +137,6 @@ interface TextLayout {
 declare function size(ancho: number, alto: number): void;
 /** Rellena todo el documento con un color. */
 declare function background(color: Color): void;
-/** Línea guía vertical del visor en x (coordenadas del documento). No se pinta ni sale en el PNG. */
-declare function guideX(x: number): void;
-/** Línea guía horizontal del visor en y (coordenadas del documento). No se pinta ni sale en el PNG. */
-declare function guideY(y: number): void;
 
 // ## Estilo
 // Afecta a los trazos que vienen después. null: ninguno.

@@ -663,13 +663,13 @@ ok(await page.isVisible('#cons-bar'), 'el botón Perpendicular activa la herrami
   await page.keyboard.press('v');
 }
 
-// 16) reglas y líneas guía (guideX / guideY en el código)
+// 16) reglas y líneas guía: guideX / guideY son geometría de construcción
 await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nconst a = point(40, 60);\nline(a, [260, 110]);\n'));
 await settle();
 await page.click('#fit');
 await page.waitForTimeout(100);
 {
-  const guides = () => page.evaluate(() => JSON.stringify(window.__trazo.viewer.guideLines));
+  const guides = () => page.evaluate(() => JSON.stringify(window.__trazo.run.scene.items.filter((i) => i.kind === 'guide').map((g) => (g.a.x === g.b.x ? ['x', g.a.x] : ['y', g.a.y]))));
   const rect = await page.evaluate(() => {
     const r = window.__trazo.viewer.canvas.getBoundingClientRect();
     return { l: r.left, t: r.top, R: window.__trazo.viewer.rulerSize() };
@@ -690,33 +690,33 @@ await page.waitForTimeout(100);
   q = await toScreen(200, 150);
   await raw({ x: rect.l + rect.R / 2, y: q.y }, { x: q.x + 2, y: q.y });
   ok((await code()).endsWith('\nguideY(100);\nguideX(200);\n'), `arrastrar desde las reglas escribe guideY / guideX donde está el cursor: ${JSON.stringify((await code()).slice(-40))}`);
-  ok((await guides()) === '[{"axis":"y","v":100},{"axis":"x","v":200}]', 'el visor muestra las guías del código');
-  // un punto nuevo se pega al cruce de las guías
+  ok((await guides()) === '[["y",100],["x",200]]', `son geometría de construcción de la escena (${await guides()})`);
+  // un punto nuevo se pega al cruce de las guías y, cerca de una sola, a ella
   await page.keyboard.press('p');
-  q = await toScreen(203, 97);
+  q = await toScreen(202, 102);
   await page.mouse.click(q.x, q.y);
   await settle();
-  ok((await code()).includes('point(200, 100)'), 'los puntos nuevos se pegan a las líneas guía');
+  ok((await code()).includes('point(200, 100)'), 'los puntos nuevos se pegan al cruce de las líneas guía');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  q = await toScreen(202, 248);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  ok((await code()).includes('point(200, 250)'), `cerca de una guía, el punto se pega a ella: ${(await code()).split('\n').slice(-2).join(' ')}`);
   await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
   await settle();
   await page.click('#tool-select');
-  // mover la guía vertical
+  // mover la guía vertical: se arrastra entera, como cualquier figura
   q = await toScreen(200, 220);
   await raw(q, await toScreen(250, 220));
-  ok((await code()).includes('guideX(250);') && (await guides()).includes('{"axis":"x","v":250}'), 'arrastrar una línea guía cambia su número en el código');
-  // doble clic: escribir la posición
-  q = await toScreen(250, 250);
-  await page.mouse.dblclick(q.x, q.y);
-  await page.waitForTimeout(100);
-  ok(await page.isVisible('.guide-input'), 'doble clic en una línea guía abre el campo de posición');
-  await page.fill('.guide-input', '262.5');
-  await page.keyboard.press('Enter');
-  await settle();
-  ok((await code()).includes('guideX(262.5);') && !(await page.$('.guide-input')), 'Intro escribe la posición en el código');
-  // arrastrar la horizontal a la regla superior la quita
+  ok((await code()).includes('guideX(250);') && (await guides()).includes('["x",250]'), `arrastrar una línea guía cambia su número en el código: ${(await code()).split('\n').slice(-2).join(' ')}`);
+  // elegirla y borrarla con Supr
   q = await toScreen(420, 100);
-  await raw(q, { x: q.x, y: rect.t + rect.R / 2 });
-  ok(!(await code()).includes('guideY') && (await guides()) === '[{"axis":"x","v":262.5}]', 'soltarla sobre la regla borra su línea del código');
+  await page.mouse.click(q.x, q.y);
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Delete');
+  await settle();
+  ok(!(await code()).includes('guideY') && (await guides()) === '[["x",250]]', 'Supr borra la guía elegida');
   await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
   await settle();
   ok((await code()).includes('guideY(100);'), 'Ctrl+Z la recupera');
@@ -725,28 +725,12 @@ await page.waitForTimeout(100);
   await settle();
   q = await toScreen(250, 220);
   await raw(q, await toScreen(300, 220));
-  ok((await code()).includes('guideX(w / 2);') && /se calcula/.test(await page.textContent('#hint')), `una guía calculada no se arrastra: ${await page.textContent('#hint')}`);
+  ok((await code()).includes('guideX(w / 2);') && /se calcula|No se puede mover/.test(await page.textContent('#hint')), `una guía calculada no se arrastra: ${await page.textContent('#hint')}`);
   // ocultar reglas
   await page.keyboard.press('Shift+R');
   await page.waitForTimeout(100);
   ok((await page.evaluate(() => window.__trazo.viewer.rulerSize())) === 0 && (await page.getAttribute('#opt-rulers', 'aria-pressed')) === 'false', 'Mayús+R oculta las reglas');
   await page.keyboard.press('Shift+R');
-  // bloquear
-  await page.evaluate(() => window.__trazo.editor.setValue('size(500, 300);\nguideX(250);\nguideY(80);\nline([40, 60], [260, 110]);\n'));
-  await settle();
-  await page.click('#toggle-prefs');
-  await page.check('#set-lock-guides');
-  await page.click('#prefs-close');
-  q = await toScreen(250, 220);
-  await raw(q, await toScreen(300, 220));
-  ok((await code()).includes('guideX(250);'), 'bloqueadas no se mueven');
-  await page.click('#toggle-prefs');
-  await page.uncheck('#set-lock-guides');
-  ok((await page.textContent('#clear-guides')).includes('(2)'), 'Ajustes cuenta las líneas guía');
-  await page.click('#clear-guides');
-  await page.click('#prefs-close');
-  await settle();
-  ok(!/guide[XY]/.test(await code()) && (await guides()) === '[]', '«Quitar las líneas guía» borra todas del código');
   if (shots) await page.screenshot({ path: `${shots}/6-guias.png` });
 }
 

@@ -34,8 +34,7 @@ const DEFAULT_THEME = {
 };
 const PAD = 24;
 const RULER = 20; // grosor de las reglas (px CSS, × ui)
-const GUIDE_HIT = 4; // distancia para tocar una línea guía (px CSS)
-const GUIDE_SNAP = 6; // distancia de atracción a una línea guía (px CSS)
+const LINE_SNAP = 6; // distancia de atracción a una recta de construcción (px CSS)
 const GEOM_SNAP = 9; // distancia de atracción a vértices, centros, medios y cortes (px CSS)
 
 /** Paso «bonito» (1, 2, 5 × 10ⁿ) para que las marcas queden a ≥ min unidades. */
@@ -62,8 +61,8 @@ export class Viewer {
    *   mover la forma entera: moveStart?(id) → { ok, reason }, move(id, delta)
    *   herramientas: tool(kind, points), toolPoints?(kind, count), toolPreview?(kind, points)
    *   restricciones: pick?(point), pickPreview(point), dimSelect?(dim), consSelect?(key), dimEdit?(key, value) → { ok, reason }
-   *   líneas guía: canEditGuide?(index), guideAdd / guideMove / guideRemove / guideClear → { ok, reason }
-   *     (las tres primeras se llaman desde _guideEdit)
+   *   líneas guía: guideAdd(axis, v) → { ok, reason } (arrastrar desde una regla; luego son
+   *     geometría de construcción como cualquier otra)
    */
   constructor(container, cb) {
     this.container = container;
@@ -90,7 +89,7 @@ export class Viewer {
     this.editCache = new Map();
     this.labels = () => null;
     this.snapTargets = [];
-    this.opts = { grid: true, snap: true, snapGeom: true, gridSize: 10, showHidden: false, showConstruction: true, rulers: true, guideLines: true, lockGuides: false, dims: true };
+    this.opts = { grid: true, snap: true, snapGeom: true, gridSize: 10, showHidden: false, showConstruction: true, rulers: true, dims: true };
     this.dims = []; // cotas de las restricciones (constraintDims)
     this.selectedDim = null; // clave de la restricción elegida (se dibuja resaltada)
     this._dimHits = [];
@@ -100,10 +99,7 @@ export class Viewer {
     this._consHits = [];
     this._hoverCons = null;
     this._iconImgs = new Map();
-    /** Líneas guía de las reglas: { axis: 'x' (vertical, en x = v) | 'y' (horizontal), v } */
-    this.guideLines = [];
-    this.guideDrag = null; // { index | -1 (nueva), axis, v, out (soltar = quitar) }
-    this.hoverGuide = -1;
+    this.guideDrag = null; // guía que se crea desde una regla: { axis: 'x' | 'y', v, out (soltar = no crear) }
     this.theme = { ...DEFAULT_THEME };
     this.dpr = window.devicePixelRatio || 1;
 
@@ -117,8 +113,7 @@ export class Viewer {
     if (scene) {
       const first = !this.scene;
       this.scene = scene;
-      // las líneas guía vienen del código (guideX / guideY)
-      if (!this.guideDrag) this.setGuideLines(scene.guideLines, { draw: false });
+      this._lines = null; // rectas de construcción para el imán (se calculan al usarlas)
       this.editCache.clear();
       // La vista está en coordenadas del mundo: cambiar el tamaño del documento
       // no mueve el dibujo, así que solo se encuadra la primera vez.
@@ -167,38 +162,18 @@ export class Viewer {
     this.draw();
   }
 
-  /**
-   * Líneas guía de la escena (guideX / guideY del código). Los gestos no las
-   * cambian aquí: avisan con cb.guideAdd(axis, v), cb.guideMove(index, v),
-   * cb.guideRemove(index) y cb.guideClear(), que devuelven { ok, reason }, y
-   * el código nuevo trae las guías nuevas.
-   */
-  setGuideLines(list, { draw = true } = {}) {
-    this.guideLines = (Array.isArray(list) ? list : []).map((g) => ({ axis: g.axis, v: g.v }));
-    if (draw) this.draw();
-  }
-
-  /** Pide un cambio de guías; si se puede, lo refleja ya (el código llega después). */
-  _guideEdit(name, args, local, okMsg) {
-    const r = this.cb[name] ? this.cb[name](...args) : { ok: false, reason: 'Sin código que editar' };
-    if (r && r.ok) {
-      local();
-      this.cb.status(okMsg);
-    } else this.cb.status(r?.reason || '');
-    this.draw();
-    return !!(r && r.ok);
-  }
-
   /** Grosor de las reglas en px CSS (0 si están ocultas). */
   rulerSize() {
     return this.opts.rulers ? RULER * this.theme.ui : 0;
   }
 
   /**
-   * Ajuste a la rejilla y a las líneas guía (Alt invierte la opción mientras se
-   * pulsa). Las guías atraen si están a menos de GUIDE_SNAP píxeles.
+   * Ajuste a la rejilla y a la geometría (Alt invierte la rejilla y desactiva el
+   * imán mientras se pulsa). Con el imán, los puntos del dibujo atraen y, si no
+   * hay ninguno cerca, el punto se pega a la línea guía (guideX / guideY) más
+   * cercana a menos de LINE_SNAP píxeles.
    */
-  snap(doc, ev, { guides = true, geometry = true } = {}) {
+  snap(doc, ev, { lines = true, geometry = true } = {}) {
     // imán a la geometría (Alt lo desactiva mientras se pulsa): el punto exacto,
     // con lo que es (vértice, centro…) y, si lo tiene, el nombre de su variable
     if (geometry && this.opts.snapGeom && !(ev && ev.altKey)) {
@@ -206,23 +181,54 @@ export class Viewer {
       if (t) return { x: t.x, y: t.y, snap: t };
     }
     const on = this.opts.snap !== !!(ev && ev.altKey);
-    if (!on) return { x: Math.round(doc.x), y: Math.round(doc.y) };
     const g = this.opts.gridSize;
-    const out = { x: Math.round(doc.x / g) * g, y: Math.round(doc.y / g) * g };
-    if (guides && this.opts.guideLines) {
-      const lim = GUIDE_SNAP / this.view.s;
-      for (const axis of ['x', 'y']) {
-        let best = lim;
-        for (const gl of this.guideLines) {
-          const dist = Math.abs(gl.v - doc[axis]);
-          if (gl.axis === axis && dist <= best) {
-            best = dist;
-            out[axis] = gl.v;
-          }
-        }
-      }
+    const out = on ? { x: Math.round(doc.x / g) * g, y: Math.round(doc.y / g) * g } : { x: Math.round(doc.x), y: Math.round(doc.y) };
+    if (lines && geometry && this.opts.snapGeom && !(ev && ev.altKey)) {
+      const p = this._lineSnap(doc, out);
+      if (p) return p;
     }
     return out;
+  }
+
+  /**
+   * Sobre la línea guía más cercana a doc (no una que se mueve): la proyección de q (el
+   * punto ya ajustado a la rejilla), así en una guía vertical se conserva la y
+   * de la rejilla. null si no hay ninguna cerca.
+   */
+  _lineSnap(doc, q) {
+    if (!this.scene || !(this.opts.showConstruction || this.opts.showHidden)) return null;
+    if (!this._lines) {
+      this._lines = [];
+      for (const it of this.scene.items) {
+        const hc = it.handleCall != null && this.scene.hcalls ? this.scene.hcalls[it.handleCall] : null;
+        if (it.kind !== 'guide' || !it.a || !it.b || !hc || (hc.fn !== 'guideX' && hc.fn !== 'guideY')) continue;
+        const a = apply(it.matrix, it.a);
+        const b = apply(it.matrix, it.b);
+        const n = Math.hypot(b.x - a.x, b.y - a.y);
+        if (n) this._lines.push({ id: it.id, a, ux: (b.x - a.x) / n, uy: (b.y - a.y) / n, len: n, shape: it.shape });
+      }
+    }
+    const lim = (LINE_SNAP * this.theme.ui * (this.touch ? 2 : 1)) / this.view.s;
+    const along = (l, p) => {
+      const t = (p.x - l.a.x) * l.ux + (p.y - l.a.y) * l.uy;
+      return l.shape === 'segment' ? Math.max(0, Math.min(l.len, t)) : l.shape === 'ray' ? Math.max(0, t) : t;
+    };
+    let best = null;
+    let bd = lim;
+    const moving = this.drag ? this.drag.ids || new Set([this.drag.itemId]) : null;
+    for (const l of this._lines) {
+      if (moving && moving.has(l.id)) continue;
+      const t = along(l, doc);
+      const d = Math.hypot(doc.x - (l.a.x + t * l.ux), doc.y - (l.a.y + t * l.uy));
+      if (d <= bd) {
+        bd = d;
+        best = l;
+      }
+    }
+    if (!best) return null;
+    const t = along(best, q);
+    const r = (v) => Math.round(v * 100) / 100;
+    return { x: r(best.a.x + t * best.ux), y: r(best.a.y + t * best.uy), snap: { kind: 'line' } };
   }
 
   /** Puntos de atracción del dibujo (los calcula la aplicación en cada ejecución). */
@@ -236,22 +242,6 @@ export class Viewer {
     // los puntos ya marcados con la herramienta también atraen (cerrar, volver a uno)
     const own = this.toolPts.map((p) => ({ x: p.x, y: p.y, kind: p.snap?.kind || 'vertex', name: p.snap?.name, at: p.snap?.at }));
     return nearestTarget(own.length ? [...this.snapTargets, ...own] : this.snapTargets, doc, r);
-  }
-
-  /** Línea guía bajo el puntero (índice o -1). */
-  _guideAt(doc) {
-    if (!this.opts.guideLines || this.opts.lockGuides) return -1;
-    const lim = ((this.touch ? 2.5 : 1) * GUIDE_HIT) / this.view.s;
-    let best = -1;
-    let bd = lim;
-    this.guideLines.forEach((g, k) => {
-      const dist = Math.abs(doc[g.axis] - g.v);
-      if (dist <= bd) {
-        bd = dist;
-        best = k;
-      }
-    });
-    return best;
   }
 
   /** ¿Sobre qué regla está el punto (px CSS del canvas)? 'top' | 'left' | 'corner' | null */
@@ -476,12 +466,12 @@ export class Viewer {
       this.draw();
     };
 
-    // líneas guía: arrastrar desde una regla crea una; arrastrar una la mueve
-    const guideValue = (e, axis) => this.snap(this.toDoc(e), e, { guides: false })[axis];
-    const startGuide = (e, index, axis) => {
-      this.guideDrag = { index, axis, v: guideValue(e, axis), out: index < 0 };
+    // líneas guía: arrastrar desde una regla escribe una guideX / guideY (después es
+    // geometría de construcción: se mueve, se borra y se restringe como cualquier otra)
+    const guideValue = (e, axis) => this.snap(this.toDoc(e), e, { lines: false })[axis];
+    const startGuide = (e, axis) => {
+      this.guideDrag = { axis, v: guideValue(e, axis), out: true };
       down = { mode: 'guide' };
-      this.hoverGuide = -1;
       this._guideStatus();
       this.draw();
     };
@@ -489,8 +479,8 @@ export class Viewer {
       const p = local(e);
       const zone = this._rulerAt(p.x, p.y);
       if (!zone) return false;
-      if (zone === 'corner' || !this.opts.guideLines) down = { mode: 'none' };
-      else startGuide(e, -1, zone === 'top' ? 'y' : 'x');
+      if (zone === 'corner') down = { mode: 'none' };
+      else startGuide(e, zone === 'top' ? 'y' : 'x');
       return true;
     };
 
@@ -561,17 +551,6 @@ export class Viewer {
         this.cb.dragStart(h);
         return;
       }
-      const gi = this._guideAt(doc);
-      if (gi >= 0) {
-        const can = this.cb.canEditGuide ? this.cb.canEditGuide(gi) : { ok: true };
-        if (!can.ok) {
-          this.cb.status(can.reason);
-          down = { mode: 'none' };
-          return;
-        }
-        startGuide(e, gi, this.guideLines[gi].axis);
-        return;
-      }
       // sobre una figura: arrastrarla la mueve entera (en pantallas táctiles,
       // solo si ya está seleccionada: si no, arrastrar mueve la vista)
       const under = this.cb.moveStart ? this.itemAt(doc) : null;
@@ -605,7 +584,7 @@ export class Viewer {
         const p = local(e);
         const r = c.getBoundingClientRect();
         g.v = guideValue(e, g.axis);
-        // soltarla sobre una regla (o fuera del visor) la quita
+        // soltarla sobre una regla (o fuera del visor) no la crea
         g.out = !!this._rulerAt(p.x, p.y) || p.x < 0 || p.y < 0 || p.x > r.width || p.y > r.height;
         this._guideStatus();
         this.draw();
@@ -615,12 +594,11 @@ export class Viewer {
         const p = local(e);
         const zone = this._rulerAt(p.x, p.y);
         if (zone) {
-          c.style.cursor = zone === 'corner' || !this.opts.guideLines ? 'default' : zone === 'top' ? 'row-resize' : 'col-resize';
-          if (this.mouseSnap || this.hoverId || this.hoverGuide >= 0) {
+          c.style.cursor = zone === 'corner' ? 'default' : zone === 'top' ? 'row-resize' : 'col-resize';
+          if (this.mouseSnap || this.hoverId) {
             this.mouseSnap = null;
             this.hoverId = null;
-            this.hoverGuide = -1;
-            this.cb.status(this.opts.guideLines && zone !== 'corner' ? 'Arrastra desde la regla para crear una línea guía' : '');
+            this.cb.status(zone !== 'corner' ? 'Arrastra desde la regla para crear una línea guía' : '');
             this.draw();
           }
           this._inRuler = true;
@@ -644,7 +622,7 @@ export class Viewer {
           }
           const ids = new Set(res.itemIds || [down.itemId]);
           const own = (t) => ids.has(t.itemId) || res.points.some((q) => Math.hypot(q.x - t.x, q.y - t.y) < 1e-6);
-          this.drag = { itemId: down.itemId, move: true, ref: res.ref, start: down.doc, targets: this.snapTargets.filter((t) => !own(t)) };
+          this.drag = { itemId: down.itemId, ids, move: true, ref: res.ref, start: down.doc, targets: this.snapTargets.filter((t) => !own(t)) };
           down.mode = 'move';
           // si era de la selección, se mueve toda; si no, pasa a ser la selección
           if (!this.isSelected(down.itemId)) this.cb.select(down.itemId);
@@ -711,30 +689,15 @@ export class Viewer {
           return;
         }
         const h = this._handleAt(doc);
-        const gi = h ? -1 : this._guideAt(doc);
-        const hoverId = h || gi >= 0 ? null : this.itemAt(doc)?.id ?? null;
-        c.style.cursor = h
-          ? h.editable
-            ? 'grab'
-            : 'not-allowed'
-          : gi >= 0
-            ? this.guideLines[gi].axis === 'x'
-              ? 'col-resize'
-              : 'row-resize'
-            : hoverId
-              ? this.cb.moveStart
-                ? 'move'
-                : 'pointer'
-              : 'default';
+        const hoverId = h ? null : this.itemAt(doc)?.id ?? null;
+        c.style.cursor = h ? (h.editable ? 'grab' : 'not-allowed') : hoverId ? (this.cb.moveStart ? 'move' : 'pointer') : 'default';
         if (
           hoverId !== this.hoverId ||
-          gi !== this.hoverGuide ||
           h?.itemId !== this.hoverHandle?.itemId ||
           h?.anchorIndex !== this.hoverHandle?.anchorIndex
         ) {
           this.hoverId = hoverId;
           this.hoverHandle = h;
-          this.hoverGuide = gi;
           this.cb.status(
             h
               ? h.editable
@@ -742,9 +705,7 @@ export class Viewer {
                   ? `Arrastra para cambiar ${h.label} en el código`
                   : `Arrastra para cambiar las coordenadas en el código${this._dofText(h)}`
                 : h.reason
-              : gi >= 0
-                ? this._guideHover(gi)
-                : '',
+              : '',
           );
           this.draw();
         }
@@ -812,10 +773,6 @@ export class Viewer {
 
     c.addEventListener('dblclick', (e) => {
       if (MULTI[this.tool] && !this.touch) this._finishMulti();
-      else if (this.tool === 'select') {
-        const gi = this._guideAt(this.toDoc(e));
-        if (gi >= 0) this.editGuide(gi);
-      }
     });
 
     c.addEventListener(
@@ -838,10 +795,6 @@ export class Viewer {
       this.mouse = null;
       this.mouseSnap = null;
       this._inRuler = false;
-      if (this.hoverGuide >= 0) {
-        this.hoverGuide = -1;
-        this.draw();
-      }
       if (this.tool !== 'select') this.draw();
       if (this.hoverId) {
         this.hoverId = null;
@@ -850,104 +803,23 @@ export class Viewer {
     });
   }
 
-  _guideHover(k) {
-    const can = this.cb.canEditGuide ? this.cb.canEditGuide(k) : { ok: true };
-    const g = this.guideLines[k];
-    const name = `${g.axis === 'x' ? 'guideX' : 'guideY'}(${fmt(g.v)})`;
-    return can.ok ? `${name} · arrástrala para moverla, a la regla para quitarla · doble clic para escribir su posición` : `${name} · ${can.reason}`;
-  }
-
   _guideStatus() {
     const g = this.guideDrag;
     if (!g) return;
     const what = g.axis === 'x' ? 'vertical' : 'horizontal';
-    this.cb.status(
-      g.out
-        ? g.index < 0
-          ? `Arrastra fuera de la regla para crear una línea guía ${what}`
-          : 'Suelta aquí para quitar la línea guía'
-        : `Línea guía ${what}: ${g.axis} = ${fmt(g.v)}`,
-    );
+    this.cb.status(g.out ? `Arrastra fuera de la regla para crear una línea guía ${what}` : `Línea guía ${what}: ${g.axis} = ${fmt(g.v)}`);
   }
 
   _endGuide(commit) {
     const g = this.guideDrag;
     this.guideDrag = null;
     if (!g) return;
-    const fn = g.axis === 'x' ? 'guideX' : 'guideY';
-    if (!commit || (g.out && g.index < 0)) {
-      this.cb.status('');
-    } else if (g.out) {
-      this._guideEdit('guideRemove', [g.index], () => this.guideLines.splice(g.index, 1), `Línea guía quitada del código · Ctrl+Z para deshacer`);
-    } else if (g.index < 0) {
-      this._guideEdit(
-        'guideAdd',
-        [g.axis, g.v],
-        () => this.guideLines.push({ axis: g.axis, v: g.v }),
-        `Añadido ${fn}(${fmt(g.v)}) al código · arrástrala a la regla para quitarla`,
-      );
-    } else if (g.v !== this.guideLines[g.index]?.v) {
-      this._guideEdit('guideMove', [g.index, g.v], () => (this.guideLines[g.index] = { axis: g.axis, v: g.v }), `${fn}(${fmt(g.v)})`);
+    if (commit && !g.out) {
+      const fn = g.axis === 'x' ? 'guideX' : 'guideY';
+      const r = this.cb.guideAdd ? this.cb.guideAdd(g.axis, g.v) : { ok: false, reason: 'Sin código que editar' };
+      this.cb.status(r && r.ok ? `Añadido ${fn}(${fmt(g.v)}) al código: es geometría de construcción (Supr la borra)` : r?.reason || '');
     } else this.cb.status('');
     this.draw();
-  }
-
-  /** Campo para escribir la posición exacta de una línea guía. */
-  editGuide(index) {
-    const g = this.guideLines[index];
-    if (!g) return;
-    const can = this.cb.canEditGuide ? this.cb.canEditGuide(index) : { ok: true };
-    if (!can.ok) {
-      this.cb.status(can.reason);
-      return;
-    }
-    this._guideInput?.remove();
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.step = 'any';
-    input.className = 'guide-input';
-    input.value = fmt(g.v);
-    input.setAttribute('aria-label', `Posición de la línea guía (${g.axis})`);
-    const R = this.rulerSize();
-    const pos = g.axis === 'x' ? this.view.ox + g.v * this.view.s : this.view.oy + g.v * this.view.s;
-    if (g.axis === 'x') {
-      input.style.left = `${Math.max(R, pos + 6)}px`;
-      input.style.top = `${R + 6}px`;
-    } else {
-      input.style.left = `${R + 6}px`;
-      input.style.top = `${Math.max(R, pos + 6)}px`;
-    }
-    this.container.appendChild(input);
-    this._guideInput = input;
-    let done = false;
-    const close = (commit) => {
-      if (done) return;
-      done = true;
-      const v = Number(input.value);
-      if (commit && input.value.trim() !== '' && Number.isFinite(v) && v !== g.v && this.guideLines[index] === g) {
-        this._guideEdit('guideMove', [index, v], () => (g.v = v), `${g.axis === 'x' ? 'guideX' : 'guideY'}(${fmt(v)})`);
-      }
-      input.remove();
-      this._guideInput = null;
-      this.canvas.focus();
-      this.draw();
-    };
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') close(true);
-      if (e.key === 'Escape') close(false);
-    });
-    input.addEventListener('blur', () => close(true));
-    input.focus();
-    input.select();
-  }
-
-  /** Quita del código todas las líneas guía que se puedan. */
-  clearGuideLines() {
-    if (!this.guideLines.length) return { ok: false, reason: 'No hay líneas guía' };
-    const r = this.cb.guideClear ? this.cb.guideClear() : { ok: false, reason: '' };
-    this.cb.status(r.reason || '');
-    return r;
   }
 
   /** Cotas de las restricciones: [{ kind, …, text, editable, reason }] (coordenadas del documento). */
@@ -1328,24 +1200,17 @@ export class Viewer {
     input.select();
   }
 
+  /** La guía que se está creando desde una regla (las del código se pintan como construcción). */
   _drawGuideLines(base) {
-    if (!this.opts.guideLines) return;
     const { ctx, canvas } = this;
     const d = this.dpr;
     const T = this.theme;
-    const list = this.guideLines.map((g, k) => ({ ...g, k }));
     const g = this.guideDrag;
-    if (g) {
-      if (g.index >= 0) list[g.index] = null;
-      if (!g.out) list.push({ axis: g.axis, v: g.v, k: -2 });
-    }
+    const list = g && !g.out ? [g] : [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const gl of list) {
-      if (!gl) continue;
-      const active = gl.k === -2 || gl.k === this.hoverGuide;
       ctx.strokeStyle = T.guideLine;
-      ctx.globalAlpha = active ? 1 : 0.8;
-      ctx.lineWidth = (active ? 2 : 1) * T.line * d;
+      ctx.lineWidth = 2 * T.line * d;
       ctx.beginPath();
       if (gl.axis === 'x') {
         const px = Math.round(gl.v * base[0] + base[4]) + 0.5;
@@ -1446,12 +1311,11 @@ export class Viewer {
     }
     ctx.textBaseline = 'alphabetic';
 
-    // posiciones de las líneas guía
-    if (this.opts.guideLines) {
+    // posición de la guía que se está creando
+    {
       ctx.fillStyle = T.guideLine;
       const g = this.guideDrag;
-      const marks = this.guideLines.filter((_, k) => !g || k !== g.index);
-      if (g && !g.out) marks.push(g);
+      const marks = g && !g.out ? [g] : [];
       for (const gl of marks) {
         const pos = gl.axis === 'x' ? gl.v * s + base[4] : gl.v * s + base[5];
         if (pos < Rd) continue;

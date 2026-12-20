@@ -124,7 +124,7 @@
                 <dt><kbd>Alt</kbd></dt>
                 <dd>Invierte «Ajustar a rejilla» mientras lo pulsas.</dd>
                 <dt>Reglas</dt>
-                <dd>Arrastra desde una regla para crear una línea guía (<code>guideX(x)</code> / <code>guideY(y)</code>). Arrástrala a la regla para quitarla; doble clic para escribir su posición. <kbd>Mayús</kbd>+<kbd>R</kbd> oculta las reglas.</dd>
+                <dd>Arrastra desde una regla para crear una línea guía (<code>guideX(x)</code> / <code>guideY(y)</code>): es geometría de construcción, así que se mueve arrastrándola, se borra con <kbd>Supr</kbd> y sirve para las restricciones. <kbd>Mayús</kbd>+<kbd>R</kbd> oculta las reglas.</dd>
                 <dt><kbd>H</kbd></dt>
                 <dd>Muestra la geometría oculta: puntos y guías de construcción (paralelas, cortes…).</dd>
                 <dt><kbd>Esc</kbd></dt>
@@ -239,13 +239,6 @@
                     <option value="50">50</option>
                   </select></label
                 >
-              </fieldset>
-              <fieldset>
-                <legend>Reglas y líneas guía</legend>
-                <label class="row"><input type="checkbox" id="set-guides" /> Mostrar las líneas guía</label>
-                <label class="row"><input type="checkbox" id="set-lock-guides" /> Bloquear las líneas guía</label>
-                <p class="note">Arrastra desde una regla para crear una línea guía; arrástrala de vuelta a la regla para quitarla y haz doble clic para escribir su posición. Se escriben en el código como <code>guideX(x)</code> y <code>guideY(y)</code>. Con el ajuste activado, los puntos se pegan a ellas. No se pintan ni salen en el PNG.</p>
-                <button type="button" id="clear-guides" class="text-btn">Quitar las líneas guía</button>
               </fieldset>
               <fieldset>
                 <legend>Exportar</legend>

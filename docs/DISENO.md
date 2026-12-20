@@ -266,6 +266,17 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   visor escribe estas funciones en lugar de las que pintan. **Pasar a
   construcción / a trazo** (Detalles) cambia `line` ↔ `segment` y
   `circle` ↔ `circleAround`.
+- [Vigente] **Las líneas guía son construcción**: `guideX(x)` / `guideY(y)` son
+  funciones de la biblioteca que devuelven una recta infinita (sus dos puntos
+  entran en el motor como fijos), con un tirador de coordenada (`@handle x
+  coordx`): se mueven arrastrándolas enteras, se borran, se ocultan y se
+  restringen como el resto de la construcción. Lo único propio es crearlas
+  arrastrando desde una regla, y que el imán pega los puntos a ellas (no a
+  otras rectas de construcción, que pueden depender del punto que se arrastra).
+  Descartado: el trato aparte que tenían (sin valor de vuelta, sin elegirse, con
+  opciones propias en Ajustes para ocultarlas, bloquearlas o quitarlas todas,
+  y quitarlas soltándolas en la regla), porque duplicaba lo que ya hace la
+  construcción.
 - [Decidido] Ser de construcción pasa a ser **una propiedad de cualquier
   figura**, no un tipo de función. Así se puede convertir cualquier figura
   (también `rect`, `polygon`, `star`, una función del usuario…), y la usan
