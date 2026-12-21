@@ -2006,27 +2006,6 @@ label.insp-row {
 .insp-sec-b {
   padding-top: 6px;
 }
-.insp-convert {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 3px 8px;
-  border: var(--border-w) solid var(--edge);
-  border-radius: 4px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.92em;
-  cursor: pointer;
-}
-.insp-convert:hover {
-  background: var(--hover);
-}
-.insp-convert .ico {
-  width: 14px;
-  height: 14px;
-}
 .insp-info {
   display: flex;
   flex-direction: column;
@@ -2046,15 +2025,14 @@ label.insp-row {
   gap: 6px;
   min-height: 26px;
 }
+/* etiqueta de fila (Relleno:, Grosor:, Construcción:…): todas iguales */
 .insp-sl {
   flex: none;
-  width: 56px;
+  width: 13ch;
   color: var(--muted);
 }
-.insp-sub .insp-sl {
-  padding-left: 8px;
-  width: 56px;
-  font-size: 0.92em;
+.insp-sl::after {
+  content: ':';
 }
 .insp-grow {
   flex: 1;
@@ -2188,21 +2166,6 @@ label.insp-row {
 .insp-on:disabled,
 .insp-color input:disabled {
   cursor: not-allowed;
-}
-.insp-shape {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding-left: 8px;
-}
-.insp-g {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.insp-g > span {
-  color: var(--muted);
-  font-size: 0.82em;
 }
 /* sin grosor, lo de la línea no cambia nada: en gris */
 .insp-idle {

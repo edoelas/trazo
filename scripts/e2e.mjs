@@ -1321,12 +1321,13 @@ await page.waitForTimeout(100);
   let q = await toScreen(150, 110);
   await page.mouse.click(q.x, q.y);
   await page.waitForTimeout(200);
-  ok(/Pasar a construcción/.test((await page.textContent('.insp-convert').catch(() => '')) || ''), 'Detalles ofrece pasar cualquier figura a construcción');
-  await page.click('.insp-convert');
+  const consBox = '#inspector [data-group="style"] [data-key="construction-on"]';
+  ok((await page.$(consBox)) && !(await page.isChecked(consBox)) && (await page.isEnabled(consBox)), 'Detalles: en Estilo, la casilla Construcción sale sin marcar');
+  await page.click(consBox);
   await settle();
   ok((await code()).includes('rect([50, 50], 200, 120, { fill: "red", construction: true });'), `Pasar a construcción escribe la propiedad: ${(await code()).split('\n')[1]}`);
   await page.waitForTimeout(200);
-  if (!(await page.$('.insp-convert'))) {
+  if (!(await page.$(consBox))) {
     // ya no se elige por dentro: se elige por su contorno con la construcción visible
     const showing = (await page.getAttribute('#opt-construction', 'aria-pressed')) === 'true';
     if (!showing) await page.click('#opt-construction');
@@ -1334,8 +1335,8 @@ await page.waitForTimeout(100);
     await page.mouse.click(q.x, q.y);
     await page.waitForTimeout(200);
   }
-  ok(/Pasar a trazo/.test((await page.textContent('.insp-convert').catch(() => '')) || ''), 'y luego ofrece volver a trazo');
-  await page.click('.insp-convert');
+  ok(await page.isChecked(consBox), 'y luego sale marcada');
+  await page.click(consBox);
   await settle();
   ok((await code()).includes('rect([50, 50], 200, 120, { fill: "red" });'), `Pasar a trazo quita la propiedad: ${(await code()).split('\n')[1]}`);
   await page.evaluate(() => window.__trazo.select(null));

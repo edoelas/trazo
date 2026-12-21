@@ -317,8 +317,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - [Vigente] **Desde el visor se escribe la propiedad.** Con la herramienta
   **Construcción (C)**, lo que se dibuja o se inserta lleva
   `{ construction: true }` (rectángulos y polígonos, como puntos con nombre
-  unidos por `line`, para poder restringirlos). **Pasar a construcción / a
-  trazo** (Detalles) vale para cualquier figura: escribe `construction: true`
+  unidos por `line`, para poder restringirlos). La casilla
+  **Construcción** de Estilo en Detalles vale para cualquier figura; está en
+  Estilo porque es una propiedad del estilo, y es una casilla porque es un sí
+  o no, como Relleno y Trazo (descartado: un botón «Pasar a construcción»
+  suelto en Geometría, y una botonera Trazo / Construcción). Escribe `construction: true`
   en su estilo propio, donde lo escribe «Solo este objeto», o lo quita al
   volver (y el `{ }` si se queda vacío); si la construcción viene de la orden
   global, escribe `construction: false`.
@@ -330,7 +333,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   recuerda la acción que la creó y su trazo completo (`__geo`, oculto) y la
   booleana añade a la traza una orden interna `consumed` con sus entradas, que
   la escena aplica al montarse (`construction` y `consumedBy`). Mientras la
-  booleana la use, una entrada no puede «Pasar a trazo». Descartado: obligar a escribir las
+  booleana la use, una entrada no puede dejar de ser de construcción. Descartado: obligar a escribir las
   entradas con `{ construction: true }` (largo, y si se olvida se pinta dos
   veces) y que las booleanas reciban descripciones de figuras sin pintar
   (cambiaría la biblioteca entera).
@@ -513,7 +516,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   izquierda o derecha (un paso por píxel; Mayús, una décima; Ctrl, a saltos
   de diez pasos) y un clic sin arrastrar lo abre para escribir, con cuentas
   sencillas. Mientras se arrastra el código cambia en vivo, y al soltar queda
-  un solo paso para deshacer. Un punto es su x y su y en una fila. Descartado:
+  un solo paso para deshacer. Un punto es su x y su y en una fila. Estilo es
+  una lista de filas iguales, una por propiedad: la etiqueta con dos puntos
+  (Construcción:, Relleno:, Grosor:, Extremos:…) en una columna del mismo
+  ancho y el control detrás, todos empezando a la misma altura. Descartado:
   el cuadro 2D para elegir un punto (no se usaba; para eso está el visor) y un
   tirador aparte junto al campo (ocupa sitio).
 - **Estilo visual retro, pero funcional.** Papel claro y neutro con tinta

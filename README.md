@@ -209,10 +209,11 @@ polygon([a, b, q, p]);          // trapecio rectángulo, siempre
 - **Crearla desde el visor.** Con **Construcción** (C) activado, lo que se
   dibuja o se inserta lleva `{ construction: true }`: Línea, Varias líneas,
   Polígono y Rectángulo crean puntos con nombre unidos por
-  `line(…, { construction: true })`. En Detalles, **Pasar a construcción**
-  escribe `construction: true` en el estilo propio de cualquier figura (en la
-  llamada a tu función si lo recibe por parámetro); **Pasar a trazo** quita la
-  propiedad (o escribe `construction: false` si viene de `construction(true)`).
+  `line(…, { construction: true })`. En Detalles, la casilla **Construcción**
+  del bloque Estilo escribe `construction: true` en el estilo propio de
+  cualquier figura (en la llamada a tu función si lo recibe por parámetro);
+  al desmarcarla la quita (o escribe `construction: false` si viene de
+  `construction(true)`).
 - Los puntos calculados (`midpoint`, `intersectionPoint`, …) son `point()` de la
   biblioteca: se ven grises y no se arrastran; se mueven arrastrando los puntos
   de los que dependen.

@@ -343,8 +343,8 @@ export class Inspector {
 
     // ---- bloques
     const g = item.kind === 'background' ? null : geometryParams(item, run);
-    if (g) this._geometry(item, g, this._lineLink(creatorText, L(creator)), conv);
-    if (item.kind !== 'point' && item.kind !== 'guide') this._style(item, run, sib);
+    if (g) this._geometry(item, g, this._lineLink(creatorText, L(creator)));
+    if (item.kind !== 'point' && item.kind !== 'guide') this._style(item, run, sib, conv);
     this._info(item, g);
   }
 
@@ -389,7 +389,7 @@ export class Inspector {
    * o el diámetro). Si en este caso no se puede (viene de un bucle, una función o una cuenta), sale
    * desactivado con su candado. Lo que nunca se edita (área, perímetro…) va en «Más información».
    */
-  _geometry(item, g, aside, conv) {
+  _geometry(item, g, aside) {
     const measures = g.measures.filter((r) => !r.derived);
     if (!g.rows.length && !measures.length) return;
     const sec = this._section('geometry', 'Geometría', { aside });
@@ -415,16 +415,6 @@ export class Inspector {
     if (measures.length) {
       if (g.rows.length) p.appendChild(document.createElement('hr')).className = 'insp-sep';
       for (const r of measures) this._row(item, p, r);
-    }
-    if (conv) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'insp-convert';
-      b.dataset.convert = conv.id;
-      b.dataset.on = conv.on ? '1' : '0';
-      b.title = conv.on ? 'Escribe construction: true en su estilo: no se pinta y se ve con H' : 'Quita construction de su estilo: vuelve a pintarse';
-      b.innerHTML = `${icon(conv.on ? 'construction' : 'toolLine')} ${conv.on ? 'Pasar a construcción' : 'Pasar a trazo'}`;
-      sec.appendChild(b);
     }
   }
 
@@ -478,7 +468,7 @@ export class Inspector {
   // («origen»). Relleno y Trazo eligen cada uno dónde escribir (por defecto, el
   // sitio que cambia menos objetos); cada propiedad del trazo usa ese sitio si
   // puede y, si no, el otro.
-  _style(item, run, sib) {
+  _style(item, run, sib, conv) {
     const sec = this._section('style', 'Estilo');
     const bg = item.kind === 'background';
     const t = bg ? null : localTarget(item, run);
@@ -530,37 +520,52 @@ export class Inspector {
     const s = item.style;
     const lined = !!s.stroke && s.strokeWidth > 0;
     const closed = closedShape(item);
-    let html = this._colorRow('fill', bg ? 'Fondo' : 'Relleno', s.fill, this._scopeChip('fill', gi.fill, here, reasons.fill));
+    let html = item.kind === 'path' ? this._typeRow(item, conv) : '';
+    html += this._colorRow('fill', bg ? 'Fondo' : 'Relleno', s.fill, this._scopeChip('fill', gi.fill, here, reasons.fill));
     if (!bg) {
       html += this._colorRow('stroke', 'Trazo', s.stroke, this._scopeChip('stroke', gi.stroke, here, reasons.stroke));
       if (s.stroke) {
         const dis = (p) => (this._styleModes[p] ? '' : ` disabled title="${esc(reasons[p])}"`);
         const preset = dashPreset(s.dash);
         const custom = this.customDash || preset === 'custom';
-        html += `<div class="insp-srow insp-sub" data-prop="strokeWidth"><span class="insp-sl">Grosor</span><input type="number" class="insp-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`;
-        html += `<div class="tb-group insp-seg insp-dashes${lined ? '' : ' insp-idle'}" data-prop="dash" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
+        // todas las líneas iguales: etiqueta y su control, una debajo de otra
+        const row = (prop, label, inner, idle = false) => `<div class="insp-srow${idle ? ' insp-idle' : ''}" data-prop="${prop}"><span class="insp-sl">${label}</span>${inner}</div>`;
+        html += row('strokeWidth', 'Grosor', `<input type="number" class="insp-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`);
+        html += row('dash', 'Discontinua', `<div class="tb-group insp-seg insp-dashes" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
           (p) => `<button type="button" class="insp-opt" role="radio" aria-checked="${!custom && p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}"${dis('dash')}>${dashSample(p.dash, { width: 30 })}</button>`,
-        ).join('')}<button type="button" class="insp-opt" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${dis('dash')}>${icon('pencil')}</button></div></div>`;
+        ).join('')}<button type="button" class="insp-opt" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${dis('dash')}>${icon('pencil')}</button></div>`, !lined);
         if (custom) {
-          html += `<div class="insp-srow insp-sub" data-prop="dash-text"><span class="insp-sl">Patrón</span><input type="text" class="insp-dash" data-key="dash-text" value="${esc(formatDash(s.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" title="Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua." aria-label="Patrón de discontinua"${dis('dash')}></div>`;
+          html += `<div class="insp-srow" data-prop="dash-text"><span class="insp-sl">Patrón</span><input type="text" class="insp-dash" data-key="dash-text" value="${esc(formatDash(s.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" title="Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua." aria-label="Patrón de discontinua"${dis('dash')}></div>`;
         }
         // extremos (en líneas abiertas o discontinuas), esquinas y, en figuras cerradas, la posición
         const groups = [];
         if (!closed || s.dash) groups.push(['lineCap', 'Extremos', CAP_LABELS, CAP_ICON]);
         groups.push(['lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON]);
         if (closed) groups.push(['strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON]);
-        html += `<div class="insp-shape insp-sub${lined ? '' : ' insp-idle'}">${groups
-          .map(
-            ([prop, label, labels, icons]) =>
-              `<div class="insp-g" data-prop="${prop}"><span>${label}</span><div class="tb-group insp-seg" role="radiogroup" aria-label="${label}">${Object.entries(labels)
-                .map(([k, l]) => `<button type="button" class="insp-opt" role="radio" aria-checked="${k === s[prop]}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${dis(prop)}>${icon(icons[k])}</button>`)
-                .join('')}</div></div>`,
-          )
-          .join('')}</div>`;
+        for (const [prop, label, labels, icons] of groups) {
+          const opts = Object.entries(labels)
+            .map(([k, l]) => `<button type="button" class="insp-opt" role="radio" aria-checked="${k === s[prop]}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${dis(prop)}>${icon(icons[k])}</button>`)
+            .join('');
+          html += row(prop, label, `<div class="tb-group insp-seg" role="radiogroup" aria-label="${label}">${opts}</div>`, !lined);
+        }
       }
     }
     sec.insertAdjacentHTML('beforeend', `<div class="insp-style">${html}</div>`);
     this._wireStyle(sec, item);
+  }
+
+  /**
+   * Casilla «Construcción»: geometría de apoyo que no se pinta. Escribe o quita
+   * construction: true en su estilo propio (como las de Relleno y Trazo).
+   */
+  _typeRow(item, conv) {
+    const cons = !!item.construction;
+    const why = item.consumedBy != null ? 'Es entrada de una operación booleana: es de construcción mientras la use' : conv ? '' : 'No tiene un estilo propio donde escribirlo';
+    const tip = why || (cons ? 'Quitar: vuelve a pintarse (quita construction de su estilo)' : 'Pasar a construcción: no se pinta y se ve con H (escribe construction: true en su estilo)');
+    return (
+      `<div class="insp-srow" data-prop="construction"><span class="insp-sl">Construcción</span>` +
+      `<input type="checkbox" class="insp-on" data-key="construction-on" data-construction="${conv ? conv.id : ''}"${cons ? ' checked' : ''}${why ? ' disabled' : ''} aria-label="Construcción" title="${esc(tip)}"></div>`
+    );
   }
 
   /** Línea de color: activar, color y dónde se escribe. */
@@ -613,7 +618,9 @@ export class Inspector {
     });
     sec.addEventListener('change', (e) => {
       const el = e.target;
-      if (el.dataset.on) {
+      if (el.dataset.construction) {
+        this.cb.convert?.(el.dataset.construction, el.checked);
+      } else if (el.dataset.on) {
         const p = el.dataset.on;
         const color = sec.querySelector(`[data-color="${p}"]`).value;
         send(p, el.checked ? color : null, 'end');
