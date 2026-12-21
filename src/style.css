@@ -2560,8 +2560,9 @@ label.insp-row {
 /* pestañas: un bloque de botones pegados, como los demás de la cabecera
    (mismo borde, mismo margen arriba), pero que baja hasta la línea de la
    cabecera. Las cerradas quedan detrás, en el color de la cabecera, con la
-   línea por debajo; la abierta tiene el color del panel y no lleva línea:
-   se une con lo que hay debajo. */
+   línea por debajo. La abierta se pone delante, con las dos esquinas de
+   arriba redondeadas y el borde de la misma tinta que la línea, y sin línea
+   abajo: se une con lo que hay debajo. */
 #work-head {
   /* alto de los botones de la cabecera y el margen que les queda arriba */
   --wh-h: 26px;
@@ -2578,10 +2579,6 @@ label.insp-row {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  border: 1px solid var(--key-side);
-  border-bottom: 0;
-  border-radius: var(--r-key) var(--r-key) 0 0;
-  background: var(--panel-2);
 }
 #doc-tabs:empty {
   display: none;
@@ -2596,11 +2593,23 @@ label.insp-row {
   gap: 6px;
   max-width: 14em;
   padding: 0 4px 0 10px;
+  border: 1px solid var(--key-side);
   border-bottom: var(--mid-w) solid var(--ink);
+  background: var(--panel-2);
   color: var(--muted);
   font-size: 0.95em;
   cursor: pointer;
   user-select: none;
+}
+/* pegadas: comparten el borde; las esquinas de fuera, redondeadas */
+.doc-tab + .doc-tab {
+  margin-left: -1px;
+}
+.doc-tab:first-child {
+  border-top-left-radius: var(--r-key);
+}
+.doc-tab:last-child {
+  border-top-right-radius: var(--r-key);
 }
 .doc-tab .dt-ico {
   display: grid;
@@ -2618,7 +2627,12 @@ label.insp-row {
   }
 }
 .doc-tab.cur {
-  border-bottom-color: transparent;
+  position: relative;
+  z-index: 1;
+  padding-bottom: var(--mid-w); /* el texto, a la misma altura que en las demás */
+  border: var(--mid-w) solid var(--ink);
+  border-bottom: 0;
+  border-radius: var(--r-key) var(--r-key) 0 0;
   background: var(--panel);
   color: var(--text);
   font-weight: 600;

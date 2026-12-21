@@ -487,8 +487,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   bloques como los de la barra, del mismo alto y con el mismo margen arriba
   (un botón del selector y el + miden lo mismo). Las pestañas, además, bajan
   hasta la línea de la cabecera: las cerradas quedan detrás, con la línea por
-  debajo, y la abierta tiene el color del panel y se une con lo que hay
-  debajo. Descartado: pestañas sueltas en forma de carpeta (otro lenguaje que
+  debajo. La abierta se pone delante, con las dos esquinas de arriba
+  redondeadas y el borde de la misma tinta que la línea de la cabecera, y
+  tiene el color del panel: se une con lo que hay debajo. Descartado: pestañas sueltas en forma de carpeta (otro lenguaje que
   el de los botones) y un bloque de pestañas flotando como el selector (no se
   veía a qué panel correspondían). Los separadores que cambian el tamaño
   de los paneles son la propia línea de tinta, sin margen a los lados; la zona
