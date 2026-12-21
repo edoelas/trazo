@@ -540,7 +540,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   campos (texto, número, búsqueda, lista, color) llevan un borde fino y el
   fondo algo más claro que el panel, y todos el mismo alto (`--ctl-h`): es
   la regla base de `input` y `select`, y cada sitio solo pone su ancho. Al
-  enfocarlos, el borde se vuelve azul; un valor que no vale, rojo. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
+  enfocarlos, el borde se vuelve azul; un valor que no vale, rojo. Los
+  menús (Nuevo dibujo, opciones de la pestaña, Insertar, formas de dibujar)
+  son un solo componente (`.menu` y `.menu-item`): icono si lo hay, el
+  título, una descripción debajo y la tecla a la derecha; encima, un gris
+  suave, y el elegido, como un botón pulsado. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
   fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
   sombras en ningún sitio: lo que flota (menús, ventanitas,
   diálogos, barras del visor) se distingue por su marco de tinta. Los colores

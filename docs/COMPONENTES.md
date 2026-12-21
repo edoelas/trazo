@@ -288,6 +288,11 @@ las filas de Detalles). El foco es siempre el borde azul (la búsqueda usaba un 
 tamaños). `.insp-num`, `.insp-dash`, `.sp-num`, `.sp-text`, `.sp-color`, la búsqueda, el número de Ajustes, el campo
 de la guía y el de renombrar ya solo ponen su ancho o su color.
 
+Menús: hecho. `.pop-menu button`, `#insert-menu button` y `.vm-item` pasan a `.menu` (`.menu-grid` para Insertar) y
+`.menu-item`, con un solo marcado: `[icono] <b>título</b> [<span>descripción</span>] [<kbd>tecla</kbd>]`. Un solo
+relleno, radio, tamaño de icono (20 px) y peso del título; `.menu-label` y `.menu-sep` ya no dependen de
+`.pop-menu`, y la etiqueta deja los 11 px fijos por `0.8em`.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

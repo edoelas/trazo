@@ -1664,6 +1664,7 @@ $('#toolbar').addEventListener('click', (e) => {
 // Desplegable de formas de dibujar (junto a los botones con flecha)
 const variantMenu = document.createElement('div');
 variantMenu.id = 'variant-menu';
+variantMenu.className = 'menu';
 variantMenu.setAttribute('role', 'menu');
 variantMenu.hidden = true;
 document.body.appendChild(variantMenu);
@@ -1683,7 +1684,7 @@ function toggleVariantMenu(btn) {
   variantMenu.innerHTML = a.variants
     .map(
       (v) =>
-        `<button type="button" class="vm-item" role="menuitemradio" aria-checked="${v === cur}" data-variant="${v.id}">${icon(v.icon)}<span>${v.short}<small>${v.help}</small></span>${v.key ? `<kbd class="vm-key">${v.key}</kbd>` : ''}</button>`,
+        `<button type="button" class="menu-item" role="menuitemradio" aria-checked="${v === cur}" data-variant="${v.id}">${icon(v.icon)}<b>${v.short}</b><span>${v.help}</span>${v.key ? `<kbd>${v.key}</kbd>` : ''}</button>`,
     )
     .join('');
   variantMenu.hidden = false;
@@ -1703,7 +1704,7 @@ variantMenu.addEventListener('click', (e) => {
   v?.run();
 });
 variantMenu.addEventListener('keydown', (e) => {
-  const items = [...variantMenu.querySelectorAll('.vm-item')];
+  const items = [...variantMenu.querySelectorAll('.menu-item')];
   const i = items.indexOf(document.activeElement);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
@@ -1830,7 +1831,7 @@ $('#work-mode').addEventListener('keydown', (e) => {
 // seleccionados para ajustarlos en el visor o en Detalles.
 const insertMenu = $('#insert-menu');
 insertMenu.innerHTML = INSERTS.map(
-  (it) => `<button type="button" role="menuitem" data-insert="${it.id}">${icon(it.icon)}<b>${it.label}</b><span>${it.id === 'point' ? 'point' : it.id}()</span></button>`,
+  (it) => `<button type="button" class="menu-item" role="menuitem" data-insert="${it.id}">${icon(it.icon)}<b>${it.label}</b><span>${it.id === 'point' ? 'point' : it.id}()</span></button>`,
 ).join('');
 function toggleInsert(show = insertMenu.hidden) {
   insertMenu.hidden = !show;
@@ -2131,7 +2132,7 @@ function toggleNewMenu(show = newMenu.hidden) {
   newBtn.setAttribute('aria-expanded', String(show));
   if (!show) return;
   closeTabMenu();
-  const item = (attrs, title, text) => `<button type="button" role="menuitem" ${attrs}><b>${title}</b><span>${text}</span></button>`;
+  const item = (attrs, title, text) => `<button type="button" class="menu-item" role="menuitem" ${attrs}><b>${title}</b><span>${text}</span></button>`;
   newMenu.innerHTML =
     item('data-new="empty"', 'Vacío', 'Sin código: el lienzo se ajusta a lo que dibujes') +
     '<div class="menu-label">A partir de un ejemplo</div>' +
@@ -2164,7 +2165,7 @@ newMenu.addEventListener('keydown', (e) =>
 function openTabMenu(id, x, y) {
   toggleNewMenu(false);
   tabMenuFor = id;
-  const item = (act, ico, label) => `<button type="button" role="menuitem" data-act="${act}">${icon(ico)}<b>${label}</b></button>`;
+  const item = (act, ico, label) => `<button type="button" class="menu-item" role="menuitem" data-act="${act}">${icon(ico)}<b>${label}</b></button>`;
   tabMenu.innerHTML =
     item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + '<div class="menu-sep"></div>' + item('close', 'close', 'Cerrar');
   tabMenu.hidden = false;

@@ -566,9 +566,7 @@ header::-webkit-scrollbar {
 
 /* ---- lo que flota sobre el resto: menús, ventanitas, diálogos, barras del visor ------ */
 
-.pop-menu,
-#insert-menu,
-#variant-menu,
+.menu,
 #style-pop,
 dialog,
 #preview-bar,
@@ -1150,44 +1148,90 @@ kbd {
   display: none;
 }
 
-/* ---- menús emergentes: «+» y opciones de las pestañas, disposición ------------------- */
+/* ---- menús: Nuevo dibujo, opciones de la pestaña, Insertar, formas de dibujar ------- */
 
-.pop-menu {
+.menu {
   position: fixed;
   z-index: 20;
   display: flex;
   flex-direction: column;
-  min-width: 18em;
+  min-width: 12em;
   max-height: min(75vh, 640px);
   overflow-y: auto;
-  padding: 6px;
+  padding: 4px;
   background: var(--panel);
 }
-.pop-menu[hidden] {
+.menu[hidden] {
   display: none;
 }
-.pop-menu button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+/* Insertar: los componentes en dos columnas */
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
+  width: 25em;
+  max-width: calc(100vw - 16px);
+}
+#new-menu {
+  min-width: 18em;
+}
+/* las formas de dibujar, por encima de las demás capas flotantes */
+#variant-menu {
+  z-index: 60;
+}
+/* elemento: [icono] título, [descripción] debajo y [tecla] a la derecha; encima,
+   un gris suave; el elegido, como un botón pulsado */
+.menu-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'ico title key' 'ico desc key';
+  align-items: center;
+  align-content: center;
+  padding: 6px 10px;
+  border-radius: var(--r-chip);
+  color: var(--text);
   text-align: left;
-  cursor: pointer;
 }
-.pop-menu button span {
-  color: var(--muted);
-  font-size: 0.9em;
-}
-.pop-menu button:hover,
-.pop-menu button:focus-visible {
+.menu-item:hover,
+.menu-item:focus-visible {
   background: var(--hover);
   outline: none;
+}
+.menu-item[aria-checked='true'] {
+  background: var(--key-down);
+}
+.menu-item > .ico {
+  grid-area: ico;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  color: var(--text); /* bicolor: la forma en el color del texto, los puntos en acento */
+}
+.menu-item > b {
+  grid-area: title;
+  font-weight: 400;
+}
+.menu-item > span {
+  grid-area: desc;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.menu-item > kbd {
+  grid-area: key;
+  margin-left: 10px;
+  color: var(--muted);
+}
+.menu-label {
+  padding: 8px 10px 3px;
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.menu-sep {
+  margin: 4px;
+  border-top: var(--border-w) solid var(--line);
 }
 
 /* ---- ajustes de la barra de herramientas ---------------------------------------------- */
@@ -1239,57 +1283,6 @@ kbd {
 }
 .tb-config-group:has(> .tb-config-title input:not(:checked)) .tb-config-items {
   opacity: 0.5;
-}
-
-/* ---- menú «Insertar»: rejilla de componentes ------------------------------------------- */
-
-#insert-menu {
-  position: fixed;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  width: 25em;
-  max-width: calc(100vw - 16px);
-  padding: 6px;
-  background: var(--panel);
-}
-#insert-menu[hidden] {
-  display: none;
-}
-#insert-menu button {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-items: center;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-}
-#insert-menu .ico {
-  grid-row: span 2;
-  width: 20px;
-  height: 20px;
-  color: var(--text); /* bicolor: la forma en el color del texto, los puntos en acento */
-}
-#insert-menu b {
-  font-weight: 500;
-}
-#insert-menu span {
-  color: var(--muted);
-  font-size: 0.85em;
-}
-#insert-menu button:hover,
-#insert-menu button:focus-visible {
-  background: var(--hover);
-  outline: none;
 }
 
 /* ---- barra de estado -------------------------------------------------------------- */
@@ -2174,53 +2167,6 @@ label.insp-row {
   fill: var(--panel);
 }
 
-#variant-menu {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  min-width: 240px;
-  padding: 4px;
-  background: var(--panel);
-}
-#variant-menu[hidden] {
-  display: none;
-}
-.vm-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.vm-item:hover,
-.vm-item:focus-visible {
-  background: var(--hover);
-  outline: none;
-}
-.vm-item[aria-checked='true'] {
-  background: var(--key-down);
-}
-.vm-item .ico {
-  width: 24px;
-  height: 24px;
-  flex: none;
-}
-.vm-item small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.85em;
-}
-.vm-key {
-  margin-left: auto;
-  color: var(--muted);
-}
 
 /* iconos bicolor: trazos y puntos en el color de acento */
 .ico .a {
@@ -2550,35 +2496,6 @@ label.insp-row {
   }
 }
 
-/* menús emergentes */
-.pop-menu .menu-label {
-  padding: 8px 10px 3px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.pop-menu .menu-sep {
-  margin: 5px 4px;
-  border-top: var(--border-w) solid var(--line);
-}
-#tab-menu {
-  min-width: 12em;
-}
-#tab-menu button {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-#tab-menu b {
-  font-weight: 400;
-}
-#tab-menu .ico {
-  width: 16px;
-  height: 16px;
-  color: var(--muted);
-}
 
 /* botón dentro del aviso de la barra de estado («Recuperar») */
 .hint-act {

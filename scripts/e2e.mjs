@@ -22,6 +22,13 @@ await page.reload();
 await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
 const code = () => page.evaluate(() => window.__trazo.editor.getValue());
 // herramientas de líneas: están en el desplegable del botón de líneas
+// un menú abierto usa el componente común: todos sus botones son .menu-item, con el mismo relleno
+const menuOk = (sel) =>
+  page.$eval(sel, (m) => {
+    const bs = [...m.querySelectorAll('button')];
+    const pad = bs.map((b) => getComputedStyle(b).padding);
+    return m.classList.contains('menu') && bs.length > 0 && bs.every((b) => b.classList.contains('menu-item')) && new Set(pad).size === 1;
+  });
 const chooseTool = async (id) => {
   if (await page.$(`#toolbar #${id}`)) return page.click(`#${id}`);
   await page.click('[data-more="slot-line"]');
@@ -324,6 +331,7 @@ ok(tabsBefore >= 1 && (await page.isVisible('#doc-tabs .doc-tab.cur')), 'el cód
 ok(!(await page.$('#docs, #examples, #doc-name')), 'ya no hay botones de Mis dibujos ni Ejemplos en la barra');
 await page.click('#doc-new');
 ok(await page.isVisible('#new-menu'), 'el «+» abre la lista de opciones');
+ok(await menuOk('#new-menu'), 'el menú Nuevo usa el componente de menú');
 const opts = await page.$$eval('#new-menu [data-new]', (bs) => bs.map((b) => b.dataset.new));
 ok(opts[0] === 'empty' && opts.includes('ex:casitas'), 'la lista empieza por «Vacío» y sigue con los ejemplos');
 await page.click('[data-new="ex:casitas"]');
@@ -372,6 +380,7 @@ ok((await curTab()) === 'Círculo' && (await page.title()).startsWith('Círculo'
 ok((await page.$eval('main', (m) => m.dataset.work)) === 'both', 'el doble clic en la pestaña no cambia lo que se ve');
 await page.click('#doc-tabs .doc-tab.cur', { button: 'right' });
 ok(await page.isVisible('#tab-menu'), 'clic derecho en la pestaña abre sus opciones');
+ok(await menuOk('#tab-menu'), 'el menú de la pestaña usa el componente de menú');
 await page.click('#tab-menu [data-act="dup"]');
 await settle();
 ok(/Círculo \(copia\)/.test(await curTab()) && (await code()).includes('circle([300, 200], 50)'), `Duplicar abre la copia en otra pestaña (${(await tabNames()).join(', ')})`);
@@ -1022,6 +1031,7 @@ await page.waitForTimeout(100);
   await page.keyboard.press('n');
   ok(await page.isVisible('#insert-menu'), 'N abre el menú Insertar aunque su botón esté oculto');
   ok((await page.$$('#insert-menu [data-insert]')).length >= 10, 'el menú tiene los componentes de la biblioteca');
+  ok(await menuOk('#insert-menu'), 'el menú Insertar usa el componente de menú');
   const before = (await code()).split('\n').length;
   await page.click('#insert-menu [data-insert="roundRect"]');
   await page.waitForTimeout(400);
@@ -1516,6 +1526,7 @@ await page.waitForTimeout(100);
   await settle();
   ok((await code()).includes('begin(a);\nlineTo(midpoint(a, b));\nend();'), 'la línea usa la variable a y midpoint(a, b)');
   await page.click('[data-more="slot-circle"]');
+  ok(await menuOk('#variant-menu'), 'el menú de formas de dibujar usa el componente de menú');
   await page.click('[data-variant="tool-circle"]');
   s = await toScreen(200, 200);
   await page.mouse.click(s.x + 2, s.y + 2);
