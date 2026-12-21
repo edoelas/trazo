@@ -483,10 +483,14 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 [Vigente]
 - **Espacio de trabajo**: una cabecera común con las pestañas de los dibujos
   (estilo editor de código) y un selector **Código | Ambos | Dibujo**. Nunca se
-  ocultan a la vez código y dibujo. Las pestañas cerradas son solo texto; la
-  abierta es una carpeta con el borde de la cabecera, unida al panel, sin
-  colores de acento. El + y el selector son bloques de botones como los de la
-  barra (el elegido, algo más oscuro). Los separadores que cambian el tamaño
+  ocultan a la vez código y dibujo. Las pestañas, el + y el selector son
+  bloques como los de la barra, del mismo alto y con el mismo margen arriba
+  (un botón del selector y el + miden lo mismo). Las pestañas, además, bajan
+  hasta la línea de la cabecera: las cerradas quedan detrás, con la línea por
+  debajo, y la abierta tiene el color del panel y se une con lo que hay
+  debajo. Descartado: pestañas sueltas en forma de carpeta (otro lenguaje que
+  el de los botones) y un bloque de pestañas flotando como el selector (no se
+  veía a qué panel correspondían). Los separadores que cambian el tamaño
   de los paneles son la propia línea de tinta, sin margen a los lados; la zona
   para agarrarlos es algo más ancha que la línea.
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,

@@ -2557,40 +2557,50 @@ label.insp-row {
 #work-head > .pane-info::before {
   content: none;
 }
-/* pestañas: las cerradas, solo texto (planas, sin borde); la abierta es una
-   carpeta con el borde de la cabecera y el fondo del panel, unida a lo de
-   debajo. Sin colores de acento. */
+/* pestañas: un bloque de botones pegados, como los demás de la cabecera
+   (mismo borde, mismo margen arriba), pero que baja hasta la línea de la
+   cabecera. Las cerradas quedan detrás, en el color de la cabecera, con la
+   línea por debajo; la abierta tiene el color del panel y no lleva línea:
+   se une con lo que hay debajo. */
+#work-head {
+  /* alto de los botones de la cabecera y el margen que les queda arriba */
+  --wh-h: 26px;
+  --wh-gap: calc((var(--head-h) - var(--mid-w) - var(--wh-h)) / 2);
+}
 #doc-tabs {
+  position: relative;
+  z-index: 1;
   display: flex;
-  align-self: stretch;
-  align-items: flex-end;
-  gap: 3px;
+  align-self: flex-end;
+  align-items: stretch;
+  height: calc(var(--head-h) - var(--wh-gap));
+  margin-bottom: calc(-1 * var(--mid-w)); /* tapa la línea de la cabecera */
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  border: 1px solid var(--key-side);
+  border-bottom: 0;
+  border-radius: var(--r-key) var(--r-key) 0 0;
+  background: var(--panel-2);
+}
+#doc-tabs:empty {
+  display: none;
 }
 #doc-tabs::-webkit-scrollbar {
   display: none;
 }
 .doc-tab {
-  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   max-width: 14em;
-  height: calc(100% - 6px);
-  padding: 0 6px 0 12px;
-  border: var(--mid-w) solid transparent;
-  border-bottom: none;
-  border-radius: var(--r-key) var(--r-key) 0 0;
-  background: transparent;
+  padding: 0 4px 0 10px;
+  border-bottom: var(--mid-w) solid var(--ink);
   color: var(--muted);
   font-size: 0.95em;
   cursor: pointer;
   user-select: none;
-  box-sizing: border-box;
-  transition: color 0.12s, background-color 0.12s;
 }
 .doc-tab .dt-ico {
   display: grid;
@@ -2601,28 +2611,20 @@ label.insp-row {
   width: 14px;
   height: 14px;
 }
-.doc-tab:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .doc-tab:not(.cur):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .doc-tab.cur {
-  border-color: var(--ink);
+  border-bottom-color: transparent;
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
 }
 .doc-tab.cur .dt-ico {
   opacity: 1;
-}
-/* la abierta tapa la línea de la cabecera: queda unida a lo de debajo */
-.doc-tab.cur::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(-1 * var(--mid-w));
-  height: var(--mid-w);
-  background: var(--panel);
 }
 .doc-tab:focus-visible {
   outline: 2px solid var(--accent);
@@ -2654,7 +2656,8 @@ label.insp-row {
   background: none;
   color: inherit;
   cursor: pointer;
-  opacity: 0;
+  /* tenue en las cerradas: marca dónde acaba cada pestaña */
+  opacity: 0.35;
 }
 .dt-close .ico {
   width: 13px;
@@ -2672,8 +2675,9 @@ label.insp-row {
 /* nuevo dibujo y qué se ve: bloques de botones como los de la barra */
 #doc-new {
   flex: 0 0 auto;
-  width: 28px;
-  height: 26px;
+  /* mismo tamaño que un botón del selector, con su borde */
+  width: 32px;
+  height: var(--wh-h);
   margin-left: 6px;
   border: 1px solid var(--key-side);
   border-radius: var(--r-key);
@@ -2715,7 +2719,7 @@ label.insp-row {
   display: grid;
   place-items: center;
   width: 30px;
-  height: 24px;
+  height: calc(var(--wh-h) - 2px);
   padding: 0;
   border: 0;
   border-radius: 0;
