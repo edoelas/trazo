@@ -276,7 +276,7 @@ export class Inspector {
     this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
     const del = fieldRow(p, '', { cons: 'delete' });
     del.classList.add('insp-danger');
-    del.lastChild.innerHTML = '<button type="button">Quitar restricción</button>';
+    del.lastChild.innerHTML = '<button type="button" class="btn btn-danger">Quitar restricción</button>';
     del.querySelector('button').addEventListener('click', () => this.cb.constraintDelete(c.key));
     const sk = run.sketch;
     const free = sk.total;

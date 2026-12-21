@@ -275,6 +275,11 @@ Grosores sueltos: 1px (×5 literales), 1.5px (chevrons y foco del árbol), 2px (
 Hechos ya (limpieza de código muerto): 8, 9, 11, 12, 13 y 14, además del pulsado amarillo de `.icon-btn`. Los demás
 se resuelven al llevar cada elemento a su componente.
 
+Botones con texto: hecho. La regla base de `button` ya no da aspecto (ni el canto ni el gris al pasar el ratón, que
+se colaba en `.insp-lock`, `.insp-fold-t` y `.insp-link`). `.btn`, `.btn-sm` y `.btn-danger` sirven para la barra
+del trazo, la de restricciones, «Quitar restricción», «Restablecer la barra», «Escribir en el código» y la acción de
+la barra de estado (`.hint-act`). `select` tiene el aspecto de un campo.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

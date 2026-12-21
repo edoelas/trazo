@@ -245,18 +245,62 @@ input {
   font: inherit;
   color: var(--text);
 }
-/* botones: planos, con un canto inferior algo más grueso que hace de volumen */
-button,
-select {
-  background: var(--panel);
-  border: var(--border-w) solid var(--edge);
-  border-bottom-width: calc(var(--border-w) + 1.5px);
-  border-radius: var(--r);
-  padding: 3px 10px;
+/* un botón no tiene aspecto propio: se lo da su componente (.btn, .tb-group,
+   .icon-btn, los menús…), y así no se cuela donde no toca */
+button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   cursor: pointer;
 }
 button:disabled {
   cursor: default;
+}
+/* botón con texto: plano, con el borde, el color y los estados de las botoneras */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border: var(--border-w) solid var(--key-side);
+  border-radius: var(--r-key);
+  background: var(--key);
+  color: var(--text);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--key-hover);
+  }
+}
+.btn:active,
+.btn[aria-pressed='true'] {
+  background: var(--key-down);
+}
+.btn:disabled {
+  background: var(--key);
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* pequeño, para meterlo en una línea de texto (barra de estado) */
+.btn-sm {
+  min-height: 0;
+  padding: 0 6px;
+}
+/* quita algo que no se recupera solo con deshacer a mano */
+.btn-danger {
+  color: var(--error);
+}
+/* lista: con el aspecto de un campo */
+select {
+  padding: 2px 6px;
+  border: var(--border-w) solid var(--edge);
+  border-radius: var(--r-chip);
+  background: var(--field);
+  cursor: pointer;
 }
 /* campos: un borde y el fondo algo más claro que el panel; sin sombras */
 input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']),
@@ -274,11 +318,6 @@ textarea:focus-visible {
 input[type='checkbox'],
 input[type='radio'] {
   accent-color: var(--text);
-}
-@media (hover: hover) {
-  button:hover {
-    background: var(--hover);
-  }
 }
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -1132,10 +1171,6 @@ kbd {
   margin-top: 6px;
   align-self: flex-start;
 }
-.text-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 .tb-config {
   display: flex;
@@ -1438,10 +1473,6 @@ dialog::backdrop {
   color: var(--muted);
   padding: 0 4px;
 }
-#draw-bar button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 
 /* ---- pestañas de móvil (ocultas en escritorio) --------------------------------------- */
 
@@ -1639,9 +1670,13 @@ dialog::backdrop {
   :root {
     --btn: 40px;
   }
-  #draw-bar button,
-  #cons-bar button {
-    padding: 8px 12px;
+  .btn {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+  .btn-sm {
+    min-height: 0;
+    padding: 2px 8px;
   }
 }
 
@@ -1758,9 +1793,6 @@ body.insp-dragging * {
   color: var(--muted);
 }
 .insp-bad .insp-rv {
-  color: var(--error);
-}
-.insp-danger button {
   color: var(--error);
 }
 /* casilla: toda la fila se puede pulsar */
@@ -2402,9 +2434,6 @@ label.insp-row {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#style-pop .sp-insert {
-  padding: 4px 10px;
-}
 @media (max-width: 700px) {
   #style-pop .sp-help {
     margin-left: 0;
@@ -2598,15 +2627,5 @@ label.insp-row {
 /* botón dentro del aviso de la barra de estado («Recuperar») */
 .hint-act {
   margin-left: 4px;
-  padding: 0 6px;
-  border: var(--border-w) solid currentColor;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.hint-act:hover {
-  background: var(--hover);
 }
 

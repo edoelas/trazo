@@ -508,9 +508,15 @@ ok(await page.isVisible('#console'), 'Ctrl+J vuelve a mostrar la consola');
 await page.hover('#opt-snap');
 const tipText = await page.textContent('#tip');
 ok(/Ajustar a la rejilla/.test(tipText) && /S$/.test(tipText.trim()), `tooltip con nombre y atajo: "${tipText.trim()}"`);
-// las teclas de los atajos son planas: el mismo borde por los cuatro lados
-const keyLook = await page.evaluate(() => [...document.querySelectorAll('kbd')].map((k) => { const s = getComputedStyle(k); return [s.borderTopWidth, s.borderBottomWidth]; }).filter(([t, b]) => t !== b));
-ok(!keyLook.length, `teclas planas, sin canto (${JSON.stringify(keyLook)})`);
+// botones, listas y teclas son planos: el mismo borde arriba y abajo (sin canto)
+const keyLook = await page.evaluate(() => [...document.querySelectorAll('kbd, button, select')].map((k) => { const s = getComputedStyle(k); return [k.id || k.className || k.tagName, s.borderTopWidth, s.borderBottomWidth]; }).filter(([, t, b]) => t !== b));
+ok(!keyLook.length, `botones, listas y teclas planos, sin canto (${JSON.stringify(keyLook)})`);
+// los botones con texto (.btn) tienen el color de los de la barra
+const btnLook = await page.evaluate(() => {
+  const bg = (sel) => { const el = document.querySelector(sel); return el && getComputedStyle(el).backgroundColor; };
+  return { btn: bg('#draw-undo'), key: bg('#toolbar .tb-group > button:not([aria-pressed="true"])') };
+});
+ok(btnLook.btn && btnLook.btn === btnLook.key, `los botones con texto son como los de la barra (${JSON.stringify(btnLook)})`);
 await page.mouse.move(5, 400);
 await page.keyboard.press('r');
 ok((await page.getAttribute('#opt-grid', 'aria-pressed')) === 'false', 'la tecla R oculta la rejilla');

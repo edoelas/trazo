@@ -1065,7 +1065,7 @@ function hint(text, action) {
   if (text && action) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'hint-act';
+    b.className = 'btn btn-sm hint-act';
     b.textContent = action.label;
     b.addEventListener('click', () => {
       hint('');
@@ -2800,7 +2800,7 @@ function renderCons() {
   bar.hidden = currentTool !== 'constrain';
   const text = $('#cons-text');
   const acts = $('#cons-actions');
-  const btn = (label, act) => `<button type="button" data-cons="${act}">${label}</button>`;
+  const btn = (label, act) => `<button type="button" class="btn" data-cons="${act}">${label}</button>`;
   let overlay = null;
   if (!bar.hidden && lastRun) {
     const names = cons.picks.map((p) => escapeHtml(pickLabel(p, lastRun)));
