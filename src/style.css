@@ -47,6 +47,13 @@
   --font: 12.5px;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ico-size: 18px;
+  /* escala de letra e iconos: todo sale de --font e --ico-size, y crece con
+     «Texto e iconos grandes» */
+  --fs-sm: calc(var(--font) * 0.85); /* secundario: chips, descripciones, versalitas */
+  --fs-md: var(--font);
+  --fs-lg: calc(var(--font) * 1.25); /* títulos */
+  --ico-sm: calc(var(--ico-size) - 4px); /* cabeceras, pestañas, árbol, avisos */
+  --ico-xs: calc(var(--ico-size) - 8px); /* flechas y candaditos */
   --btn: 32px;
   --ctl-h: 24px; /* alto de los campos */
   --border-w: 1px;
@@ -339,7 +346,7 @@ select:disabled {
   border: var(--border-w) solid var(--edge);
   border-radius: var(--r-chip);
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -565,8 +572,8 @@ header::-webkit-scrollbar {
   color: var(--text);
 }
 .tb-more .ico {
-  width: 10px;
-  height: 10px;
+  width: var(--ico-xs);
+  height: var(--ico-xs);
 }
 /* en la barra de actividad, en vertical */
 #activity .tb-group {
@@ -585,7 +592,7 @@ header::-webkit-scrollbar {
   border-radius: var(--r-chip);
   background: var(--ink);
   color: var(--panel);
-  font-size: var(--font);
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 #tip[hidden] {
@@ -701,7 +708,7 @@ main.no-side > #split-details {
 }
 /* nombre en versalitas, con un cuadradito del color del panel */
 .pane-title {
-  font-size: 0.8em;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -784,7 +791,7 @@ main.no-side > #split-details {
   padding: 4px 10px;
   background: var(--panel);
   color: var(--muted);
-  font-size: calc(var(--font) - 1px);
+  font-size: var(--fs-md);
   pointer-events: none;
 }
 #preview-bar[hidden] {
@@ -858,7 +865,7 @@ main.no-side > #split-details {
 
 #console {
   overflow: auto;
-  font: calc(var(--font) - 1px) / 1.5 var(--mono);
+  font: var(--fs-md) / 1.5 var(--mono);
   background: var(--field);
 }
 .log {
@@ -921,8 +928,8 @@ main.no-side > #split-details {
   min-width: 0;
 }
 .icon-btn.small .ico {
-  width: calc(var(--ico-size) - 4px);
-  height: calc(var(--ico-size) - 4px);
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 
 #inspector {
@@ -1003,8 +1010,8 @@ main.no-side > #split-details {
   color: var(--muted);
 }
 .tr-ico .ico {
-  width: calc(var(--ico-size) - 5px);
-  height: calc(var(--ico-size) - 5px);
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 .tr-row.group .tr-ico {
   color: var(--accent);
@@ -1015,9 +1022,6 @@ main.no-side > #split-details {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tr-row.group .tr-label {
-  font-size: calc(var(--font) - 1px);
-}
 .tr-detail {
   color: var(--muted);
 }
@@ -1026,7 +1030,7 @@ main.no-side > #split-details {
 }
 .tr-line {
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   min-width: 2.2em;
   text-align: right;
@@ -1053,7 +1057,7 @@ body.help-window {
   overflow: auto;
 }
 body.help-window .help-window-title {
-  font-size: calc(var(--font) + 4px);
+  font-size: var(--fs-lg);
   margin: 16px auto 4px;
   padding: 0 12px;
   max-width: 760px;
@@ -1080,10 +1084,6 @@ body.help-window .pane-body {
 .pane-note {
   margin: 10px 0 0;
 }
-.pane-body code,
-.pane-body pre {
-  font-size: 0.95em;
-}
 .pane-body code {
   color: var(--code);
 }
@@ -1097,7 +1097,7 @@ kbd {
   border-radius: var(--r-chip);
   background: var(--panel-2);
   color: var(--text);
-  font: 0.9em / 1.45 var(--mono);
+  font: var(--fs-sm) / 1.45 var(--mono);
   text-align: center;
 }
 
@@ -1106,7 +1106,7 @@ kbd {
 .ref-group h3 {
   margin: 18px 0 2px;
   color: var(--muted);
-  font-size: 0.82em;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1129,7 +1129,7 @@ kbd {
   margin: 20px 0 0;
   padding-bottom: 4px;
   border-bottom: var(--border-w) solid var(--line);
-  font-size: 1.1em;
+  font-size: var(--fs-lg);
 }
 .ref-note {
   margin: 6px 0 0;
@@ -1145,7 +1145,6 @@ kbd {
   margin: 2px 0 0;
 }
 .ref-sig {
-  font-size: 1em;
   color: var(--text) !important;
 }
 .ref-sig b {
@@ -1163,7 +1162,7 @@ kbd {
   white-space: pre-wrap;
 }
 .ref-handles {
-  font-size: 0.92em;
+  font-size: var(--fs-sm);
 }
 /* al buscar, sin notas: solo lo que coincide */
 #help-body.filtered .ref-note {
@@ -1224,8 +1223,8 @@ kbd {
 }
 .menu-item > .ico {
   grid-area: ico;
-  width: 20px;
-  height: 20px;
+  width: var(--ico-size);
+  height: var(--ico-size);
   margin-right: 10px;
   color: var(--text); /* bicolor: la forma en el color del texto, los puntos en acento */
 }
@@ -1236,7 +1235,7 @@ kbd {
 .menu-item > span {
   grid-area: desc;
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--fs-sm);
 }
 .menu-item > kbd {
   grid-area: key;
@@ -1246,7 +1245,7 @@ kbd {
 .menu-label {
   padding: 8px 10px 3px;
   color: var(--muted);
-  font-size: 0.8em;
+  font-size: var(--fs-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1291,8 +1290,8 @@ kbd {
 }
 .tb-config-item .ico {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
   color: var(--muted);
 }
 .tb-config-item span {
@@ -1406,7 +1405,7 @@ dialog::backdrop {
 }
 .help-head h2 {
   margin: 0;
-  font-size: 1.3em;
+  font-size: var(--fs-lg);
 }
 
 .settings {
@@ -1457,7 +1456,7 @@ dialog::backdrop {
 }
 .settings .note {
   margin: 4px 0 0;
-  font-size: 0.92em;
+  font-size: var(--fs-sm);
 }
 
 
@@ -1644,7 +1643,7 @@ dialog::backdrop {
     border-radius: 0;
     background: none;
     color: var(--muted);
-    font-size: 0.85em;
+    font-size: var(--fs-sm);
   }
   #mobile-tabs button[aria-pressed='true'] {
     color: var(--text);
@@ -1663,7 +1662,7 @@ dialog::backdrop {
 
   footer {
     padding: 2px 8px;
-    font-size: 0.85em;
+    font-size: var(--fs-sm);
     min-width: 0;
   }
   footer > span {
@@ -1734,7 +1733,6 @@ dialog::backdrop {
   flex-direction: column;
   gap: 6px;
   padding: 6px 0;
-  font-size: calc(var(--font) - 1px);
   line-height: 1.2;
 }
 .insp-row {
@@ -1882,8 +1880,8 @@ label.insp-row {
   cursor: help;
 }
 .insp-lock .ico {
-  width: 14px;
-  height: 14px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 .insp-lock[aria-expanded='true'] {
   color: var(--warn);
@@ -1908,8 +1906,8 @@ label.insp-row {
 }
 .insp-note .ico {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
   margin-top: 1px;
   color: var(--muted);
 }
@@ -1969,7 +1967,7 @@ label.insp-row {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.82em;
+  font-size: var(--fs-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1981,8 +1979,8 @@ label.insp-row {
   color: var(--text);
 }
 .insp-sec-t .ico {
-  width: 12px;
-  height: 12px;
+  width: var(--ico-xs);
+  height: var(--ico-xs);
   flex: none;
   transition: transform 0.15s ease-in-out;
 }
@@ -2004,7 +2002,7 @@ label.insp-row {
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.88em;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .insp-sec-link:hover {
@@ -2064,7 +2062,7 @@ label.insp-row {
   cursor: pointer;
 }
 .prop-hex {
-  font-size: 0.9em;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 .prop-color.off {
@@ -2093,7 +2091,6 @@ label.insp-row {
 }
 .insp-scope i {
   font-style: normal;
-  font-size: 1.1em;
   line-height: 1;
 }
 .insp-scope b {
@@ -2101,8 +2098,8 @@ label.insp-row {
   color: var(--text);
 }
 .insp-scope .ico {
-  width: 12px;
-  height: 12px;
+  width: var(--ico-xs);
+  height: var(--ico-xs);
 }
 .insp-scope.two {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -2122,12 +2119,12 @@ label.insp-row {
   align-self: flex-start;
 }
 .opts svg {
-  width: 18px;
-  height: 18px;
+  width: var(--ico-size);
+  height: var(--ico-size);
 }
 .opts-dash svg {
-  width: 20px;
-  height: 10px;
+  width: calc(var(--ico-size) + 2px);
+  height: calc(var(--ico-size) / 2 + 1px);
 }
 .prop-on:disabled {
   cursor: not-allowed;
@@ -2208,7 +2205,7 @@ label.insp-row {
 #style-pop .sp-where {
   margin: 0 0 8px;
   color: var(--muted);
-  font-size: 0.9em;
+  font-size: var(--fs-sm);
 }
 #style-pop .sp-body {
   min-width: 0;
@@ -2219,7 +2216,7 @@ label.insp-row {
 #style-pop .sp-help {
   margin: 0;
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 #style-pop code {
@@ -2250,7 +2247,7 @@ label.insp-row {
   min-width: 0;
   overflow: hidden;
   color: var(--code);
-  font-size: 0.85em;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -2271,7 +2268,6 @@ label.insp-row {
   flex: 1;
   padding: 0 10px;
   text-align: right;
-  font-size: 12px;
 }
 #work-head > .pane-info::before {
   content: none;
@@ -2316,7 +2312,6 @@ label.insp-row {
   border-radius: var(--r-key) var(--r-key) 0 0;
   background: var(--panel-2);
   color: var(--muted);
-  font-size: 0.95em;
   cursor: pointer;
   user-select: none;
 }
@@ -2326,8 +2321,8 @@ label.insp-row {
   opacity: 0.7;
 }
 .doc-tab .dt-ico .ico {
-  width: 14px;
-  height: 14px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 @media (hover: hover) {
   .doc-tab:not(.cur):hover {
@@ -2380,8 +2375,8 @@ label.insp-row {
   opacity: 0.35;
 }
 .dt-close .ico {
-  width: 13px;
-  height: 13px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 .doc-tab.cur .dt-close,
 .doc-tab:hover .dt-close,
@@ -2394,8 +2389,8 @@ label.insp-row {
 }
 /* nuevo dibujo y qué se ve: botoneras (.tb-group), del alto de la cabecera */
 #work-head .tb-group .ico {
-  width: 16px;
-  height: 16px;
+  width: var(--ico-sm);
+  height: var(--ico-sm);
 }
 #doc-new-group {
   margin-left: 6px;

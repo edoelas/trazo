@@ -305,6 +305,12 @@ Chips y avisos: hecho. `.chip` (`.tr-tag`, `.tr-count`) y `.chip-btn` (`.insp-sc
 `.pane-note`, `.ref-note`, `.ref-handles`, `.help-tip` y las notas de Ajustes. Cada sitio conserva su clase solo
 para el margen o la colocación.
 
+Escala de letra e iconos: hecho. De 19 tamaños de letra quedan tres (`--fs-sm` = 0,85 × `--font`, `--fs-md`,
+`--fs-lg` = 1,25 ×), más el de 16 px que necesita el campo oculto del editor en iOS. Detalles, la consola y el árbol,
+que iban 1 px por debajo, pasan al normal. De 10 tamaños de icono quedan tres (`--ico-size`, `--ico-sm` = −4 px,
+`--ico-xs` = −8 px). Todo sale de `--font` e `--ico-size`, que cambian con «Texto e iconos grandes»; antes los
+12 px de la cabecera y los iconos fijos no crecían.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

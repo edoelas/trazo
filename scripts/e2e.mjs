@@ -536,6 +536,20 @@ const fieldLook = await page.evaluate(() => {
   return { h, odd };
 });
 ok(fieldLook.h && !fieldLook.odd.length, `los campos tienen todos el mismo alto (${JSON.stringify(fieldLook)})`);
+// letra e iconos salen de una escala: con «grandes», crece todo (también lo pequeño)
+const scaleLook = await page.evaluate(() => {
+  const root = document.documentElement;
+  const px = (sel, prop) => { const el = document.querySelector(sel); return el ? parseFloat(getComputedStyle(el)[prop]) : NaN; };
+  const read = () => [px('footer', 'fontSize'), px('#work-head > .pane-info', 'fontSize'), px('.pane-title', 'fontSize'), px('.doc-tab', 'fontSize'), px('.doc-tab .dt-ico .ico', 'width')];
+  const before = root.dataset.size;
+  const small = read();
+  root.dataset.size = 'large';
+  const big = read();
+  if (before === undefined) delete root.dataset.size;
+  else root.dataset.size = before;
+  return { small, big, grows: small.every((v, i) => v > 0 && big[i] > v) };
+});
+ok(scaleLook.grows, `con texto grande crece todo, también lo pequeño (${JSON.stringify(scaleLook)})`);
 await page.mouse.move(5, 400);
 await page.keyboard.press('r');
 ok((await page.getAttribute('#opt-grid', 'aria-pressed')) === 'false', 'la tecla R oculta la rejilla');

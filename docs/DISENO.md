@@ -549,7 +549,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   suave, y el elegido, como un botón pulsado. Las piezas pequeñas también
   son una sola cada una: `.chip` para contadores y etiquetas (`.chip-btn`
   si se puede pulsar, como «objeto 1»), `.callout` para un aviso en caja
-  con raya a la izquierda y `.note` para el texto de apoyo en gris. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
+  con raya a la izquierda y `.note` para el texto de apoyo en gris. La letra
+  tiene tres tamaños (`--fs-sm`, `--fs-md`, `--fs-lg`) y los iconos tres
+  (`--ico-size`, `--ico-sm`, `--ico-xs`), todos calculados a partir del
+  tamaño base, así que «Texto e iconos grandes» lo agranda todo. No se usan
+  tamaños sueltos en píxeles. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
   fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
   sombras en ningún sitio: lo que flota (menús, ventanitas,
   diálogos, barras del visor) se distingue por su marco de tinta. Los colores
