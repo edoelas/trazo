@@ -23,7 +23,7 @@ escrita encima de ellas (ver más abajo).
 
 | Grupo | Órdenes |
 |---|---|
-| Documento | `size(ancho, alto)`, `background(color)` |
+| Documento | `size(ancho, alto)`, `background(color)`, `options({ margin, dimScale, pngScale })` |
 | Estilo (`null`: ninguno) | `fill(color)`, `stroke(color)`, `strokeWidth(n)`, `dash(patrón)`, `lineCap(extremo)`, `lineJoin(esquina)`, `strokeAlign(posición)` (ver [Líneas](#líneas)), `construction(activa)` (ver [Geometría de construcción](#geometría-de-construcción)) |
 | Estado y transformación | `push()`, `pop()`, `translate(x, y)`, `rotate(grados)`, `scale(sx, sy)` |
 | Puntos | `point(x, y)`: punto con nombre que se puede arrastrar |
@@ -710,8 +710,10 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   sin rejilla, reglas, cotas del visor, construcción, tiradores ni selección
   (las cotas imprimibles, con su estilo de plano). Arriba, una franja con lo
   útil: el nombre, el tamaño del lienzo, los píxeles del PNG con la escala
-  elegida, si el tamaño es fijo (`size()`) o automático (con su margen) y
-  cuántos objetos se salen del lienzo. Mientras dura no se edita en el visor:
+  elegida, si el tamaño es fijo (`size()`) o automático (con su margen),
+  cuántos objetos se salen del lienzo y qué opciones salen de Ajustes en vez
+  del código (margen, cotas, escala del PNG; solo las que cambian ese dibujo):
+  «Escribir en el código» las fija en `options({ … })`. Mientras dura no se edita en el visor:
   arrastrar mueve la vista. Otra vez Mayús+P (o cambiar una opción de la
   vista, o elegir una herramienta de dibujo) vuelve a la vista de antes, con
   las mismas opciones.
@@ -780,7 +782,11 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.
-- **Exportar a PNG** (1×, 2×, 4×, en Ajustes).
+- **Exportar a PNG** (1×, 2×, 4×, en Ajustes, o la de `options({ pngScale })`).
+- **El mismo código, la misma imagen.** Lo que cambia la imagen y no es del
+  dibujo (margen, tamaño de las cotas imprimibles, escala del PNG) se puede
+  fijar en el código con `options({ margin: 10, dimScale: 1.5, pngScale: 2 })`;
+  lo que no se fija sale de Ajustes.
 - **Sin `size()`** el lienzo ocupa todo el visor y el PNG se ajusta a lo
   dibujado más un margen configurable en Ajustes (la zona se ve con un borde
   discontinuo). **Fondo blanco** por defecto.

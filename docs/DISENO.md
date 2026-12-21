@@ -40,6 +40,18 @@ ninguno de los dos en el futuro.
    línea, desaparece todo lo que dependía de ella. Lo que se ve es siempre lo
    que el código produce al ejecutarse.
 
+   **El mismo código da la misma imagen.** [Vigente] Lo que cambia la imagen
+   exportada se puede escribir en el código: `options({ margin, dimScale,
+   pngScale })`. Lo que el código no dice sale de Ajustes, y entonces otro
+   navegador puede sacar otra imagen; la previsualización avisa de esas
+   opciones (solo las que cambian ese dibujo: el margen sin `size()`, las
+   cotas si hay imprimibles, la escala del PNG) y «Escribir en el código» las
+   fija. Todo ajuste nuevo que cambie la imagen debe poder escribirse ahí.
+   Descartado: valores fijos cuando el código no dice nada (Ajustes dejaría
+   de servir para estas opciones), una función por ajuste (`margin()`,
+   `pngScale()`…, más nombres para lo mismo) y opciones de `size()` (el
+   margen solo tiene sentido sin `size()`).
+
    **Las líneas nuevas van donde está el cursor.** [Vigente] Las acciones del
    visor (formas, componentes, Relleno y Trazo, restricciones, guías) sirven
    para escribir código más deprisa, así que escriben donde está el cursor:

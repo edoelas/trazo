@@ -739,6 +739,23 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     background(c) {
       record('background', { color: color(c, 'color') });
     },
+    options(o) {
+      if (o === undefined || o === null || typeof o !== 'object' || Array.isArray(o)) fail('options() espera un objeto, p. ej. options({ margin: 10, dimScale: 1.5, pngScale: 2 })');
+      const valid = ['margin', 'dimScale', 'pngScale'];
+      for (const k of Object.keys(o)) if (!valid.includes(k)) fail(`options(): opción desconocida «${k}» (válidas: ${valid.join(', ')})`);
+      const out = {};
+      if ('margin' in o) {
+        num(o.margin, 'margin');
+        if (o.margin < 0) fail(`margin no puede ser negativo (recibido: ${o.margin})`);
+        out.margin = o.margin;
+      }
+      if ('dimScale' in o) out.dimScale = positive(o.dimScale, 'dimScale');
+      if ('pngScale' in o) {
+        out.pngScale = positive(o.pngScale, 'pngScale');
+        if (o.pngScale > 16) fail(`pngScale no puede pasar de 16 (recibido: ${o.pngScale})`);
+      }
+      record('options', out);
+    },
 
     // Estado de estilo (null: sin relleno / sin línea)
     fill(c) {

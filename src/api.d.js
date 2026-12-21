@@ -142,6 +142,15 @@ interface TextLayout {
 declare function size(ancho: number, alto: number): void;
 /** Rellena todo el documento con un color. */
 declare function background(color: Color): void;
+/**
+ * Opciones que cambian la imagen exportada. Lo que no se escribe sale de
+ * Ajustes (y puede cambiar en otro navegador): escríbelas para que el dibujo
+ * salga siempre igual. margin: margen alrededor del contenido sin size();
+ * dimScale: tamaño de las cotas imprimibles sobre el automático (1 = 100 %);
+ * pngScale: escala del PNG (2 = el doble de píxeles).
+ * @example options({ margin: 10, dimScale: 1.5, pngScale: 2 });
+ */
+declare function options(opciones: { margin?: number, dimScale?: number, pngScale?: number }): void;
 
 // ## Estilo
 // Afecta a los trazos que vienen después. null: ninguno.

@@ -1373,6 +1373,17 @@ await page.waitForTimeout(100);
   await page.waitForTimeout(200);
   const v1 = await page.evaluate(() => window.__trazo.viewer.view);
   ok((await code()) === before && Math.abs(v1.ox - v0.ox - 60) < 1, 'no se edita: arrastrar sobre una figura mueve la vista');
+  // lo que sale de Ajustes (puede cambiar en otro navegador) se avisa y, con un clic, se escribe en el código
+  // con size() y sin cotas imprimibles, el margen y las cotas no cambian nada: solo la escala del PNG
+  ok(bar.includes('escala del PNG: de Ajustes') && !bar.includes('margen, ') && !bar.includes('cotas, ') && (await page.isVisible('#preview-bar .pv-write')), 'avisa de las opciones que salen de Ajustes');
+  await page.click('#preview-bar .pv-write');
+  await settle();
+  await page.waitForTimeout(100);
+  {
+    const src = await code();
+    const bar2 = await page.textContent('#preview-bar');
+    ok(/^options\(\{ pngScale: \d \}\);\nsize\(400, 250\);/.test(src) && !bar2.includes('de Ajustes') && !(await page.$('#preview-bar .pv-write')) && (await page.isVisible('#preview-bar')), `«Escribir en el código» fija las opciones en options() (${src.split('\n')[0]} · ${bar2})`);
+  }
   await page.keyboard.press('Shift+P');
   await page.waitForTimeout(200);
   ok(!(await page.isVisible('#preview-bar')) && (await page.getAttribute('#opt-grid', 'aria-pressed')) === gridBefore && (await page.evaluate(() => window.__trazo.viewer.rulerSize() > 0)), 'otra vez Mayús+P: vuelven las reglas y las opciones de antes');

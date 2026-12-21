@@ -116,12 +116,15 @@ export function printDimLayout(dm, k = 1) {
 
 /**
  * Pone en run.scene.printDims las cotas imprimibles y, si el documento es de
- * tamaño automático, lo agranda para que quepan (con el mismo margen). factor:
- * el tamaño de Ajustes sobre el automático (1 = 100 %).
+ * tamaño automático, lo agranda para que quepan (con el mismo margen). margin y
+ * factor (el tamaño sobre el automático, 1 = 100 %) son los de Ajustes: si el
+ * código llamó a options(), mandan los suyos.
  */
 export function attachPrintDims(run, margin, factor = 1) {
   const scene = run.scene;
   if (!scene) return;
+  margin = scene.options?.margin ?? margin;
+  factor = scene.options?.dimScale ?? factor;
   scene.printDims = [];
   if (!run.sketch || !(run.sketch.constraints || []).some((c) => c.print)) return;
   const k = printDimScale(scene, factor);

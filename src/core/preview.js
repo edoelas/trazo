@@ -24,9 +24,10 @@ export function outsideCount(scene) {
 /**
  * Las piezas de la franja, en orden: [{ k, text, warn? }].
  * @param {object|null} scene
- * @param {{ name: string, scale: number, margin: number }} o
+ * @param {{ name: string, scale: number, margin: number, fromSettings?: string[] }} o
+ *   fromSettings: las opciones de options() que el código no escribe (salen de Ajustes)
  */
-export function previewInfo(scene, { name, scale, margin }) {
+export function previewInfo(scene, { name, scale, margin, fromSettings = [] }) {
   const out = [{ k: 'name', text: name }];
   if (!scene) return [...out, { k: 'none', text: 'sin dibujo: el código no llegó a terminar', warn: true }];
   const B = scene.bounds;
@@ -35,5 +36,6 @@ export function previewInfo(scene, { name, scale, margin }) {
   out.push({ k: 'mode', text: scene.autoSize ? `tamaño automático: el contenido + ${fmt(margin)} de margen` : 'tamaño fijo, de size()' });
   const n = outsideCount(scene);
   if (n) out.push({ k: 'outside', text: n === 1 ? '1 objeto se sale del lienzo' : `${n} objetos se salen del lienzo`, warn: true });
+  if (fromSettings.length) out.push({ k: 'settings', text: `${fromSettings.join(', ')}: de Ajustes, en otro navegador pueden cambiar`, warn: true });
   return out;
 }

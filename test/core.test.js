@@ -85,7 +85,7 @@ describe('núcleo mínimo', () => {
   it('solo expone las órdenes básicas', () => {
     const names = createRuntime({ fonts: FONTS }).names.filter((n) => !n.startsWith('__') && n !== 'console' && n !== 'Math');
     expect(names.sort()).toEqual(
-      ['background', 'begin', 'close', 'construction', 'curveTo', 'dash', 'end', 'exclude', 'fill', 'font', 'intersection', 'keepAngle', 'keepCoincident', 'keepConcentric', 'keepDistance', 'keepEqual', 'keepHorizontal', 'keepMidpoint', 'keepOnCircle', 'keepOnLine', 'keepParallel', 'keepPerpendicular', 'keepSymmetric', 'keepTangent', 'keepVertical', 'lineCap', 'lineJoin', 'lineTo', 'measureAngle', 'measureDistance', 'measureText', 'point', 'pop', 'push', 'rotate', 'scale', 'size', 'stroke', 'strokeAlign', 'strokeWidth', 'subtract', 'textBox', 'translate', 'union'].sort(),
+      ['background', 'begin', 'close', 'construction', 'curveTo', 'dash', 'end', 'exclude', 'fill', 'font', 'intersection', 'keepAngle', 'keepCoincident', 'keepConcentric', 'keepDistance', 'keepEqual', 'keepHorizontal', 'keepMidpoint', 'keepOnCircle', 'keepOnLine', 'keepParallel', 'keepPerpendicular', 'keepSymmetric', 'keepTangent', 'keepVertical', 'lineCap', 'lineJoin', 'lineTo', 'measureAngle', 'measureDistance', 'measureText', 'options', 'point', 'pop', 'push', 'rotate', 'scale', 'size', 'stroke', 'strokeAlign', 'strokeWidth', 'subtract', 'textBox', 'translate', 'union'].sort(),
     );
   });
 });

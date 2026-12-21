@@ -58,6 +58,7 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
     byId: new Map(),
     autoSize: true,
     background: DEFAULT_BACKGROUND, // fondo si el código no llama a background()
+    options: {}, // lo que escribió options() (margin, dimScale, pngScale); lo demás sale de Ajustes
   };
 
   let st = {
@@ -115,6 +116,9 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   for (const e of trace) {
     const d = e.data;
     switch (e.op) {
+      case 'options':
+        Object.assign(scene.options, d);
+        break;
       case 'size':
         scene.width = d.w;
         scene.height = d.h;
@@ -285,7 +289,7 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   // Documento: el de size() o, por defecto, el contenido más un margen
   if (scene.autoSize) {
     const b = contentBounds(scene.items);
-    scene.bounds = b ? documentBounds(b, margin) : { x: 0, y: 0, w: DEFAULT_SIZE.w, h: DEFAULT_SIZE.h };
+    scene.bounds = b ? documentBounds(b, scene.options.margin ?? margin) : { x: 0, y: 0, w: DEFAULT_SIZE.w, h: DEFAULT_SIZE.h };
   } else {
     scene.bounds = { x: 0, y: 0, w: scene.width, h: scene.height };
   }

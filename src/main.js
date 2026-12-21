@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { escapeHtml } from './html.js';
 import { siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
 import { previewInfo } from './core/preview.js';
+import { resolveOptions, unsetOptions, optionsEdits } from './core/options.js';
 import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
@@ -1382,14 +1383,44 @@ function setPreview(on) {
 function updatePreviewBar() {
   if (!previewOn) return;
   const bar = $('#preview-bar');
+  const scene = lastRun?.scene ?? null;
+  const opts = resolveOptions(scene, settings);
+  const fromSettings = unsetOptions(scene, settings);
   bar.replaceChildren(
-    ...previewInfo(lastRun?.scene ?? null, { name: docName(), scale: settings.scale, margin: settings.margin }).map((p) => {
+    ...previewInfo(scene, { name: docName(), scale: opts.pngScale.value, margin: opts.margin.value, fromSettings: fromSettings.map((o) => o.label) }).map((p) => {
       const el = document.createElement('span');
       el.className = `pv-${p.k}${p.warn ? ' pv-warn' : ''}`;
       el.textContent = p.text;
       return el;
     }),
   );
+  // lo que sale de Ajustes, al código: así el dibujo sale igual en cualquier sitio
+  if (scene && fromSettings.length) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-sm pv-write';
+    b.textContent = 'Escribir en el código';
+    b.title = `Escribe options({ … }) con ${fromSettings.map((o) => o.label).join(', ')} de Ajustes`;
+    b.addEventListener('click', writeOptionsToCode);
+    bar.append(b);
+  }
+}
+
+/** Escribe en options({ … }) los valores que hoy salen de Ajustes. */
+function writeOptionsToCode() {
+  const values = {};
+  for (const o of unsetOptions(lastRun?.scene ?? null, settings)) values[o.key] = o.value;
+  const code = model.getValue();
+  const ast = lastRun && lastRun.version === model.getVersionId() ? lastRun.ast : null;
+  try {
+    const edits = optionsEdits(ast, code, values);
+    editor.pushUndoStop();
+    applyEdits(edits);
+    editor.pushUndoStop();
+  } catch (e) {
+    if (e instanceof EditNotPossible) setStatus(e.message, true);
+    else throw e;
+  }
 }
 
 const toggleSetting = (key) => () => {
@@ -2348,7 +2379,7 @@ async function exportImage() {
   const exporter = exporters[0]; // de momento solo PNG
   if (!lastRun?.scene) return;
   try {
-    const blob = await exporter.export(lastRun.scene, { scale: settings.scale });
+    const blob = await exporter.export(lastRun.scene, { scale: resolveOptions(lastRun.scene, settings).pngScale.value });
     await saveFile(blob, `trazo.${exporter.extension}`);
   } catch (e) {
     setStatus(`No se pudo exportar: ${e.message}`, true);

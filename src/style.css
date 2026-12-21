@@ -870,6 +870,9 @@ main.no-side > #split-details {
 #preview-bar .pv-warn {
   color: var(--warn);
 }
+#preview-bar .pv-write {
+  pointer-events: auto;
+}
 
 /* barra de actividad: un bloque con los paneles del lateral y otro con la ayuda */
 #activity {

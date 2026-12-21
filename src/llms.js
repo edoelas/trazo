@@ -28,6 +28,9 @@ const RULES = `## Reglas para escribir un dibujo
   la derecha, y hacia abajo. Los ángulos van en grados, en sentido horario.
 - **Documento:** \`size(ancho, alto)\` fija el lienzo; sin \`size()\` se ajusta a lo
   dibujado más un margen. \`background(color)\` lo rellena.
+  \`options({ margin, dimScale, pngScale })\` fija lo que si no saldría de los Ajustes
+  de cada navegador (margen sin \`size()\`, tamaño de las cotas imprimibles, escala
+  del PNG): escríbelo para que el dibujo salga igual en cualquier sitio.
 - **Estilo:** las órdenes globales (\`fill\`, \`stroke\`, \`strokeWidth\`, \`dash\`…)
   afectan a lo que se dibuje después; \`push()\` / \`pop()\` las guardan y
   recuperan. Las funciones que dibujan aceptan un estilo propio como último
