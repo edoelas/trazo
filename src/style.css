@@ -2689,8 +2689,8 @@ label.insp-row {
 /* nuevo dibujo y qué se ve: bloques de botones como los de la barra */
 #doc-new {
   flex: 0 0 auto;
-  /* mismo tamaño que un botón del selector, con su borde */
-  width: 32px;
+  /* cuadrado, del mismo tamaño que un botón del selector con su borde */
+  width: var(--wh-h);
   height: var(--wh-h);
   margin-left: 6px;
   border: 1px solid var(--key-side);
@@ -2732,7 +2732,7 @@ label.insp-row {
 #work-mode button {
   display: grid;
   place-items: center;
-  width: 30px;
+  width: calc(var(--wh-h) - 2px); /* cuadrados */
   height: calc(var(--wh-h) - 2px);
   padding: 0;
   border: 0;
