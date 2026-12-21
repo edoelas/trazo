@@ -21,12 +21,10 @@
   --line: #d9d5cc; /* separaciones dentro de un panel */
   --edge: #aaa498; /* bordes de campos y fichas */
   /* teclas */
-  --key-down: #e3ded3; /* cara de una tecla abajo */
-  --key-shade: color-mix(in srgb, var(--key-side) 60%, var(--key)); /* canto de la tecla */
+  --key-down: #e3ded3; /* botón pulsado o puesto */
   --key: #fcfbf8;
   --key-hover: #ffffff;
   --key-side: #a29b8d; /* borde y canto */
-  --key-travel: 2px; /* cuánto baja al pulsarla */
   /* texto */
   --text: #2f2b27;
   --muted: #827c73;
@@ -87,8 +85,7 @@
   --ink: #0c0b0a;
   --line: #433f39;
   --edge: #5c564e;
-  --key-down: #2b2824; /* cara de una tecla abajo */
-  --key-shade: color-mix(in srgb, var(--key-side) 60%, var(--key)); /* canto de la tecla */
+  --key-down: #2b2824; /* botón pulsado o puesto */
   --key: #3a3631;
   --key-hover: #433e38;
   --key-side: #15130f;
@@ -153,8 +150,7 @@
   --shadow: none;
   --border-w: 2px;
   --mid-w: 2px;
-  --key-down: #003a42; /* cara de una tecla abajo */
-  --key-shade: color-mix(in srgb, var(--key-side) 60%, var(--key)); /* canto de la tecla */
+  --key-down: #003a42; /* botón pulsado o puesto */
   --key: #000000;
   --key-hover: #1a1a1a;
   --key-side: #ffffff;
@@ -193,8 +189,7 @@
   --accent: #0000c8;
   --on-bg: #d6dcff;
   --on-text: #000000;
-  --key-down: #d6dcff; /* cara de una tecla abajo */
-  --key-shade: color-mix(in srgb, var(--key-side) 60%, var(--key)); /* canto de la tecla */
+  --key-down: #d6dcff; /* botón pulsado o puesto */
   --key: #ffffff;
   --key-hover: #eeeeee;
   --key-side: #000000;
@@ -341,13 +336,11 @@ header {
   color: var(--primary);
   font-weight: inherit;
 }
-/* Botones de la barra: cada grupo es un bloque de teclas pegadas, todas
-   iguales y del mismo color, sin líneas entre ellas. Cada tecla tiene un canto
-   fino abajo; al pulsarla baja unos píxeles: el icono baja, el canto adelgaza
-   y la cara se oscurece un poco.
-   Las que se quedan puestas (herramienta elegida, rejilla, imán, el panel
-   abierto) se quedan abajo. Un botón con desplegable es una sola tecla, sin
-   línea entre la forma y la flecha. La barra de actividad, igual en vertical.
+/* Botones de la barra: cada grupo es un bloque de botones planos pegados,
+   todos iguales y del mismo color, sin líneas entre ellos. Pulsado, o puesto
+   (herramienta elegida, rejilla, imán, el panel abierto), se oscurece un poco;
+   no se mueve. Un botón con desplegable es uno solo, sin línea entre la forma
+   y la flecha. La barra de actividad, igual en vertical.
    Con #toolbar delante para ganar a los estilos generales de .icon-btn. */
 .tb-group {
   display: flex;
@@ -369,11 +362,11 @@ header {
   --key-face: var(--key);
   width: calc(var(--btn) - 2px);
   height: var(--btn);
-  padding: 0 0 var(--key-travel);
+  padding: 0;
   background: var(--key-face);
   border: 0;
   border-radius: 0;
-  box-shadow: inset 0 calc(-1 * var(--key-travel)) 0 var(--key-shade);
+  box-shadow: none;
 }
 #toolbar .tb-group > .tb-split {
   display: flex;
@@ -389,7 +382,7 @@ header {
     --key-face: var(--key-hover);
   }
 }
-/* abajo: mientras se pulsa, o puesta */
+/* pulsado o puesto: algo más oscuro */
 #toolbar .tb-group > .icon-btn:active,
 #toolbar .tb-group > .tb-split:active,
 #activity .icon-btn:active,
@@ -397,8 +390,6 @@ header {
 #toolbar .tb-group > .tb-split:has(> .icon-btn[aria-pressed='true']),
 #activity .icon-btn[aria-pressed='true'] {
   --key-face: var(--key-down);
-  padding: var(--key-travel) 0 0;
-  box-shadow: inset 0 -1px 0 var(--key-shade);
 }
 #toolbar .tb-group .icon-btn[aria-pressed='true'] .ico,
 #activity .icon-btn[aria-pressed='true'] .ico {

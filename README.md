@@ -785,8 +785,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Barra de iconos** (Phosphor, un solo color) agrupada con separadores; al
   pasar el ratón se ve el nombre y el atajo de teclado.
 - **Apariencia**: estilo retro (papel claro y tinta, letra monoespaciada,
-  la barra como bloques de teclas pegadas que bajan al pulsarlas: las puestas
-  se quedan abajo);
+  la barra como bloques de botones planos pegados: los puestos, algo más
+  oscuros);
   tema según el sistema (por defecto),
   oscuro o claro, alto contraste y modo de texto e iconos grandes.
 - **Móvil**: en pantallas estrechas hay pestañas abajo (Código, Dibujo,

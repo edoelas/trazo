@@ -515,18 +515,16 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   tinta y sombra dura. Los colores y medidas son variables CSS al principio de
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
   panel, como en los escritorios antiguos (desperdicia espacio y confunde).
-- **Los botones de la barra son un bloque de teclas pegadas**, como las de una
-  pletina. Cada grupo es un bloque; sus teclas van juntas, sin líneas entre
-  ellas, y todas son iguales y del mismo color claro (también Ejecutar y
-  Exportar). Cada tecla tiene un canto fino abajo; al pulsarla baja unos
-  píxeles: el icono baja, el canto adelgaza y la cara se oscurece un poco, sin
-  degradados ni sombra arriba. Las teclas de un toque bajan solo
-  mientras se pulsan; las que se quedan puestas (la herramienta elegida,
-  rejilla, imán, el panel abierto en la barra de actividad) se quedan abajo.
-  Un botón con desplegable es una sola tecla, sin línea entre la forma y la
-  flecha. Descartado: una caja en relieve con botones planos dentro (un botón
-  dentro de otro no tiene sentido físico), cada botón como una tecla suelta
-  (demasiado ruido) y teclas de colores (amarillo, coral, verde) que distraen.
+- **Los botones de la barra van en bloques de botones planos pegados.** Cada
+  grupo es un bloque con un borde fino; sus botones van juntos, sin líneas
+  entre ellos, y todos son iguales y del mismo color claro (también Ejecutar y
+  Exportar). Pulsado, o puesto (la herramienta elegida, rejilla, imán, el
+  panel abierto en la barra de actividad), un botón se oscurece un poco; no
+  se mueve. Un botón con desplegable es uno solo, sin línea entre la forma y
+  la flecha. Descartado: teclas con canto que bajan al pulsarlas (se probó:
+  mucho detalle para poco), una caja en relieve con botones dentro (un botón
+  dentro de otro no tiene sentido físico), cada botón suelto (demasiado
+  ruido) y botones de colores (amarillo, coral, verde) que distraen.
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
