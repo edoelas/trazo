@@ -1687,6 +1687,11 @@ await page.waitForTimeout(100);
   await drag(50, 215, 70, 215);
   ok((await code()).includes('polygon([[20, 200], [80, 200], midpoint('), 'si un vértice se calcula, no se mueve');
   ok(/No se puede mover entera/.test(await page.textContent('#hint')), 'y se explica por qué');
+  // una coordenada calculada: se mueve solo por la otra y la barra de estado lo dice
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nfor (let i = 0; i < 2; i++) {\n  circle([100 + i * 150, 150], 40);\n}\n'));
+  await settle();
+  await drag(100, 150, 130, 180);
+  ok((await code()).includes('circle([100 + i * 150, 180], 40);') && /La x se calcula \(línea 3\): solo se mueve en vertical/.test(await page.textContent('#hint')), `con la x calculada, solo baja y lo avisa (${await page.textContent('#hint')})`);
 }
 
 // Selección múltiple: Mayús+clic, marco, Ctrl+A; mover, estilo y borrar a la vez

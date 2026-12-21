@@ -70,7 +70,13 @@ ninguno de los dos en el futuro.
    formato del usuario. Un gesto se deshace con un solo Ctrl+Z. Si un gesto no
    se puede traducir en una edición (el valor es calculado, está en un bucle,
    en la biblioteca…), **no se adivina**: se explica por qué y se dice dónde
-   cambiarlo.
+   cambiarlo. Un punto con una coordenada calculada y la otra escrita
+   (`circle([40 + i * 60, 60], 20)`) se arrastra, y la figura se mueve, solo
+   por la escrita, y la barra de estado lo dice («La x se calcula (línea 2):
+   solo se mueve en vertical»); si en una figura unos puntos solo van en
+   horizontal y otros en vertical, no se mueve entera (se deformaría).
+   Descartado: moverlo sin avisar (parece un fallo) y no dejar moverlo (un
+   eje sigue siendo útil).
 
 3. **Núcleo mínimo, todo lo demás en Trazo.** [Vigente] El núcleo tiene pocas
    órdenes (documento, estilo, transformaciones, `point`, trazos, texto). Todo

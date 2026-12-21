@@ -151,7 +151,8 @@ Cómo funciona:
   `-90+180/puntas` en `star`). Los números se ven como **rombos** y los puntos
   como círculos. Al arrastrarlos se reescribe el argumento que escribiste, también
   a través de tus funciones; si es un valor calculado, el tirador sale gris y
-  explica por qué. Mientras se ejecuta, se registran las llamadas del usuario a
+  explica por qué. Si solo una coordenada se calcula (`[40 + i * 60, 60]`),
+  el punto se mueve por la otra y la barra de estado lo avisa. Mientras se ejecuta, se registran las llamadas del usuario a
   estas funciones (argumentos y tramo de la traza que produjeron), aparte de la
   traza.
 - `STD_VERSION` en `src/std/index.js` numera la biblioteca: un cambio de

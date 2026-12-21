@@ -7,7 +7,8 @@
 //   - el código nuevo se ejecuta sin errores y con los mismos objetos;
 //   - el dibujo cambia como se pidió (el tirador acaba donde se soltó, el
 //     objeto se desplaza justo lo pedido sin cambiar de tamaño, el número de
-//     Detalles queda con el valor escrito…);
+//     Detalles queda con el valor escrito…). Con una coordenada calculada, solo
+//     por el otro eje, y entonces tiene que haber un aviso que lo diga;
 //   - las ediciones que se deshacen dejan el código como estaba;
 //   - si la edición no se puede hacer, lo dice con EditNotPossible (y un
 //     motivo), nunca con otro error.
@@ -19,7 +20,7 @@ import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene, contentBounds, apply } from '../src/core/scene.js';
-import { attachHandles, itemHandles, handleEdits, movablePoints, moveEdits, anchorEdits } from '../src/core/handles.js';
+import { attachHandles, itemHandles, handleEdits, movablePoints, moveEdits, anchorEdits, dragNote } from '../src/core/handles.js';
 import { constraintList } from '../src/core/sketch.js';
 import { EXAMPLES } from '../src/examples.js';
 import { applyEdits, EditNotPossible, setStyleLocal, constructionEdits, deleteItemEdits } from '../src/core/edits.js';
@@ -168,8 +169,11 @@ function checkProgram(name, code) {
       const r1 = rerun(bad, where, r0, applyEdits(code, edits));
       if (!r1) continue;
       const h1 = itemHandles(itemIn(r1), r1.scene).find((x) => x.key === h.key);
+      // con una coordenada calculada, avisa y solo se mueve por la otra
+      const note = dragNote(item0, h.key, r0);
+      const goal = note ? (/horizontal/.test(note) ? { x: p.x, y: h.y } : { x: h.x, y: p.y }) : p;
       if (!h1) bad.push(`${where}: el tirador desaparece`);
-      else if (h.kind === 'point' && !(close(h1.x, p.x) && close(h1.y, p.y))) bad.push(`${where}: acaba en ${fmtP(h1)}`);
+      else if (h.kind === 'point' && !(close(h1.x, goal.x) && close(h1.y, goal.y))) bad.push(`${where}: acaba en ${fmtP(h1)}${note ? ` (aviso: ${note})` : ''}`);
       else if (h.kind !== 'point' && Math.hypot(h1.x - p.x, h1.y - p.y) > Math.hypot(h.x - p.x, h.y - p.y) + 1e-6) bad.push(`${where}: se aleja del destino (${fmtP(h)} → ${fmtP(h1)})`);
     }
 
@@ -184,7 +188,9 @@ function checkProgram(name, code) {
         if (r1) {
           const m = item0.matrix;
           const o = apply(m, { x: 0, y: 0 });
-          const q = apply(m, d);
+          // con una coordenada calculada, solo por el otro eje (y con su aviso)
+          const q = apply(m, pts.axis === 'x' ? { x: d.x, y: 0 } : pts.axis === 'y' ? { x: 0, y: d.y } : d);
+          if (pts.axis && !pts.note) bad.push(`${tag} · mover: solo se mueve en un eje y no lo avisa`);
           const want = { x: q.x - o.x, y: q.y - o.y };
           const b0 = contentBounds([{ ...item0, construction: false }]);
           const b1 = contentBounds([{ ...itemIn(r1), construction: false }]);
@@ -344,14 +350,32 @@ describe('ediciones de ida y vuelta sobre dibujos variados', () => {
     });
   }
 
-  // FALLO CONOCIDO, pendiente de decidir (docs/DISENO.md, principio 2): un
-  // punto con una coordenada calculada y la otra escrita (circle([40 + i * 60,
-  // 60], 20)) se arrastra y se mueve entero solo por la escrita, sin avisar:
-  // se suelta en diagonal y la figura solo baja. it.fails: cuando se arregle
-  // (que avise, o que no se pueda), este test empezará a fallar y habrá que
-  // pasarlo arriba, con los demás.
-  it.fails('un punto con una coordenada calculada: arrastrarlo llega a donde se suelta', () => {
-    const { bad } = checkProgram('coordenada calculada', 'for (let i = 0; i < 2; i++) {\n  circle([40 + i * 60, 60], 20);\n}');
+  // docs/DISENO.md, principio 2: un punto con una coordenada calculada y la
+  // otra escrita se mueve solo por la escrita, y se avisa
+  it('un punto con una coordenada calculada: se mueve por la otra y lo avisa', () => {
+    const code = 'for (let i = 0; i < 2; i++) {\n  circle([40 + i * 60, 60], 20);\n}';
+    const { bad } = checkProgram('coordenada calculada', code);
     expect(bad).toEqual([]);
+    const r = exec(code);
+    const c = objects(r)[0];
+    expect(dragNote(c, 'h0', r)).toBe('La x se calcula (línea 2): solo se mueve en vertical');
+    const pts = movablePoints(c, r);
+    expect(pts.axis).toBe('y');
+    expect(pts.note).toBe('La x se calcula (línea 2): solo se mueve en vertical');
+    expect(applyEdits(code, moveEdits(c, pts, { x: 10, y: -4 }, r))).toBe(code.replace('60]', '56]'));
+    // sin coordenadas calculadas, ni aviso ni eje
+    const r2 = exec('circle([40, 60], 20);');
+    expect(dragNote(objects(r2)[0], 'h0', r2)).toBeNull();
+    expect(movablePoints(objects(r2)[0], r2).axis).toBeNull();
+  });
+
+  it('unos puntos solo en horizontal y otros solo en vertical: no se mueve entera (se deformaría)', () => {
+    const code = 'for (let i = 0; i < 2; i++) {\n  polygon([[10 + i * 50, 0], [40, 10 + i * 50], [60, 60]]);\n}';
+    const r = exec(code);
+    expect(r.error).toBeNull();
+    expect(() => movablePoints(objects(r)[0], r)).toThrow(/unos puntos solo se mueven en horizontal y otros solo en vertical/);
+    // cada vértice sí se arrastra, por su eje
+    expect(dragNote(objects(r)[0], 'h0.0', r)).toMatch(/solo se mueve en vertical/);
+    expect(dragNote(objects(r)[0], 'h0.1', r)).toMatch(/solo se mueve en horizontal/);
   });
 });

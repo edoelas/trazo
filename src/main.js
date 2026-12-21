@@ -15,7 +15,7 @@ import { exporters, download } from './export/index.js';
 import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
-import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits } from './core/handles.js';
+import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote } from './core/handles.js';
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
@@ -212,9 +212,18 @@ const viewer = new Viewer($('#viewer'), {
       return { ok: false, reason: 'Error interno: no se puede editar' };
     }
   },
-  dragStart() {
+  dragStart(h) {
     editor.pushUndoStop();
     dragging = true;
+    // una coordenada calculada: solo se mueve por la otra, y se dice
+    const item = h && lastRun?.scene?.byId.get(h.itemId);
+    let note = null;
+    try {
+      note = item ? dragNote(item, h.anchorIndex, lastRun) : null;
+    } catch (e) {
+      if (!(e instanceof EditNotPossible)) throw e;
+    }
+    if (note) hint(note);
   },
   drag(handle, local) {
     schedule((run) => {
@@ -251,7 +260,8 @@ const viewer = new Viewer($('#viewer'), {
       const it = lastRun.scene.byId.get(pa.id);
       return pa.pts.map((p) => apply(it.matrix, p));
     });
-    hint(`Moviendo${parts.length > 1 ? ` ${parts.length} objetos` : ''}: Alt desactiva el imán · Ctrl+Z deshace todo el movimiento`);
+    const note = parts.map((pa) => pa.pts.note).find(Boolean);
+    hint(note ? `Moviendo: ${note}` : `Moviendo${parts.length > 1 ? ` ${parts.length} objetos` : ''}: Alt desactiva el imán · Ctrl+Z deshace todo el movimiento`);
     return { ok: true, ref: docs[0], points: docs, itemIds: parts.map((pa) => pa.id) };
   },
   move(id, d) {

@@ -24,7 +24,7 @@
 
 import * as acorn from 'acorn';
 import { STD_SOURCE } from '../std/index.js';
-import { EditNotPossible, resolveAnchor, resolveArgPath, resolveNumberArg, moveAnchorEdits, formatNumber } from './edits.js';
+import { EditNotPossible, resolveAnchor, resolveArgPath, resolveNumberArg, moveAnchorEdits, formatNumber, lineOf } from './edits.js';
 
 const KINDS = new Set(['point', 'radius', 'dx', 'dy', 'size', 'halfsize', 'along', 'coordx', 'coordy']);
 const COORD = new Set(['coordx', 'coordy']);
@@ -277,6 +277,24 @@ export function handleEdits(item, key, p, run, decimals = 0) {
   return edits;
 }
 
+/**
+ * Un punto con una coordenada calculada y la otra escrita solo se mueve por
+ * la escrita: { free: 'x' | 'y', text } para avisarlo, o null si se mueve
+ * libre (docs/DISENO.md, principio 2: no se adivina, se explica).
+ */
+function axisNote(target) {
+  const p = target && target.point;
+  if (!p || (p.xNode && p.yNode)) return null;
+  const free = p.xNode ? 'x' : 'y';
+  return { free, text: `${free === 'x' ? 'La y' : 'La x'} se calcula (línea ${lineOf(p.node)}): solo se mueve en ${free === 'x' ? 'horizontal' : 'vertical'}` };
+}
+
+/** Aviso al empezar a arrastrar el tirador o vértice k (clave o índice), o null. */
+export function dragNote(item, k, run) {
+  const t = typeof k === 'string' ? handleTargets(item, k, run) : anchorTarget(item.anchors[k], run);
+  return axisNote(t)?.text ?? null;
+}
+
 /** Resumen para la referencia: "c (punto), r (radio)". */
 export function describeHandles(fn) {
   const spec = HANDLE_SPECS[fn];
@@ -292,8 +310,11 @@ export function describeHandles(fn) {
  * tiradores de punto de su función (centro, esquina, lista de vértices) o, si
  * no los tiene, sus vértices y puntos de control. Los de tamaño (radio,
  * ancho…) no: son relativos y no cambian al moverlo.
- * Lanza EditNotPossible, con el motivo, si alguno no se puede escribir.
- * @returns {{ key?: string, anchor?: number, x: number, y: number, label?: string }[]}
+ * Lanza EditNotPossible, con el motivo, si alguno no se puede escribir. Si
+ * alguno tiene una coordenada calculada, la figura solo se mueve por el otro
+ * eje: la lista lleva axis ('x' | 'y', el que se mueve) y note (el aviso); si
+ * unos solo van en horizontal y otros en vertical, no se mueve (se deformaría).
+ * @returns {{ key?: string, anchor?: number, x: number, y: number, label?: string }[] & { axis: string|null, note: string|null }}
  */
 export function movablePoints(item, run) {
   const cs = callOf(item, run.scene);
@@ -316,21 +337,36 @@ export function movablePoints(item, run) {
   }
   if (!out.length) throw new EditNotPossible('Este objeto no tiene puntos que se puedan mover');
   // todos tienen que poder escribirse: mover solo una parte deformaría la figura
+  const notes = [];
   for (const p of out) {
     try {
       const t = p.key ? handleTargets(item, p.key, run) : anchorTarget(item.anchors[p.anchor], run);
       if (t.point === undefined && !t.driven && !t.nums) throw new EditNotPossible('no se encuentra en el código');
+      const n = axisNote(t);
+      if (n) notes.push(n);
     } catch (e) {
       if (!(e instanceof EditNotPossible)) throw e;
       const what = p.key ? (p.label ? `«${p.label}»` : 'un vértice') : `el punto ${p.anchor + 1}`;
       throw new EditNotPossible(`No se puede mover entera: ${what} ${e.message.replace(/^No se puede[^:]*:\s*/, '')}`);
     }
   }
+  out.axis = null;
+  out.note = null;
+  if (notes.length) {
+    const axes = new Set(notes.map((n) => n.free));
+    if (axes.size > 1) throw new EditNotPossible('No se puede mover entera: unos puntos solo se mueven en horizontal y otros solo en vertical (tienen una coordenada calculada); se deformaría');
+    out.axis = notes[0].free;
+    const fixed = out.axis === 'x' ? 'y' : 'x';
+    out.note = notes.length === 1 ? notes[0].text : `La ${fixed} de ${notes.length} puntos se calcula: solo se mueve en ${out.axis === 'x' ? 'horizontal' : 'vertical'}`;
+  }
   return out;
 }
 
 /** Cambios para mover el objeto: cada punto de `pts` (de movablePoints) desplazado d (local). */
 export function moveEdits(item, pts, d, run, decimals = 0) {
+  // con una coordenada calculada, todos los puntos se mueven solo por el otro eje
+  if (pts.axis === 'x') d = { x: d.x, y: 0 };
+  else if (pts.axis === 'y') d = { x: 0, y: d.y };
   const all = [];
   for (const p of pts) {
     const to = { x: p.x + d.x, y: p.y + d.y };
