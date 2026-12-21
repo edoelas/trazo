@@ -551,6 +551,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   mucho detalle para poco), una caja en relieve con botones dentro (un botón
   dentro de otro no tiene sentido físico), cada botón suelto (demasiado
   ruido) y botones de colores (amarillo, coral, verde) que distraen.
+- **Inventario de componentes** en [COMPONENTES.md](COMPONENTES.md): todos
+  los tipos de elemento de la interfaz, en qué se desvían del lenguaje de
+  arriba y la biblioteca de componentes a la que deben ir. Un elemento nuevo
+  reutiliza uno de esos componentes; solo si ninguno sirve se crea otro, y se
+  apunta allí.
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
