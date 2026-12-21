@@ -159,7 +159,7 @@ export class Inspector {
     s.className = 'insp-sec';
     s.dataset.group = key;
     if (!isOpen) s.classList.add('closed');
-    s.innerHTML = `<div class="insp-sec-h"><button type="button" class="insp-sec-t" aria-expanded="${isOpen}">${icon('caret')}<span>${esc(title)}</span></button>${aside}</div><div class="insp-sec-b"></div>`;
+    s.innerHTML = `<div class="insp-sec-h"><button type="button" class="insp-sec-t sec-title" aria-expanded="${isOpen}"><i class="chev" aria-hidden="true"></i><span>${esc(title)}</span></button>${aside}</div><div class="insp-sec-b"></div>`;
     const t = s.querySelector('.insp-sec-t');
     t.addEventListener('click', () => {
       const closed = s.classList.toggle('closed');

@@ -174,7 +174,7 @@ export function foldRow(parent, title, open, onToggle, attrs = {}) {
   const f = document.createElement('div');
   f.className = 'insp-fold' + (open ? '' : ' closed');
   for (const [k, v] of Object.entries(attrs)) f.dataset[k] = v;
-  f.innerHTML = `<button type="button" class="insp-fold-t" aria-expanded="${open}"><i aria-hidden="true"></i>${esc(title)}</button><div class="insp-fold-b"></div>`;
+  f.innerHTML = `<button type="button" class="insp-fold-t" aria-expanded="${open}"><i class="chev" aria-hidden="true"></i>${esc(title)}</button><div class="insp-fold-b"></div>`;
   const t = f.firstChild;
   t.addEventListener('click', () => {
     const closed = f.classList.toggle('closed');

@@ -589,6 +589,14 @@ const dragTo = async (from, to) => {
     return { n: els.length, cls: els.every((el) => el.matches('.link, .pane-body a')), colors: [...new Set(els.map((el) => getComputedStyle(el).color))] };
   });
   ok(links.n >= 3 && links.cls && links.colors.length === 1, `un solo estilo de enlace (${JSON.stringify(links)})`);
+  // títulos de sección y flechas de plegar: un solo componente cada uno
+  const secLook = await page.evaluate(() => {
+    const look = (el) => { const s = getComputedStyle(el); return [s.color, s.fontSize, s.fontWeight, s.letterSpacing, s.textTransform].join(' '); };
+    const titles = [...document.querySelectorAll('.insp-sec-t, .help-sec h3, .ref-group h3, .settings legend')];
+    const chevs = [...document.querySelectorAll('#inspector [aria-expanded], #scene-tree .tr-row.group')].map((el) => el.querySelector('.chev'));
+    return { n: titles.length, looks: [...new Set(titles.map(look))], chevs: chevs.length, all: chevs.every(Boolean) };
+  });
+  ok(secLook.n >= 5 && secLook.looks.length === 1 && secLook.chevs >= 3 && secLook.all, `títulos de sección y flechas con un solo estilo (${JSON.stringify(secLook)})`);
   ok(!!(await page.$('#inspector [data-group="geometry"] [data-geo="m.diam"]')), 'las medidas que se pueden editar (diámetro) van en Geometría');
   ok(
     !(await page.$('#inspector [data-group="geometry"] [data-geo="m.area"], #inspector [data-group="geometry"] [data-geo="m.per"]')) &&

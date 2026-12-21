@@ -88,7 +88,7 @@
           </div>
           <div class="pane-body">
             <section class="help-sec">
-              <h3>Seleccionar y editar</h3>
+              <h3 class="sec-title">Seleccionar y editar</h3>
               <dl class="help-list">
                 <dt>Clic en una forma</dt>
                 <dd>La selecciona: se ven sus puntos y sus detalles.</dd>
@@ -113,7 +113,7 @@
               </dl>
             </section>
             <section class="help-sec">
-              <h3>Dibujar</h3>
+              <h3 class="sec-title">Dibujar</h3>
               <dl class="help-list">
                 <dt><kbd>V</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>M</kbd> <kbd>G</kbd> <kbd>B</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>C</kbd></dt>
                 <dd>Seleccionar · Punto · Línea · Varias líneas · Polígono · Rectángulo · Círculo · Texto · Construcción.</dd>
@@ -136,7 +136,7 @@
               </dl>
             </section>
             <section class="help-sec">
-              <h3>Restricciones</h3>
+              <h3 class="sec-title">Restricciones</h3>
               <dl class="help-list">
                 <dt>Qué son</dt>
                 <dd>El dibujo es un boceto: <code>keepDistance</code>, <code>keepAngle</code>, <code>keepHorizontal</code>… en cualquier línea, y un motor coloca los puntos libres (<code>point(x, y)</code> con números) para cumplirlas.</dd>
@@ -151,7 +151,7 @@
               </dl>
             </section>
             <section class="help-sec">
-              <h3>Vista y paneles</h3>
+              <h3 class="sec-title">Vista y paneles</h3>
               <dl class="help-list">
                 <dt>Rueda · pellizco</dt>
                 <dd>Zoom. En el móvil, dos dedos también mueven la vista.</dd>
@@ -168,7 +168,7 @@
               </dl>
             </section>
             <section class="help-sec">
-              <h3>Dibujos</h3>
+              <h3 class="sec-title">Dibujos</h3>
               <dl class="help-list">
                 <dt>Pestañas</dt>
                 <dd>Una por dibujo, en la cabecera; se guardan solos en el navegador. El + (<kbd>Mayús</kbd>+<kbd>O</kbd>) crea uno vacío o desde un ejemplo; doble clic renombra; clic derecho duplica o descarga el .js; la × lo cierra (con «Recuperar»).</dd>
@@ -213,7 +213,7 @@
           <div class="pane-body">
             <div class="settings">
               <fieldset>
-                <legend>Apariencia</legend>
+                <legend class="sec-title">Apariencia</legend>
                 <div class="seg" role="radiogroup" aria-label="Tema">
                   <label><input type="radio" name="theme" value="dark" /> Oscuro</label>
                   <label><input type="radio" name="theme" value="light" /> Claro</label>
@@ -223,13 +223,13 @@
                 <label class="row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
               </fieldset>
               <fieldset>
-                <legend>Barra de herramientas</legend>
+                <legend class="sec-title">Barra de herramientas</legend>
                 <p class="note">Elige qué secciones y botones aparecen. Los atajos de teclado funcionan aunque el botón esté oculto.</p>
                 <div id="set-toolbar" class="tb-config"></div>
                 <button type="button" id="reset-toolbar" class="btn text-btn">Restablecer la barra</button>
               </fieldset>
               <fieldset>
-                <legend>Documento</legend>
+                <legend class="sec-title">Documento</legend>
                 <label class="row"
                   >Margen alrededor del contenido
                   <input type="number" id="set-margin" min="0" max="1000" step="1" /> px</label
@@ -237,7 +237,7 @@
                 <p class="note">Si el código no llama a <code>size(ancho, alto)</code>, el documento se ajusta a lo dibujado más este margen.</p>
               </fieldset>
               <fieldset>
-                <legend>Rejilla</legend>
+                <legend class="sec-title">Rejilla</legend>
                 <label class="row"
                   >Tamaño de celda
                   <select id="set-grid-size">
@@ -250,7 +250,7 @@
                 >
               </fieldset>
               <fieldset>
-                <legend>Exportar</legend>
+                <legend class="sec-title">Exportar</legend>
                 <label class="row"
                   >Escala del PNG
                   <select id="set-scale">

@@ -180,7 +180,7 @@ export class SceneTree {
     return (
       `<div class="tr-row${sel ? ' sel' : ''}${group ? ' group' : ''}${n.bad ? ' bad' : ''}${n.type === 'constraint' ? ' cons' : ''}" role="treeitem" tabindex="-1" data-key="${esc(n.key)}"` +
       ` aria-level="${depth + 1}" aria-selected="${sel}"${group ? ` aria-expanded="${open}"` : ''} style="--d:${depth}" title="${esc(title)}">` +
-      `<span class="tr-chev${group ? '' : ' leaf'}${open ? ' open' : ''}" aria-hidden="true"></span>` +
+      `<span class="chev tr-chev${group ? '' : ' leaf'}" aria-hidden="true"></span>` +
       `<span class="tr-ico">${icon(n.icon)}</span>` +
       `<span class="tr-label">${esc(n.label)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${n.detail ? ` <span class="tr-detail">${esc(n.detail)}</span>` : ''}${tags}</span>` +
       (group ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +

@@ -322,6 +322,39 @@ button:disabled {
   text-decoration: none;
   cursor: default;
 }
+/* título de sección: versalitas pequeñas en gris. Detalles, la ayuda, la
+   referencia, las etiquetas de los menús y Ajustes. */
+.sec-title {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* flecha de lo que se pliega (Detalles, Vértices, Escena): hacia la derecha,
+   plegado; hacia abajo, abierto (aria-expanded del botón o la fila). */
+.chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  position: relative;
+}
+.chev::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: translateX(-1px) rotate(-45deg);
+  transition: transform 0.15s ease-in-out;
+}
+[aria-expanded='true'] > .chev::before {
+  transform: translateY(-2px) rotate(45deg);
+}
 /* campo (texto, número, búsqueda, lista): un borde fino y el fondo algo más
    claro que el panel, sin sombras, y el mismo alto en toda la interfaz. Cada
    sitio solo pone su ancho. Los del editor (Monaco) van a su aire. :where()
@@ -996,28 +1029,8 @@ main.no-side > #split-details {
 .tr-row:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-/* flecha: › plegado, ⌄ desplegado (como las carpetas del panel de detalles) */
 .tr-chev {
-  flex: 0 0 14px;
-  height: 14px;
-  position: relative;
   cursor: pointer;
-}
-.tr-chev::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 4px;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  opacity: 0.7;
-  transform: translateX(-1px) rotate(-45deg);
-  transition: transform 0.15s ease-in-out;
-}
-.tr-chev.open::before {
-  transform: translateY(-2px) rotate(45deg);
 }
 .tr-chev.leaf {
   visibility: hidden;
@@ -1118,15 +1131,9 @@ kbd {
   text-align: center;
 }
 
-/* títulos de sección: como los de Detalles */
 .help-sec h3,
 .ref-group h3 {
   margin: 18px 0 2px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 /* ayuda rápida: el gesto encima, la explicación debajo */
@@ -1261,11 +1268,6 @@ kbd {
 }
 .menu-label {
   padding: 8px 10px 3px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .menu-sep {
   margin: 4px;
@@ -1435,8 +1437,6 @@ dialog::backdrop {
   padding: 8px 12px 10px;
 }
 .settings legend {
-  color: var(--accent);
-  font-weight: 600;
   padding: 0 4px;
 }
 .settings .row {
@@ -1862,25 +1862,10 @@ label.insp-row {
 .insp-fold-t {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   height: 26px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 0;
-  background: none;
   font-weight: 600;
   text-align: left;
-}
-.insp-fold-t i {
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  opacity: 0.7;
-  transform: translateY(-2px) rotate(45deg);
-}
-.insp-fold.closed .insp-fold-t i {
-  transform: translateX(-1px) rotate(-45deg);
 }
 .insp-fold.closed .insp-fold-b {
   display: none;
@@ -1966,30 +1951,11 @@ label.insp-row {
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
   text-align: left;
 }
 .insp-sec-t:hover,
 .insp-sec-t:focus-visible {
   color: var(--text);
-}
-.insp-sec-t .ico {
-  width: var(--ico-xs);
-  height: var(--ico-xs);
-  flex: none;
-  transition: transform 0.15s ease-in-out;
-}
-.insp-sec.closed .insp-sec-t .ico {
-  transform: rotate(-90deg);
 }
 .insp-sec.closed > .insp-sec-b {
   display: none;

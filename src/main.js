@@ -2135,7 +2135,7 @@ function toggleNewMenu(show = newMenu.hidden) {
   const item = (attrs, title, text) => `<button type="button" class="menu-item" role="menuitem" ${attrs}><b>${title}</b><span>${text}</span></button>`;
   newMenu.innerHTML =
     item('data-new="empty"', 'Vacío', 'Sin código: el lienzo se ajusta a lo que dibujes') +
-    '<div class="menu-label">A partir de un ejemplo</div>' +
+    '<div class="menu-label sec-title">A partir de un ejemplo</div>' +
     EXAMPLES.map((ex) => item(`data-new="ex:${ex.id}"`, escapeHtml(ex.title), escapeHtml(ex.text))).join('') +
     '<div class="menu-sep"></div>' +
     item('data-new="file"', 'Abrir un archivo .js…', 'De tu equipo (también puedes soltarlo en la ventana)') +
@@ -2394,7 +2394,7 @@ async function saveFile(blob, filename) {
       `</div>`
     );
   };
-  const group = (g) => `<section class="ref-group"><h3>${escapeHtml(g.title)}</h3>${g.note ? `<p class="note ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
+  const group = (g) => `<section class="ref-group"><h3 class="sec-title">${escapeHtml(g.title)}</h3>${g.note ? `<p class="note ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
   $('#help-body').innerHTML = REFERENCE.map((p) => `<section class="ref-part"><h2>${p.title}</h2><p class="note ref-note">${prose(p.note)}</p>${p.groups.map(group).join('')}</section>`).join('');
   const total = REFERENCE.reduce((n, p) => n + p.groups.reduce((m, g) => m + g.entries.length, 0), 0);
   const count = $('#ref-count');
