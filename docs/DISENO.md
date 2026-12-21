@@ -528,14 +528,19 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   pequeñas y fijas. Una línea de
   tinta separa las zonas; las cabeceras de panel llevan el nombre en
   versalitas y un cuadradito del color del panel. Los botones son neutros
-  (sin colores); los acentos quedan para la o del logo (coral), lo
-  seleccionado en listas y opciones (amarillo) y enlaces, foco y el visor
-  (azul). Los campos de texto llevan un borde fino y el fondo algo más claro
-  que el panel, sin sombras. Solo lo
-  que flota (menús, ventanitas, diálogos, barras del visor) lleva marco de
-  tinta y sombra dura. Los colores y medidas son variables CSS al principio de
-  `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
-  panel, como en los escritorios antiguos (desperdicia espacio y confunde).
+  (sin colores), también los principales («Terminar», «Escribir en el
+  código»). Lo seleccionado en listas, menús y opciones (Escena, variantes,
+  Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo
+  más oscuro. Los acentos quedan para la o del logo (coral), lo que se está
+  creando en el código (amarillo) y enlaces, foco y el visor (azul). Los
+  campos de texto llevan un borde fino y el fondo algo más claro que el
+  panel. No hay sombras en ningún sitio: lo que flota (menús, ventanitas,
+  diálogos, barras del visor) se distingue por su marco de tinta. Los colores
+  y medidas son variables CSS al principio de `src/style.css`; el alto
+  contraste no cambia. Descartado: una ventana por panel, como en los
+  escritorios antiguos (desperdicia espacio y confunde); el amarillo para lo
+  seleccionado y un botón principal coral (colores que compiten con el
+  dibujo), y la sombra dura en lo que flota.
 - **Los botones de la barra van en bloques de botones planos pegados.** Cada
   grupo es un bloque con un borde fino; sus botones van juntos, sin líneas
   entre ellos, y todos son iguales y del mismo color claro (también Ejecutar y

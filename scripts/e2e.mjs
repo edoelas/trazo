@@ -1576,6 +1576,17 @@ await page.waitForTimeout(100);
   ok((await selCount()) === 2, 'Mayús+clic añade a la selección');
   ok(/objetos? más seleccionad|otro objeto seleccionado/.test(await page.textContent('#inspector')), 'Detalles avisa de que hay más seleccionados');
   ok((await page.$$('#scene-tree .tr-row.sel')).length >= 2, 'el árbol marca los dos');
+  // lo seleccionado en una lista se marca como un botón pulsado, y nada lleva sombra
+  const look = await page.evaluate(() => {
+    const bg = (el) => getComputedStyle(el).backgroundColor;
+    const pressed = document.querySelector('#toolbar .tb-group > [aria-pressed="true"]');
+    return {
+      row: bg(document.querySelector('#scene-tree .tr-row.sel')),
+      key: pressed && bg(pressed),
+      shadows: ['#tip', '#draw-bar', '#cons-bar', '#preview-bar', '#style-pop'].map((s) => document.querySelector(s)).filter(Boolean).map((el) => getComputedStyle(el).boxShadow).filter((v) => v !== 'none'),
+    };
+  });
+  ok(look.key && look.row === look.key && !look.shadows.length, `selección del árbol como un botón pulsado y sin sombras (${JSON.stringify(look)})`);
   // arrastrar uno mueve los dos
   const p0 = await toScreen(50, 40);
   const p1 = await toScreen(60, 60);

@@ -330,14 +330,15 @@ Principios: un componente = una clase base con sus estados y modificadores. Las 
 | Lista | `.list-row` (la de `.tr-row`) | `.sel`, `.group`, `.bad` | hover, seleccionada, foco | `--hover`, selección (por decidir) |
 | Separador | `.splitter` (ya existe), `hr.sep` (`.insp-sep` + `.menu-sep`) | — | — | `--line`, `--border-w` |
 
-Decisiones pendientes que condicionan la biblioteca:
-1. **Selección en listas y menús** (`.tr-row.sel`, `.vm-item`): ¿amarillo, como dice DISENO.md, o `--key-down`, como
-   las botoneras? En los controles (`.seg`, `.sp-opt`, pestaña móvil, `#kbd-toggle`) tiene que ser `--key-down`
-   para que coincida con `.tb-group`.
-2. **Botón principal coral** (`Terminar`, `Escribir en el código`): ¿se conserva como única excepción o pasa a ser
-   neutro (DISENO.md descarta los colores en los botones)?
-3. **Sombra dura de lo que flota** (`--shadow`), también en `#tip`.
-4. **`kbd` con canto**: ¿se conserva como «tecla»?
+Decisiones que condicionan la biblioteca:
+1. **Selección en listas y menús**: decidido, `--key-down`, como un botón pulsado (árbol, menú de variantes, Tema,
+   ventanita de estilo, pestañas del móvil, botón del teclado). El amarillo (`--on-bg`) queda solo para lo que se
+   está creando en el código y la marca del panel Escena.
+2. **Botón principal**: decidido, neutro. `--primary` queda solo para la o del logo.
+3. **Sombra dura de lo que flota**: decidido, fuera (también la del tooltip y la del botón del teclado en el móvil).
+   Lo que flota se distingue por el marco de tinta.
+4. **`kbd` con canto**: pendiente. Las teclas que se muestran en el tooltip, la ayuda y los menús llevan un borde
+   inferior más grueso, para parecer teclas. ¿Se queda o pasan a ser planas como los botones?
 
 ### 17.3 Correspondencia elemento → componente
 

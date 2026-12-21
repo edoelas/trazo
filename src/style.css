@@ -2,10 +2,12 @@
    data-theme="dark|light" (resuelto), data-contrast="high", data-size="large"
    en <html>. Las variables --v-* son los colores del visor (los lee main.js).
 
-   Estilo: papel crema y tinta marrón, teclas planas con un canto inferior,
-   líneas de tinta entre zonas y sombra dura solo en lo que flota. Cada acento
-   tiene un papel: coral = acción principal, amarillo = selección y lo
-   encendido, azul = enlaces, foco y el visor, salvia = exportar y correcto. */
+   Estilo (docs/DISENO.md §7 y docs/COMPONENTES.md): papel claro y tinta,
+   botones planos y neutros en bloques (.tb-group), líneas de tinta entre
+   zonas y ninguna sombra. Lo pulsado o seleccionado (también en listas y
+   menús) se oscurece un poco (--key-down). Acentos: coral solo en la o del
+   logo, azul para enlaces, foco y el visor, amarillo para lo que se está
+   creando en el código. */
 
 :root {
   color-scheme: light;
@@ -32,17 +34,13 @@
   --code: #557a48;
   /* acentos */
   --accent: #3d6690;
-  --on-bg: #efd889; /* seleccionado, encendido */
-  --on-edge: #b39a45;
-  --on-text: #2f2b27;
-  --primary: #d6806a;
-  --primary-edge: #9a4f3c;
+  --on-bg: #efd889; /* lo que se está creando en el código y la marca de Escena */
+  --primary: #d6806a; /* solo la o del logo */
   --ok: #a3b99d;
   --ok-edge: #6a8364;
   --warn: #8f5a14;
   --error: #c0533e;
   /* forma */
-  --shadow: 4px 4px 0 var(--ink);
   --r: 6px;
   --r-key: 6px;
   --r-chip: 4px;
@@ -95,15 +93,11 @@
   --code: #a7c592;
   --accent: #8fb2d8;
   --on-bg: #c9ad55;
-  --on-edge: #6f5c22;
-  --on-text: #221c0e;
   --primary: #cf7a62;
-  --primary-edge: #5e2e21;
   --ok: #86a080;
   --ok-edge: #3a5236;
   --warn: #e8c15a;
   --error: #ec7d66;
-  --shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
 
   --v-bg: #1d1b19;
   --v-doc-border: #a39d93;
@@ -137,9 +131,7 @@
   --muted: #ffffff;
   --accent: #00e5ff;
   --on-bg: #003a42;
-  --on-text: #ffffff;
   --primary: #00e5ff;
-  --primary-edge: #ffffff;
   --ok: #000000;
   --ok-edge: #ffffff;
   --hover: #1a1a1a;
@@ -147,14 +139,12 @@
   --error: #ff5c5c;
   --code: #b6ff6b;
   --ico: #ffffff;
-  --shadow: none;
   --border-w: 2px;
   --mid-w: 2px;
   --key-down: #003a42; /* botón pulsado o puesto */
   --key: #000000;
   --key-hover: #1a1a1a;
   --key-side: #ffffff;
-  --on-edge: #00e5ff;
 
   --v-bg: #000000;
   --v-doc-border: #ffffff;
@@ -188,14 +178,11 @@
   --muted: #000000;
   --accent: #0000c8;
   --on-bg: #d6dcff;
-  --on-text: #000000;
   --key-down: #d6dcff; /* botón pulsado o puesto */
   --key: #ffffff;
   --key-hover: #eeeeee;
   --key-side: #000000;
-  --on-edge: #0000c8;
   --primary: #0000c8;
-  --primary-edge: #000000;
   --ok: #ffffff;
   --ok-edge: #000000;
   --hover: #eeeeee;
@@ -365,16 +352,6 @@ header::-webkit-scrollbar {
     background: var(--hover);
   }
 }
-/* activo (herramienta elegida, panel abierto, opción encendida): igual en toda
-   la interfaz, en amarillo y algo hundido */
-.icon-btn[aria-pressed='true'] {
-  background: var(--on-bg);
-  border-color: transparent;
-  box-shadow: inset 0 1.5px 0 rgb(0 0 0 / 0.18);
-}
-.icon-btn[aria-pressed='true'] .ico {
-  color: var(--on-text);
-}
 /* alto contraste: además, el borde (el fondo solo no basta) */
 :root[data-contrast='high'] .icon-btn[aria-pressed='true'] {
   border-color: var(--accent);
@@ -486,7 +463,6 @@ header::-webkit-scrollbar {
   color: var(--panel);
   font-size: var(--font);
   white-space: nowrap;
-  box-shadow: var(--shadow);
 }
 #tip[hidden] {
   display: none;
@@ -514,7 +490,6 @@ dialog,
 #cons-bar {
   border: var(--strong-w) solid var(--ink);
   border-radius: 8px;
-  box-shadow: var(--shadow);
 }
 
 /* ---- disposición --------------------------------------------------------------- */
@@ -867,9 +842,7 @@ main.no-side > #split-details {
   background: var(--hover);
 }
 .tr-row.sel {
-  background: var(--on-bg);
-  color: var(--on-text);
-  box-shadow: inset 3px 0 0 var(--ink);
+  background: var(--key-down);
 }
 .tr-row:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -1391,9 +1364,7 @@ dialog::backdrop {
   cursor: pointer;
 }
 .seg label:has(input:checked) {
-  background: var(--on-bg);
-  border-color: var(--ink);
-  color: var(--on-text);
+  background: var(--key-down);
 }
 .note {
   margin: 4px 0 0;
@@ -1444,13 +1415,6 @@ dialog::backdrop {
 #draw-count {
   color: var(--muted);
   padding: 0 4px;
-}
-#draw-bar button.primary,
-#style-pop .sp-insert {
-  background: var(--primary);
-  border-color: var(--primary-edge);
-  color: #2b1d16;
-  font-weight: 600;
 }
 #draw-bar button:disabled {
   opacity: 0.45;
@@ -1548,16 +1512,12 @@ dialog::backdrop {
     z-index: 6;
     width: 44px;
     height: 44px;
-    border: var(--border-w) solid var(--edge);
+    border: var(--strong-w) solid var(--ink);
     border-radius: 50%;
-    background: var(--panel);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
-    opacity: 0.92;
+    background: var(--key);
   }
   main[data-pane='code'] #kbd-toggle[aria-pressed='true'] {
-    background: var(--on-bg);
-    border-color: var(--ink);
-    color: var(--on-text);
+    background: var(--key-down);
   }
 
   /* teclado abierto: la app se ciñe a lo visible y el código gana sitio */
@@ -1614,8 +1574,7 @@ dialog::backdrop {
   }
   #mobile-tabs button[aria-pressed='true'] {
     color: var(--text);
-    background: var(--on-bg);
-    box-shadow: inset 0 3px 0 var(--ink);
+    background: var(--key-down);
   }
   #mobile-tabs [data-dot]::after {
     content: '';
@@ -2257,7 +2216,7 @@ label.insp-row {
   outline: none;
 }
 .vm-item[aria-checked='true'] {
-  background: var(--on-bg);
+  background: var(--key-down);
 }
 .vm-item .ico {
   width: 24px;
@@ -2419,9 +2378,7 @@ label.insp-row {
   background: var(--hover);
 }
 #style-pop .sp-opt[aria-checked='true'] {
-  border-color: var(--ink);
-  background: var(--on-bg);
-  color: var(--on-text);
+  background: var(--key-down);
 }
 #style-pop .sp-sample {
   width: 28px;
