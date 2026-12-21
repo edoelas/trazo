@@ -2245,7 +2245,7 @@ $('#prefs-close').addEventListener('click', () => togglePanel('prefs', false));
 const prefsPane = $('#prefs-pane');
 /** Pone en el panel de Ajustes los valores actuales. */
 function syncSettingsPane() {
-  prefsPane.querySelectorAll('input[name="theme"]').forEach((r) => (r.checked = r.value === settings.theme));
+  prefsPane.querySelectorAll('[name="theme"]').forEach((r) => r.setAttribute('aria-checked', String(r.value === settings.theme)));
   $('#set-contrast').checked = settings.contrast;
   $('#set-large').checked = settings.large;
   $('#set-margin').value = settings.margin;
@@ -2289,11 +2289,11 @@ $('#reset-toolbar').addEventListener('click', () => {
   renderToolbar();
   renderToolbarSettings();
 });
-prefsPane.querySelectorAll('input[name="theme"]').forEach((r) =>
-  r.addEventListener('change', () => {
+prefsPane.querySelectorAll('[name="theme"]').forEach((r) =>
+  r.addEventListener('click', () => {
     settings.theme = r.value;
     settings.themeChosen = true;
-    saveSettings();
+    syncSettingsPane();
     applyAppearance();
   }),
 );

@@ -212,34 +212,37 @@
           </div>
           <div class="pane-body">
             <div class="settings">
-              <fieldset>
+              <fieldset class="prop-list">
                 <legend class="sec-title">Apariencia</legend>
-                <div class="seg" role="radiogroup" aria-label="Tema">
-                  <label><input type="radio" name="theme" value="dark" /> Oscuro</label>
-                  <label><input type="radio" name="theme" value="light" /> Claro</label>
-                  <label><input type="radio" name="theme" value="system" /> Según el sistema</label>
+                <div class="prop-row">
+                  <span class="prop-l">Tema</span>
+                  <div class="tb-group opts text" role="radiogroup" aria-label="Tema">
+                    <button type="button" role="radio" name="theme" value="dark">Oscuro</button>
+                    <button type="button" role="radio" name="theme" value="light">Claro</button>
+                    <button type="button" role="radio" name="theme" value="system" title="Según el sistema">Sistema</button>
+                  </div>
                 </div>
-                <label class="row"><input type="checkbox" id="set-contrast" /> Alto contraste</label>
-                <label class="row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
+                <label class="prop-row"><input type="checkbox" id="set-contrast" /> Alto contraste</label>
+                <label class="prop-row"><input type="checkbox" id="set-large" /> Texto e iconos grandes</label>
               </fieldset>
-              <fieldset>
+              <fieldset class="prop-list">
                 <legend class="sec-title">Barra de herramientas</legend>
                 <p class="note">Elige qué secciones y botones aparecen. Los atajos de teclado funcionan aunque el botón esté oculto.</p>
                 <div id="set-toolbar" class="tb-config"></div>
                 <button type="button" id="reset-toolbar" class="btn text-btn">Restablecer la barra</button>
               </fieldset>
-              <fieldset>
+              <fieldset class="prop-list">
                 <legend class="sec-title">Documento</legend>
-                <label class="row"
-                  >Margen alrededor del contenido
-                  <input type="number" id="set-margin" min="0" max="1000" step="1" /> px</label
+                <label class="prop-row" title="Margen alrededor del contenido"
+                  ><span class="prop-l">Margen</span>
+                  <input type="number" class="prop-num" id="set-margin" min="0" max="1000" step="1" /> px</label
                 >
                 <p class="note">Si el código no llama a <code>size(ancho, alto)</code>, el documento se ajusta a lo dibujado más este margen.</p>
               </fieldset>
-              <fieldset>
+              <fieldset class="prop-list">
                 <legend class="sec-title">Rejilla</legend>
-                <label class="row"
-                  >Tamaño de celda
+                <label class="prop-row" title="Tamaño de celda"
+                  ><span class="prop-l">Celda</span>
                   <select id="set-grid-size">
                     <option value="5">5</option>
                     <option value="10">10</option>
@@ -249,10 +252,10 @@
                   </select></label
                 >
               </fieldset>
-              <fieldset>
+              <fieldset class="prop-list">
                 <legend class="sec-title">Exportar</legend>
-                <label class="row"
-                  >Escala del PNG
+                <label class="prop-row" title="Escala del PNG"
+                  ><span class="prop-l">Escala</span>
                   <select id="set-scale">
                     <option value="1">1×</option>
                     <option value="2">2×</option>

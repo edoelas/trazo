@@ -485,7 +485,7 @@ ok(await page.evaluate(() => window.__trazo.run.scene.items.some((i) => i.kind =
 
 // 12) temas, alto contraste y tamaño grande
 // por defecto, el tema sigue al del sistema (y cambia con él)
-ok(await page.isChecked('input[name="theme"][value="system"]'), 'por defecto está marcado «Según el sistema»');
+ok((await page.getAttribute('#prefs-pane [name="theme"][value="system"]', 'aria-checked')) === 'true', 'por defecto está marcado «Según el sistema»');
 await page.emulateMedia({ colorScheme: 'dark' });
 await page.waitForTimeout(100);
 const themeDark = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -493,7 +493,23 @@ await page.emulateMedia({ colorScheme: 'light' });
 await page.waitForTimeout(100);
 const themeLight = await page.evaluate(() => document.documentElement.dataset.theme);
 ok(themeDark === 'dark' && themeLight === 'light', `sigue al sistema: oscuro → ${themeDark}, claro → ${themeLight}`);
-await page.click('label:has(input[value="light"])');
+await page.click('#prefs-pane [name="theme"][value="light"]');
+// Ajustes usa las filas de Detalles, y el tema es una botonera como las de la barra
+await page.mouse.move(5, 5);
+const prefsLook = await page.evaluate(() => {
+  const q = (s) => document.querySelector(s);
+  const bg = (el) => el && getComputedStyle(el).backgroundColor;
+  const pressed = q('#toolbar .tb-group > [aria-pressed="true"]');
+  return {
+    rows: [...document.querySelectorAll('#prefs-pane .settings label')].filter((l) => !l.closest('.tb-config')).every((l) => l.classList.contains('prop-row')),
+    labels: [...document.querySelectorAll('#prefs-pane .prop-l')].map((l) => l.textContent),
+    checked: [...document.querySelectorAll('#prefs-pane [name="theme"][aria-checked="true"]')].map((b) => b.value),
+    key: bg(q('#prefs-pane [name="theme"][aria-checked="true"]')) === bg(pressed) && !!pressed,
+    group: !!q('#prefs-pane .tb-group [name="theme"]'),
+    box: [...document.querySelectorAll('#prefs-pane fieldset')].some((f) => getComputedStyle(f).borderTopStyle !== 'none'),
+  };
+});
+ok(prefsLook.rows && prefsLook.labels.join() === 'Tema,Margen,Celda,Escala' && prefsLook.checked.join() === 'light' && prefsLook.key && prefsLook.group && !prefsLook.box, `Ajustes con las filas de Detalles y el tema en una botonera (${JSON.stringify(prefsLook)})`);
 await page.check('#set-contrast');
 await page.check('#set-large');
 const look = await page.evaluate(() => ({
@@ -505,7 +521,7 @@ const look = await page.evaluate(() => ({
 }));
 ok(look.theme === 'light' && look.contrast === 'high' && look.size === 'large' && look.ico === '28px' && look.monaco, `tema claro + alto contraste + grande (${JSON.stringify(look)})`);
 if (shots) await page.screenshot({ path: `${shots}/3-claro-contraste.png` });
-await page.click('label:has(input[value="dark"])');
+await page.click('#prefs-pane [name="theme"][value="dark"]');
 await page.uncheck('#set-contrast');
 await page.uncheck('#set-large');
 await page.click('#prefs-close');

@@ -542,7 +542,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   etiquetas de los menús, Ajustes) son `.sec-title`: versalitas pequeñas en
   gris; lo que se pliega lleva la misma flecha (`.chev`), hacia la derecha
   plegado y hacia abajo abierto. Los separadores de menús y Detalles son
-  `hr.sep`, una línea fina a todo el ancho. Un `<button>` sin clase no
+  `hr.sep`, una línea fina a todo el ancho. Ajustes usa las mismas filas que
+  Detalles (`.prop-row`, con etiquetas más cortas) y cada grupo es un bloque
+  con el título subrayado, sin caja; el tema se elige en una botonera de
+  texto (`.tb-group.text`). Un `<button>` sin clase no
   tiene aspecto: se lo da su componente, para que no se cuele en enlaces,
   candados o flechas. Lo seleccionado en listas, menús y opciones (Escena, variantes,
   Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo

@@ -329,6 +329,13 @@ de su botón o fila, así que ya no hace falta la clase `.open`. Cada sitio cons
 Separadores: hecho. `hr.sep` (una línea `--line` a todo el ancho, 4 px arriba y abajo) en vez de `.insp-sep` y
 `.menu-sep`, que era un `div` con otro margen.
 
+Ajustes: hecho. Las filas son `.prop-row` con `.prop-l` (Tema, Margen, Celda, Escala; el nombre largo va en el
+`title`), con `--label-w: 8ch` en vez de los 13 de Detalles, y las casillas una `.prop-row` con la casilla delante.
+Cada `fieldset` pierde la caja redondeada y es como un bloque de Detalles: el título subrayado y las filas debajo.
+Tema deja `.seg` (etiquetas con radio, cada una con su borde) por `.tb-group.opts.text`: tres botones de texto con
+`role="radio"` y `aria-checked`, como las opciones de Detalles. Fuera `.settings .row`, `.seg` y el tamaño de
+casilla de 1,1 em (ahora 16 px, como en Detalles).
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

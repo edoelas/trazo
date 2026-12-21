@@ -1430,52 +1430,31 @@ dialog::backdrop {
   font-size: var(--fs-lg);
 }
 
+/* cada grupo, como un bloque de Detalles: el título subrayado y las filas
+   (.prop-row) debajo, con etiquetas más cortas */
 .settings {
-  padding-top: 8px;
+  --label-w: 8ch;
 }
 .settings fieldset {
-  border: var(--border-w) solid var(--edge);
-  border-radius: 8px;
-  margin: 0 0 10px;
-  padding: 8px 12px 10px;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
 }
 .settings legend {
-  padding: 0 4px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 0;
+  border-bottom: var(--border-w) solid var(--line);
 }
-.settings .row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 6px 0;
-}
-.settings input[type='number'] {
-  width: 6em;
-}
-.settings input[type='checkbox'],
-.settings input[type='radio'] {
-  width: 1.1em;
-  height: 1.1em;
-}
-.seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 4px 0 8px;
-}
-.seg label {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 4px 10px;
-  border: var(--border-w) solid var(--edge);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.seg label:has(input:checked) {
-  background: var(--key-down);
+.settings input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }
 .settings .note {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: var(--fs-sm);
 }
 
@@ -1993,7 +1972,7 @@ label.insp-row {
 /* etiqueta de fila (Relleno:, Grosor:, Construcción:…): todas iguales */
 .prop-l {
   flex: none;
-  width: 13ch;
+  width: var(--label-w, 13ch);
   color: var(--muted);
 }
 .prop-l::after {
@@ -2076,6 +2055,11 @@ label.insp-row {
 .opts {
   --key-size: 26px;
   align-self: flex-start;
+}
+/* con texto en vez de iconos (Tema, en Ajustes) */
+.tb-group.text > button {
+  width: auto;
+  padding: 0 10px;
 }
 .opts svg {
   width: var(--ico-size);
