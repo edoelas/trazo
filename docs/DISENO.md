@@ -757,7 +757,16 @@ actualizados en el nivel que corresponda.
   `geometry.test.js`, `text.test.js`…). Prueban comportamiento observable (el
   código que se escribe, la escena que sale, el valor que se resuelve), no
   detalles internos. Es el nivel preferido: si algo se puede probar aquí, se
-  prueba aquí.
+  prueba aquí. Además de los casos escritos a mano, dos baterías de
+  propiedades buscan los casos raros solas:
+  - `boolean-props.test.js`: booleanas sobre cientos de figuras al azar (con
+    semilla), comprobando identidades de áreas, qué puntos quedan dentro y la
+    forma de las piezas;
+  - `edit-roundtrip.test.js`: cada edición del visor y de Detalles sobre un
+    conjunto de dibujos variados (el código nuevo funciona y hace lo pedido;
+    lo que se deshace queda igual) y arrastres en bocetos con restricciones
+    (todas se siguen cumpliendo). Un dibujo nuevo que dé guerra se añade a su
+    conjunto; un fallo conocido sin decidir va como `it.fails`, con el motivo.
 - **De extremo a extremo, escritorio** (`scripts/e2e.mjs`, Playwright y
   Chromium a 1400×850): gestos reales en la interfaz (clics, arrastres,
   atajos) y su efecto en el código. Cada herramienta o gesto nuevo del visor
