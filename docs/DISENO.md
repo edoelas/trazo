@@ -516,11 +516,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
   panel, como en los escritorios antiguos (desperdicia espacio y confunde).
 - **Los botones de la barra son un bloque de teclas pegadas**, como las de una
-  pletina. Cada grupo es un bloque; sus teclas van juntas, separadas por una
-  línea tenue, y todas son iguales y del mismo color claro (también Ejecutar y
-  Exportar). Cada tecla tiene su canto abajo; al pulsarla baja unos píxeles:
-  el icono baja, el canto adelgaza, arriba asoma la sombra del hueco y la cara
-  se oscurece un poco, sin degradados. Las teclas de un toque bajan solo
+  pletina. Cada grupo es un bloque; sus teclas van juntas, sin líneas entre
+  ellas, y todas son iguales y del mismo color claro (también Ejecutar y
+  Exportar). Cada tecla tiene un canto fino abajo; al pulsarla baja unos
+  píxeles: el icono baja, el canto adelgaza y la cara se oscurece un poco, sin
+  degradados ni sombra arriba. Las teclas de un toque bajan solo
   mientras se pulsan; las que se quedan puestas (la herramienta elegida,
   rejilla, imán, el panel abierto en la barra de actividad) se quedan abajo.
   Un botón con desplegable es una sola tecla, sin línea entre la forma y la
