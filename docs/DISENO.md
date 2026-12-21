@@ -534,13 +534,16 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   más oscuro. Los acentos quedan para la o del logo (coral), lo que se está
   creando en el código (amarillo) y enlaces, foco y el visor (azul). Los
   campos de texto llevan un borde fino y el fondo algo más claro que el
-  panel. No hay sombras en ningún sitio: lo que flota (menús, ventanitas,
+  panel. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
+  fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
+  sombras en ningún sitio: lo que flota (menús, ventanitas,
   diálogos, barras del visor) se distingue por su marco de tinta. Los colores
   y medidas son variables CSS al principio de `src/style.css`; el alto
   contraste no cambia. Descartado: una ventana por panel, como en los
   escritorios antiguos (desperdicia espacio y confunde); el amarillo para lo
   seleccionado y un botón principal coral (colores que compiten con el
-  dibujo), y la sombra dura en lo que flota.
+  dibujo), la sombra dura en lo que flota y las teclas con canto (el canto
+  se quitó de los botones; repetirlo en las teclas desentonaba).
 - **Los botones de la barra van en bloques de botones planos pegados.** Cada
   grupo es un bloque con un borde fino; sus botones van juntos, sin líneas
   entre ellos, y todos son iguales y del mismo color claro (también Ejecutar y

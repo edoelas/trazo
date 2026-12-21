@@ -467,11 +467,11 @@ header::-webkit-scrollbar {
 #tip[hidden] {
   display: none;
 }
+/* en la ayuda emergente (tinta invertida), la tecla toma el color del texto */
 #tip kbd {
-  font: 0.9em var(--mono);
-  padding: 0 5px;
-  border-radius: 4px;
-  border: 1px solid currentColor;
+  border-color: currentColor;
+  background: none;
+  color: inherit;
   opacity: 0.75;
 }
 #tip kbd:empty {
@@ -981,24 +981,24 @@ body.help-window .pane-body {
   margin: 10px 0 0;
 }
 .pane-body code,
-.pane-body pre,
-.pane-body kbd {
+.pane-body pre {
   font-size: 0.95em;
 }
 .pane-body code {
   color: var(--code);
 }
-.pane-body kbd {
+/* tecla de un atajo (ayuda emergente, ayuda rápida, menús): una sola, plana
+   como los botones, con borde fino igual por los cuatro lados */
+kbd {
   display: inline-block;
   min-width: 1.4em;
   padding: 0 5px;
   border: var(--border-w) solid var(--edge);
-  border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-chip);
   background: var(--panel-2);
   color: var(--text);
+  font: 0.9em / 1.45 var(--mono);
   text-align: center;
-  line-height: 1.45;
 }
 
 /* títulos de sección: como los de Detalles */
@@ -2230,12 +2230,7 @@ label.insp-row {
 }
 .vm-key {
   margin-left: auto;
-  padding: 0 6px;
-  border: var(--border-w) solid var(--edge);
-  border-bottom-width: 2px;
-  border-radius: 4px;
   color: var(--muted);
-  font-size: 0.85em;
 }
 
 /* iconos bicolor: trazos y puntos en el color de acento */

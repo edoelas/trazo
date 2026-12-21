@@ -508,6 +508,9 @@ ok(await page.isVisible('#console'), 'Ctrl+J vuelve a mostrar la consola');
 await page.hover('#opt-snap');
 const tipText = await page.textContent('#tip');
 ok(/Ajustar a la rejilla/.test(tipText) && /S$/.test(tipText.trim()), `tooltip con nombre y atajo: "${tipText.trim()}"`);
+// las teclas de los atajos son planas: el mismo borde por los cuatro lados
+const keyLook = await page.evaluate(() => [...document.querySelectorAll('kbd')].map((k) => { const s = getComputedStyle(k); return [s.borderTopWidth, s.borderBottomWidth]; }).filter(([t, b]) => t !== b));
+ok(!keyLook.length, `teclas planas, sin canto (${JSON.stringify(keyLook)})`);
 await page.mouse.move(5, 400);
 await page.keyboard.press('r');
 ok((await page.getAttribute('#opt-grid', 'aria-pressed')) === 'false', 'la tecla R oculta la rejilla');

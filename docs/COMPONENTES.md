@@ -337,8 +337,8 @@ Decisiones que condicionan la biblioteca:
 2. **Botón principal**: decidido, neutro. `--primary` queda solo para la o del logo.
 3. **Sombra dura de lo que flota**: decidido, fuera (también la del tooltip y la del botón del teclado en el móvil).
    Lo que flota se distingue por el marco de tinta.
-4. **`kbd` con canto**: pendiente. Las teclas que se muestran en el tooltip, la ayuda y los menús llevan un borde
-   inferior más grueso, para parecer teclas. ¿Se queda o pasan a ser planas como los botones?
+4. **`kbd`**: decidido, plana. Una sola regla `kbd` para la ayuda emergente, la ayuda rápida y los menús, con el
+   borde fino igual por los cuatro lados; en la ayuda emergente toma el color del texto.
 
 ### 17.3 Correspondencia elemento → componente
 
