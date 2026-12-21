@@ -322,6 +322,13 @@ button:disabled {
   text-decoration: none;
   cursor: default;
 }
+/* separador: una línea fina a todo el ancho (menús, Detalles) */
+.sep {
+  align-self: stretch;
+  margin: 4px 0;
+  border: 0;
+  border-top: var(--border-w) solid var(--line);
+}
 /* título de sección: versalitas pequeñas en gris. Detalles, la ayuda, la
    referencia, las etiquetas de los menús y Ajustes. */
 .sec-title {
@@ -1269,10 +1276,6 @@ kbd {
 .menu-label {
   padding: 8px 10px 3px;
 }
-.menu-sep {
-  margin: 4px;
-  border-top: var(--border-w) solid var(--line);
-}
 
 /* ---- ajustes de la barra de herramientas ---------------------------------------------- */
 
@@ -1844,12 +1847,6 @@ label.insp-row {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.insp-sep {
-  width: 100%;
-  margin: 2px 0;
-  border: 0;
-  border-top: var(--border-w) solid var(--line);
 }
 /* sección plegable (Vértices): título en negrita con la flecha a la izquierda */
 .insp-fold,

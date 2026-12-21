@@ -2137,7 +2137,7 @@ function toggleNewMenu(show = newMenu.hidden) {
     item('data-new="empty"', 'Vacío', 'Sin código: el lienzo se ajusta a lo que dibujes') +
     '<div class="menu-label sec-title">A partir de un ejemplo</div>' +
     EXAMPLES.map((ex) => item(`data-new="ex:${ex.id}"`, escapeHtml(ex.title), escapeHtml(ex.text))).join('') +
-    '<div class="menu-sep"></div>' +
+    '<hr class="sep">' +
     item('data-new="file"', 'Abrir un archivo .js…', 'De tu equipo (también puedes soltarlo en la ventana)') +
     (lastClosed ? item('data-new="restore"', `Recuperar «${escapeHtml(lastClosed.name)}»`, 'El último dibujo cerrado') : '');
   const r = newBtn.getBoundingClientRect();
@@ -2167,7 +2167,7 @@ function openTabMenu(id, x, y) {
   tabMenuFor = id;
   const item = (act, ico, label) => `<button type="button" class="menu-item" role="menuitem" data-act="${act}">${icon(ico)}<b>${label}</b></button>`;
   tabMenu.innerHTML =
-    item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + '<div class="menu-sep"></div>' + item('close', 'close', 'Cerrar');
+    item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + '<hr class="sep">' + item('close', 'close', 'Cerrar');
   tabMenu.hidden = false;
   placeMenu(tabMenu, x, y);
   tabMenu.querySelector('button').focus();

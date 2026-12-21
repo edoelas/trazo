@@ -541,7 +541,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   ratón. Los títulos de sección (Detalles, la ayuda, la referencia, las
   etiquetas de los menús, Ajustes) son `.sec-title`: versalitas pequeñas en
   gris; lo que se pliega lleva la misma flecha (`.chev`), hacia la derecha
-  plegado y hacia abajo abierto. Un `<button>` sin clase no
+  plegado y hacia abajo abierto. Los separadores de menús y Detalles son
+  `hr.sep`, una línea fina a todo el ancho. Un `<button>` sin clase no
   tiene aspecto: se lo da su componente, para que no se cuele en enlaces,
   candados o flechas. Lo seleccionado en listas, menús y opciones (Escena, variantes,
   Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo

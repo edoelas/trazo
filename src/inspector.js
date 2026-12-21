@@ -413,7 +413,7 @@ export class Inspector {
       }
     }
     if (measures.length) {
-      if (g.rows.length) p.appendChild(document.createElement('hr')).className = 'insp-sep';
+      if (g.rows.length) p.appendChild(document.createElement('hr')).className = 'sep';
       for (const r of measures) this._row(item, p, r);
     }
   }

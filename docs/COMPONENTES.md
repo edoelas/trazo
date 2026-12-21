@@ -326,6 +326,9 @@ Títulos de sección y flechas: hecho. `.sec-title` para `.insp-sec-t`, los `h3`
 ahora también en los bloques de Detalles (que usaban el icono `caret`) y en Vértices; gira según el `aria-expanded`
 de su botón o fila, así que ya no hace falta la clase `.open`. Cada sitio conserva su clase para el margen.
 
+Separadores: hecho. `hr.sep` (una línea `--line` a todo el ancho, 4 px arriba y abajo) en vez de `.insp-sep` y
+`.menu-sep`, que era un `div` con otro margen.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

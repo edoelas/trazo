@@ -27,7 +27,9 @@ const menuOk = (sel) =>
   page.$eval(sel, (m) => {
     const bs = [...m.querySelectorAll('button')];
     const pad = bs.map((b) => getComputedStyle(b).padding);
-    return m.classList.contains('menu') && bs.length > 0 && bs.every((b) => b.classList.contains('menu-item')) && new Set(pad).size === 1;
+    // los separadores, la misma línea que en Detalles (hr.sep)
+    const seps = [...m.children].filter((c) => !c.matches('button, .menu-label'));
+    return m.classList.contains('menu') && bs.length > 0 && bs.every((b) => b.classList.contains('menu-item')) && new Set(pad).size === 1 && seps.every((c) => c.matches('hr.sep'));
   });
 const chooseTool = async (id) => {
   if (await page.$(`#toolbar #${id}`)) return page.click(`#${id}`);
@@ -594,9 +596,10 @@ const dragTo = async (from, to) => {
     const look = (el) => { const s = getComputedStyle(el); return [s.color, s.fontSize, s.fontWeight, s.letterSpacing, s.textTransform].join(' '); };
     const titles = [...document.querySelectorAll('.insp-sec-t, .help-sec h3, .ref-group h3, .settings legend')];
     const chevs = [...document.querySelectorAll('#inspector [aria-expanded], #scene-tree .tr-row.group')].map((el) => el.querySelector('.chev'));
-    return { n: titles.length, looks: [...new Set(titles.map(look))], chevs: chevs.length, all: chevs.every(Boolean) };
+    const hrs = [...document.querySelectorAll('#inspector hr')];
+    return { n: titles.length, looks: [...new Set(titles.map(look))], chevs: chevs.length, all: chevs.every(Boolean), hrs: hrs.length, sep: hrs.every((h) => h.classList.contains('sep')) };
   });
-  ok(secLook.n >= 5 && secLook.looks.length === 1 && secLook.chevs >= 3 && secLook.all, `títulos de sección y flechas con un solo estilo (${JSON.stringify(secLook)})`);
+  ok(secLook.n >= 5 && secLook.looks.length === 1 && secLook.chevs >= 3 && secLook.all && secLook.hrs >= 1 && secLook.sep, `títulos de sección, flechas y separadores con un solo estilo (${JSON.stringify(secLook)})`);
   ok(!!(await page.$('#inspector [data-group="geometry"] [data-geo="m.diam"]')), 'las medidas que se pueden editar (diámetro) van en Geometría');
   ok(
     !(await page.$('#inspector [data-group="geometry"] [data-geo="m.area"], #inspector [data-group="geometry"] [data-geo="m.per"]')) &&
