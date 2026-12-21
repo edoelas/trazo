@@ -483,7 +483,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 [Vigente]
 - **Espacio de trabajo**: una cabecera común con las pestañas de los dibujos
   (estilo editor de código) y un selector **Código | Ambos | Dibujo**. Nunca se
-  ocultan a la vez código y dibujo.
+  ocultan a la vez código y dibujo. Las pestañas cerradas son solo texto; la
+  abierta es una carpeta con el borde de la cabecera, unida al panel, sin
+  colores de acento. El + y el selector son bloques de botones como los de la
+  barra (el elegido, algo más oscuro).
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,
   Referencia de la API, Ajustes, Consola) y una barra de actividad para
   abrirlos y cerrarlos. Cada uno se abre y se cierra a voluntad: los abiertos
@@ -508,9 +511,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   monoespaciada (JetBrains Mono) en la interfaz y en el código, esquinas
   pequeñas y fijas. Una línea de
   tinta separa las zonas; las cabeceras de panel llevan el nombre en
-  versalitas y un cuadradito del color del panel. Cada acento tiene un papel:
-  coral para la acción principal, amarillo para lo seleccionado y lo
-  encendido, azul para enlaces, foco y el visor, salvia para exportar. Solo lo
+  versalitas y un cuadradito del color del panel. Los botones son neutros
+  (sin colores); los acentos quedan para la o del logo (coral), lo
+  seleccionado en listas y opciones (amarillo) y enlaces, foco y el visor
+  (azul). Solo lo
   que flota (menús, ventanitas, diálogos, barras del visor) lleva marco de
   tinta y sombra dura. Los colores y medidas son variables CSS al principio de
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por

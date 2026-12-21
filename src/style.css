@@ -2554,8 +2554,9 @@ label.insp-row {
 #work-head > .pane-info::before {
   content: none;
 }
-/* pestañas como las de un editor: a ras, separadas por una línea fina; la
-   abierta lleva una raya de acento arriba y el fondo del editor */
+/* pestañas: las cerradas, solo texto (planas, sin borde); la abierta es una
+   carpeta con el borde de la cabecera y el fondo del panel, unida a lo de
+   debajo. Sin colores de acento. */
 #doc-tabs {
   display: flex;
   align-self: stretch;
@@ -2575,12 +2576,12 @@ label.insp-row {
   align-items: center;
   gap: 6px;
   max-width: 14em;
-  height: calc(100% - 7px);
+  height: calc(100% - 6px);
   padding: 0 6px 0 12px;
-  border: var(--border-w) solid var(--edge);
+  border: var(--mid-w) solid transparent;
   border-bottom: none;
-  border-radius: var(--r) var(--r) 0 0;
-  background: var(--sunk);
+  border-radius: var(--r-key) var(--r-key) 0 0;
+  background: transparent;
   color: var(--muted);
   font-size: 0.95em;
   cursor: pointer;
@@ -2602,12 +2603,10 @@ label.insp-row {
   color: var(--text);
 }
 .doc-tab.cur {
-  height: calc(100% - 4px);
   border-color: var(--ink);
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
-  box-shadow: inset 0 3px 0 var(--primary);
 }
 .doc-tab.cur .dt-ico {
   opacity: 1;
@@ -2667,25 +2666,32 @@ label.insp-row {
   background: var(--hover);
   opacity: 1;
 }
+/* nuevo dibujo y qué se ve: bloques de botones como los de la barra */
 #doc-new {
   flex: 0 0 auto;
-  width: 26px;
+  width: 28px;
   height: 26px;
   margin-left: 6px;
-  border: var(--border-w) solid var(--edge);
-  border-bottom-width: calc(var(--border-w) + 1.5px);
-  border-radius: var(--r-chip);
-  background: var(--panel);
-  color: var(--muted);
+  border: 1px solid var(--key-side);
+  border-radius: var(--r-key);
+  background: var(--key);
+  color: var(--text);
 }
 #doc-new .ico {
   width: 15px;
   height: 15px;
 }
-#doc-new:hover,
-#doc-new[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  #doc-new:hover,
+  #work-mode button:hover {
+    background: var(--key-hover);
+  }
+}
+#doc-new:active,
+#doc-new[aria-expanded='true'],
+#work-mode button:active,
+#work-mode button[aria-checked='true'] {
+  background: var(--key-down);
 }
 @media (hover: none) {
   .dt-close {
@@ -2693,40 +2699,30 @@ label.insp-row {
   }
 }
 
-/* qué se ve: solo el código, los dos o solo el dibujo (botones unidos) */
+/* qué se ve: solo el código, los dos o solo el dibujo (un bloque) */
 #work-mode {
   display: flex;
   flex: 0 0 auto;
   overflow: hidden;
-  border: var(--mid-w) solid var(--ink);
-  border-radius: var(--r);
-  background: var(--panel);
+  border: 1px solid var(--key-side);
+  border-radius: var(--r-key);
+  background: var(--key);
 }
 #work-mode button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 22px;
+  width: 30px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
-}
-#work-mode button + button {
-  border-left: var(--mid-w) solid var(--ink);
 }
 #work-mode button .ico {
   width: 16px;
   height: 16px;
-}
-#work-mode button:hover {
-  color: var(--text);
-}
-#work-mode button[aria-checked='true'] {
-  background: var(--on-bg);
-  color: var(--on-text);
 }
 #work-mode button:focus-visible {
   outline: 2px solid var(--accent);
