@@ -1590,13 +1590,13 @@ const ACTIVITY = [
     pressed: () => settings.console,
     run: () => setPanel('console', !settings.console),
   },
-  { id: 'toggle-quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
-  { id: 'toggle-ref', icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
-  { id: 'toggle-prefs', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
+  { id: 'toggle-quick', help: true, icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+  { id: 'toggle-ref', help: true, icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+  { id: 'toggle-prefs', help: true, icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
 ];
-$('#activity').innerHTML = ACTIVITY.map(
-  (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`,
-).join('');
+// dos bloques, como los de la barra: los paneles del lateral y la ayuda
+const actBtn = (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`;
+$('#activity').innerHTML = [ACTIVITY.filter((a) => !a.help), ACTIVITY.filter((a) => a.help)].map((g) => `<div class="tb-group">${g.map(actBtn).join('')}</div>`).join('');
 
 // Atajos sin botón propio en las barras: maximizar el dibujo (también en su
 // cabecera) y el «+» de las pestañas del código

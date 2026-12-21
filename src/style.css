@@ -357,7 +357,7 @@ header {
 }
 #toolbar .tb-group > .icon-btn,
 #toolbar .tb-group > .tb-split,
-#activity .icon-btn {
+#activity .tb-group > .icon-btn {
   --key-face: var(--key);
   width: calc(var(--btn) - 2px);
   height: var(--btn);
@@ -371,23 +371,28 @@ header {
   display: flex;
   width: auto;
 }
-#activity .icon-btn {
-  width: 100%;
+/* en la barra de actividad, en vertical: más anchos que altos */
+#activity .tb-group {
+  flex-direction: column;
+}
+#activity .tb-group > .icon-btn {
+  width: var(--btn);
+  height: calc(var(--btn) - 2px);
 }
 @media (hover: hover) {
   #toolbar .tb-group > .icon-btn:hover,
   #toolbar .tb-group > .tb-split:hover,
-  #activity .icon-btn:hover {
+  #activity .tb-group > .icon-btn:hover {
     --key-face: var(--key-hover);
   }
 }
 /* pulsado o puesto: algo más oscuro */
 #toolbar .tb-group > .icon-btn:active,
 #toolbar .tb-group > .tb-split:active,
-#activity .icon-btn:active,
+#activity .tb-group > .icon-btn:active,
 #toolbar .tb-group > .icon-btn[aria-pressed='true'],
 #toolbar .tb-group > .tb-split:has(> .icon-btn[aria-pressed='true']),
-#activity .icon-btn[aria-pressed='true'] {
+#activity .tb-group > .icon-btn[aria-pressed='true'] {
   --key-face: var(--key-down);
 }
 #toolbar .tb-group .icon-btn[aria-pressed='true'] .ico,
@@ -516,7 +521,7 @@ main {
   --left: 44%;
   --details-w: 320px;
   --console-h: 140px;
-  --act-w: 44px;
+  --act-w: calc(var(--btn) + 12px);
   --head-h: calc(var(--btn) + 2px);
   display: grid;
   grid-template-columns: var(--cols, var(--left) var(--strong-w) minmax(0, 1fr) var(--strong-w) var(--details-w) var(--act-w));
@@ -690,13 +695,13 @@ main.no-side > #split-details {
   color: var(--warn);
 }
 
-/* barra de actividad: un botón por panel, y la disposición */
+/* barra de actividad: un bloque con los paneles del lateral y otro con la ayuda */
 #activity {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  padding: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
   border-left: var(--strong-w) solid var(--ink);
   background: var(--panel-2);
   min-height: 0;

@@ -496,7 +496,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   para agarrarlos es algo más ancha que la línea.
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,
   Referencia de la API, Ajustes, Consola) y una barra de actividad para
-  abrirlos y cerrarlos. Cada uno se abre y se cierra a voluntad: los abiertos
+  abrirlos y cerrarlos, con dos bloques de botones como los de la barra de
+  arriba, en vertical: los paneles del lateral y la ayuda. Cada uno se abre y se cierra a voluntad: los abiertos
   se reparten el alto y los separadores entre ellos lo cambian. La ayuda y los
   ajustes son paneles, no diálogos: no bloquean el editor (se descartaron los
   paneles flotantes, que tapaban el dibujo).
