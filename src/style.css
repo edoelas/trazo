@@ -323,7 +323,13 @@ header {
   padding: 5px 10px;
   border-bottom: var(--strong-w) solid var(--ink);
   background: var(--panel-2);
-  flex-wrap: wrap;
+  /* una sola fila: si no caben los botones, se desplaza (la rueda también) */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+header::-webkit-scrollbar {
+  display: none;
 }
 .brand {
   font-weight: 600;
@@ -359,7 +365,8 @@ header {
 #toolbar .tb-group > .tb-split,
 #activity .tb-group > .icon-btn {
   --key-face: var(--key);
-  width: calc(var(--btn) - 2px);
+  /* cuadrados siempre, también en pantallas estrechas */
+  width: var(--btn);
   height: var(--btn);
   padding: 0;
   background: var(--key-face);
@@ -371,13 +378,9 @@ header {
   display: flex;
   width: auto;
 }
-/* en la barra de actividad, en vertical: más anchos que altos */
+/* en la barra de actividad, en vertical */
 #activity .tb-group {
   flex-direction: column;
-}
-#activity .tb-group > .icon-btn {
-  width: var(--btn);
-  height: calc(var(--btn) - 2px);
 }
 @media (hover: hover) {
   #toolbar .tb-group > .icon-btn:hover,
@@ -410,7 +413,7 @@ header {
   box-shadow: none;
 }
 #toolbar .tb-split > .icon-btn {
-  width: calc(var(--btn) - 8px);
+  width: var(--btn);
 }
 #toolbar .tb-split > .tb-more {
   width: 14px;
@@ -418,19 +421,10 @@ header {
 .spacer {
   flex: 1;
 }
-/* pantallas medianas: botones de la barra algo más estrechos, para que quepa en una fila */
 /* ayuda y ajustes: en el escritorio están en la barra de actividad */
 @media (min-width: 761px) {
   #toolbar .tb-mobile {
     display: none;
-  }
-}
-@media (min-width: 761px) and (max-width: 1560px) {
-  #toolbar .tb-group > .icon-btn {
-    width: calc(var(--btn) - 7px);
-  }
-  #toolbar .tb-split > .icon-btn {
-    width: calc(var(--btn) - 12px);
   }
 }
 .icon-btn {
@@ -1470,15 +1464,9 @@ dialog::backdrop {
     height: var(--app-h, 100dvh);
   }
 
-  /* barra de herramientas en una fila desplazable */
+  /* barra de herramientas: más apretada */
   header {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
     padding: 4px;
-  }
-  header::-webkit-scrollbar {
-    display: none;
   }
   .brand,
   .spacer,

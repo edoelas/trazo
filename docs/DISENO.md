@@ -536,7 +536,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   Exportar). Pulsado, o puesto (la herramienta elegida, rejilla, imán, el
   panel abierto en la barra de actividad), un botón se oscurece un poco; no
   se mueve. Un botón con desplegable es uno solo, sin línea entre la forma y
-  la flecha. Descartado: teclas con canto que bajan al pulsarlas (se probó:
+  la flecha. Los botones son siempre cuadrados: si no caben, la barra se
+  desplaza en horizontal (también con la rueda del ratón), en vez de
+  estrecharlos o partirla en dos filas. Descartado: teclas con canto que bajan al pulsarlas (se probó:
   mucho detalle para poco), una caja en relieve con botones dentro (un botón
   dentro de otro no tiene sentido físico), cada botón suelto (demasiado
   ruido) y botones de colores (amarillo, coral, verde) que distraen.

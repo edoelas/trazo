@@ -1814,5 +1814,24 @@ await page.waitForTimeout(100);
   await settle();
 }
 
+// botones siempre cuadrados; si no caben, la barra se desplaza (también con la rueda)
+{
+  await page.setViewportSize({ width: 900, height: 850 });
+  await page.waitForTimeout(200);
+  const m = await page.evaluate(() => {
+    const t = document.getElementById('toolbar');
+    const keys = [...t.querySelectorAll('.tb-group > .icon-btn, .tb-split > .icon-btn')].map((b) => b.getBoundingClientRect()).filter((r) => r.width);
+    const act = [...document.querySelectorAll('#activity .icon-btn')].map((b) => b.getBoundingClientRect());
+    return { square: [...keys, ...act].every((r) => Math.abs(r.width - r.height) < 0.5), rows: new Set(keys.map((r) => Math.round(r.top))).size, over: t.scrollWidth > t.clientWidth };
+  });
+  ok(m.square && m.rows === 1 && m.over, `ventana estrecha: botones cuadrados, una fila y la barra se desplaza (${JSON.stringify(m)})`);
+  const box = await page.locator('#toolbar').boundingBox();
+  await page.mouse.move(box.x + 200, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(100);
+  ok((await page.evaluate(() => document.getElementById('toolbar').scrollLeft)) > 0, 'la rueda desplaza la barra en horizontal');
+  await page.setViewportSize({ width: 1400, height: 850 });
+}
+
 ok(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();
