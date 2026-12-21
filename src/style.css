@@ -80,7 +80,7 @@
   --panel: #282522;
   --panel-2: #302d29;
   --sunk: #22201d;
-  --field: #1a1816;
+  --field: #322f2b;
   --hover: #37332f;
   --ink: #0c0b0a;
   --line: #433f39;
@@ -271,19 +271,18 @@ select {
 button:disabled {
   cursor: default;
 }
-/* campos: hundidos, sobre un blanco cálido */
+/* campos: un borde y el fondo algo más claro que el panel; sin sombras */
 input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']),
 textarea {
   background: var(--field);
   border: var(--border-w) solid var(--edge);
   border-radius: var(--r-chip);
-  box-shadow: inset 1px 1px 0 var(--sunk);
+  box-shadow: none;
 }
 input:focus-visible,
 textarea:focus-visible {
   border-color: var(--accent);
-  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  outline-offset: 0;
+  outline: none;
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -1687,7 +1686,7 @@ dialog::backdrop {
   border-radius: 4px;
   background: var(--field);
   color: var(--text);
-  box-shadow: var(--shadow);
+  box-shadow: none;
 }
 
 /* ---- campos de los detalles (src/fields.js) ------------------------------------------

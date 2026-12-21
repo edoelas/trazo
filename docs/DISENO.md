@@ -514,7 +514,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   versalitas y un cuadradito del color del panel. Los botones son neutros
   (sin colores); los acentos quedan para la o del logo (coral), lo
   seleccionado en listas y opciones (amarillo) y enlaces, foco y el visor
-  (azul). Solo lo
+  (azul). Los campos de texto llevan un borde fino y el fondo algo más claro
+  que el panel, sin sombras. Solo lo
   que flota (menús, ventanitas, diálogos, barras del visor) lleva marco de
   tinta y sombra dura. Los colores y medidas son variables CSS al principio de
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
