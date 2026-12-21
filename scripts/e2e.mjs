@@ -517,6 +517,16 @@ const btnLook = await page.evaluate(() => {
   return { btn: bg('#draw-undo'), key: bg('#toolbar .tb-group > button:not([aria-pressed="true"])') };
 });
 ok(btnLook.btn && btnLook.btn === btnLook.key, `los botones con texto son como los de la barra (${JSON.stringify(btnLook)})`);
+// todos los campos (texto, número, búsqueda, lista, color) tienen el mismo alto
+const fieldLook = await page.evaluate(() => {
+  const h = getComputedStyle(document.documentElement).getPropertyValue('--ctl-h').trim();
+  const odd = [...document.querySelectorAll('input:not([type="checkbox"], [type="radio"], [type="range"]), select')]
+    .filter((el) => !el.closest('.monaco-editor') && !el.matches('.dt-input'))
+    .map((el) => [el.id || el.className || el.type, getComputedStyle(el).height])
+    .filter(([, v]) => v !== h);
+  return { h, odd };
+});
+ok(fieldLook.h && !fieldLook.odd.length, `los campos tienen todos el mismo alto (${JSON.stringify(fieldLook)})`);
 await page.mouse.move(5, 400);
 await page.keyboard.press('r');
 ok((await page.getAttribute('#opt-grid', 'aria-pressed')) === 'false', 'la tecla R oculta la rejilla');

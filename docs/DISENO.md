@@ -537,8 +537,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo
   más oscuro. Los acentos quedan para la o del logo (coral), lo que se está
   creando en el código (amarillo) y enlaces, foco y el visor (azul). Los
-  campos de texto llevan un borde fino y el fondo algo más claro que el
-  panel. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
+  campos (texto, número, búsqueda, lista, color) llevan un borde fino y el
+  fondo algo más claro que el panel, y todos el mismo alto (`--ctl-h`): es
+  la regla base de `input` y `select`, y cada sitio solo pone su ancho. Al
+  enfocarlos, el borde se vuelve azul; un valor que no vale, rojo. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
   fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
   sombras en ningún sitio: lo que flota (menús, ventanitas,
   diálogos, barras del visor) se distingue por su marco de tinta. Los colores

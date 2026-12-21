@@ -280,6 +280,14 @@ se colaba en `.insp-lock`, `.insp-fold-t` y `.insp-link`). `.btn`, `.btn-sm` y `
 del trazo, la de restricciones, «Quitar restricción», «Restablecer la barra», «Escribir en el código» y la acción de
 la barra de estado (`.hint-act`). `select` tiene el aspecto de un campo.
 
+Campos: hecho. En vez de una clase `.field`, el componente es la regla base de `input` y `select` (un input siempre
+es un campo), envuelta en `:where()` para que no pese y cualquier componente la cambie, y sin tocar los del editor.
+Pone borde, fondo, radio, relleno y el alto común `--ctl-h` (24 px; 32 px en tamaño grande, que es también el alto de
+las filas de Detalles). El foco es siempre el borde azul (la búsqueda usaba un contorno), un valor no válido siempre
+`--error` (el patrón de Detalles usaba `--warn`) y `input[type=color]` es una sola muestra de 32 × 24 (había dos
+tamaños). `.insp-num`, `.insp-dash`, `.sp-num`, `.sp-text`, `.sp-color`, la búsqueda, el número de Ajustes, el campo
+de la guía y el de renombrar ya solo ponen su ancho o su color.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).
