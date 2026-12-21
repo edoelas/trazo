@@ -494,11 +494,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   el móvil, que no tiene barra de actividad, aparecen al final de la barra).
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los
   botones pulsados.
-- **Estilo visual retro, pero funcional.** Papel crema y tinta marrón (y su
-  versión de noche en el tema oscuro), una sola familia monoespaciada
-  (JetBrains Mono) en la interfaz y en el código, esquinas pequeñas y fijas.
-  Los grupos de la barra son cajas con sus botones dentro, como filas de
-  teclas, con un canto inferior más grueso en vez de degradados. Una línea de
+- **Estilo visual retro, pero funcional.** Papel claro y neutro con tinta
+  oscura (y su versión de noche en el tema oscuro), una sola familia
+  monoespaciada (JetBrains Mono) en la interfaz y en el código, esquinas
+  pequeñas y fijas. Una línea de
   tinta separa las zonas; las cabeceras de panel llevan el nombre en
   versalitas y un cuadradito del color del panel. Cada acento tiene un papel:
   coral para la acción principal, amarillo para lo seleccionado y lo
@@ -507,6 +506,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   tinta y sombra dura. Los colores y medidas son variables CSS al principio de
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
   panel, como en los escritorios antiguos (desperdicia espacio y confunde).
+- **Los botones de la barra son teclas físicas** y se comportan como tales.
+  Cada grupo es una bandeja hundida y sus botones, teclas de todo el alto con
+  un canto inferior (sin degradados); el color de Ejecutar y Exportar cubre la
+  tecla entera. Las teclas de un toque bajan solo mientras se pulsan; las que
+  se quedan puestas (la herramienta elegida, rejilla, imán, los paneles de la
+  barra de actividad) se quedan bajadas y con la cara iluminada en amarillo,
+  como las de una pletina. Un botón con desplegable es una sola tecla partida
+  en la forma y la flecha. Descartado: una caja en relieve con botones planos
+  dentro (un botón dentro de otro no tiene sentido físico).
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin

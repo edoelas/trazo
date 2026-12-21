@@ -10,35 +10,44 @@
 :root {
   color-scheme: light;
   /* superficies */
-  --bg: #e9e1cf; /* fondo de la app (y del visor) */
-  --panel: #fbf7ef; /* paneles: código, lateral */
-  --panel-2: #f4ecdc; /* cabeceras, barras */
-  --sunk: #ece3d0; /* hundido: pestañas cerradas, botón pulsado */
-  --field: #fffdf8;
-  --hover: #f1e8d6;
+  --bg: #e6e3dc; /* fondo de la app (y del visor) */
+  --panel: #faf9f6; /* paneles: código, lateral */
+  --panel-2: #f0eee8; /* cabeceras, barras */
+  --sunk: #e9e6df; /* hundido: pestañas cerradas */
+  --field: #fffffd;
+  --hover: #eceae4;
   /* líneas */
-  --ink: #3b302a; /* entre zonas, bordes de lo que flota */
-  --line: #d8ccb4; /* separaciones dentro de un panel */
-  --edge: #b3a58c; /* bordes de teclas, campos y fichas */
+  --ink: #2f2b27; /* entre zonas, bordes de lo que flota */
+  --line: #d9d5cc; /* separaciones dentro de un panel */
+  --edge: #aaa498; /* bordes de campos y fichas */
+  /* teclas */
+  --tray: #dedad1; /* la bandeja donde se sientan */
+  --tray-edge: #c9c4b8;
+  --key: #fcfbf8;
+  --key-hover: #ffffff;
+  --key-side: #a29b8d; /* borde y canto */
+  --key-travel: 2px; /* cuánto baja al pulsarla */
   /* texto */
-  --text: #3b302a;
-  --muted: #8b7f70;
-  --ico: #3b302a;
-  --code: #5f8a4e;
+  --text: #2f2b27;
+  --muted: #827c73;
+  --ico: #2f2b27;
+  --code: #557a48;
   /* acentos */
-  --accent: #3f6a99;
-  --on-bg: #f3d27a; /* seleccionado, encendido */
-  --on-text: #3b302a;
-  --primary: #e2876a;
-  --primary-edge: #8f4a35;
-  --ok: #9fb89a;
-  --ok-edge: #5c7357;
-  --warn: #9a5a12;
-  --error: #c8553d;
+  --accent: #3d6690;
+  --on-bg: #efd889; /* seleccionado, encendido */
+  --on-edge: #b39a45;
+  --on-text: #2f2b27;
+  --on-key-color: #2a211c; /* iconos sobre una tecla de color */
+  --primary: #d6806a;
+  --primary-edge: #9a4f3c;
+  --ok: #a3b99d;
+  --ok-edge: #6a8364;
+  --warn: #8f5a14;
+  --error: #c0533e;
   /* forma */
   --shadow: 4px 4px 0 var(--ink);
   --r: 6px;
-  --r-key: 7px;
+  --r-key: 6px;
   --r-chip: 4px;
   --font: 12.5px;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -48,66 +57,72 @@
   --strong-w: 2px; /* líneas de tinta: entre zonas y en lo que flota */
   --mid-w: 1.5px; /* bajo las cabeceras y en los marcos de los controles */
 
-  --v-bg: #e9e1cf;
-  --v-doc-border: #3b302a;
-  --v-grid-minor: rgba(59, 48, 42, 0.09);
-  --v-grid-major: rgba(63, 106, 153, 0.22);
-  --v-grid-axis: rgba(63, 106, 153, 0.55);
-  --v-accent: #3f6a99;
-  --v-accent-dark: #2b4d73;
-  --v-highlight: #d9902b;
-  --v-handle: #fffdf8;
-  --v-disabled: #a39682;
-  --v-halo: rgba(251, 247, 239, 0.92);
-  --v-ruler: #f4ecdc;
-  --v-ruler-fg: #8b7f70;
-  --v-ruler-line: #c4b69c;
-  --v-guide-line: #c2569b;
-  --v-dim: #c96f54;
+  --v-bg: #e6e3dc;
+  --v-doc-border: #2f2b27;
+  --v-grid-minor: rgba(47, 43, 39, 0.08);
+  --v-grid-major: rgba(61, 102, 144, 0.22);
+  --v-grid-axis: rgba(61, 102, 144, 0.55);
+  --v-accent: #3d6690;
+  --v-accent-dark: #29496b;
+  --v-highlight: #d09a2c;
+  --v-handle: #fffffd;
+  --v-disabled: #a19a8f;
+  --v-halo: rgba(250, 249, 246, 0.92);
+  --v-ruler: #f0eee8;
+  --v-ruler-fg: #827c73;
+  --v-ruler-line: #c3bdb1;
+  --v-guide-line: #b8559a;
+  --v-dim: #c06f58;
   --v-line: 1;
 }
 
 /* oscuro: la misma paleta de noche (marrón tostado y crema) */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1f1a17;
-  --panel: #2a2420;
-  --panel-2: #332c27;
-  --sunk: #241f1b;
-  --field: #1c1815;
-  --hover: #3b332d;
-  --ink: #0e0b09;
-  --line: #463c35;
-  --edge: #5e5248;
-  --text: #ede3d1;
-  --muted: #a6998a;
-  --ico: #ede3d1;
-  --code: #a9c98f;
-  --accent: #8fb3dc;
-  --on-bg: #7a6326;
-  --on-text: #fff4d8;
-  --primary: #d9785b;
-  --primary-edge: #6d3424;
-  --ok: #7f9a7a;
-  --ok-edge: #3f553c;
-  --warn: #f0c24b;
-  --error: #ef7c63;
+  --bg: #1d1b19;
+  --panel: #282522;
+  --panel-2: #302d29;
+  --sunk: #22201d;
+  --field: #1a1816;
+  --hover: #37332f;
+  --ink: #0c0b0a;
+  --line: #433f39;
+  --edge: #5c564e;
+  --tray: #191715;
+  --tray-edge: #0f0e0d;
+  --key: #3a3631;
+  --key-hover: #433e38;
+  --key-side: #15130f;
+  --text: #ece7de;
+  --muted: #a39d93;
+  --ico: #ece7de;
+  --code: #a7c592;
+  --accent: #8fb2d8;
+  --on-bg: #c9ad55;
+  --on-edge: #6f5c22;
+  --on-text: #221c0e;
+  --primary: #cf7a62;
+  --primary-edge: #5e2e21;
+  --ok: #86a080;
+  --ok-edge: #3a5236;
+  --warn: #e8c15a;
+  --error: #ec7d66;
   --shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
 
-  --v-bg: #1f1a17;
-  --v-doc-border: #a6998a;
-  --v-grid-minor: rgba(237, 227, 209, 0.07);
+  --v-bg: #1d1b19;
+  --v-doc-border: #a39d93;
+  --v-grid-minor: rgba(236, 231, 222, 0.07);
   --v-grid-major: rgba(143, 179, 220, 0.22);
   --v-grid-axis: rgba(143, 179, 220, 0.5);
   --v-accent: #8fb3dc;
   --v-accent-dark: #4f7aa8;
   --v-highlight: #f0c24b;
-  --v-handle: #2a2420;
-  --v-disabled: #7a6e62;
-  --v-halo: rgba(31, 26, 23, 0.9);
-  --v-ruler: #2a2420;
-  --v-ruler-fg: #a6998a;
-  --v-ruler-line: #463c35;
+  --v-handle: #282522;
+  --v-disabled: #77716a;
+  --v-halo: rgba(29, 27, 25, 0.9);
+  --v-ruler: #282522;
+  --v-ruler-fg: #a39d93;
+  --v-ruler-line: #433f39;
   --v-guide-line: #e47cc0;
   --v-dim: #e8977c;
 }
@@ -139,6 +154,13 @@
   --shadow: none;
   --border-w: 2px;
   --mid-w: 2px;
+  --tray: #000000;
+  --tray-edge: #ffffff;
+  --key: #000000;
+  --key-hover: #1a1a1a;
+  --key-side: #ffffff;
+  --on-edge: #00e5ff;
+  --on-key-color: #000000;
 
   --v-bg: #000000;
   --v-doc-border: #ffffff;
@@ -173,6 +195,13 @@
   --accent: #0000c8;
   --on-bg: #d6dcff;
   --on-text: #000000;
+  --tray: #ffffff;
+  --tray-edge: #000000;
+  --key: #ffffff;
+  --key-hover: #eeeeee;
+  --key-side: #000000;
+  --on-edge: #0000c8;
+  --on-key-color: #ffffff;
   --primary: #0000c8;
   --primary-edge: #000000;
   --ok: #ffffff;
@@ -311,34 +340,113 @@ header {
   text-transform: uppercase;
   margin-right: 4px;
 }
-/* cada grupo es una caja con sus botones dentro, como una fila de teclas */
+.brand b {
+  color: var(--primary);
+  font-weight: inherit;
+}
+/* Teclas, como las de una pletina o una calculadora antigua. Cada grupo es una
+   bandeja hundida en la barra y sus botones son teclas sentadas en ella, de
+   todo el alto, con un canto inferior. Las de un toque (Ejecutar, Eliminar,
+   Exportar…) bajan solo mientras se pulsan; las que se quedan puestas (la
+   herramienta elegida, rejilla, imán…) se quedan bajadas y con la cara
+   iluminada en amarillo. Un botón con desplegable es una sola tecla partida:
+   la forma y la flecha. La barra de actividad usa las mismas teclas. */
 .tb-group {
   display: flex;
-  gap: 0;
-  align-items: center;
-  padding: 1px;
-  background: var(--panel);
-  border: var(--border-w) solid var(--edge);
-  border-bottom-width: calc(var(--border-w) + 2px);
-  border-radius: var(--r-key);
+  gap: 2px;
+  align-items: flex-start;
+  padding: 2px 2px calc(2px + var(--key-travel));
+  border-radius: calc(var(--r-key) + 3px);
+  background: var(--tray);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.16), inset 0 0 0 1px var(--tray-edge);
 }
-.tb-group .icon-btn {
-  border-radius: calc(var(--r-key) - 2px);
-}
-/* las cajas ya separan los grupos */
+/* las bandejas ya separan los grupos */
 .tb-sep {
   display: none;
 }
-/* Ejecutar (coral) y Exportar (salvia): las dos acciones con color propio */
+.tb-group .icon-btn,
+.tb-split,
+#activity .icon-btn {
+  --key-face: var(--key);
+  --key-edge: var(--key-side);
+  background: var(--key-face);
+  border: 1px solid var(--key-edge);
+  border-radius: var(--r-key);
+  box-shadow: 0 var(--key-travel) 0 var(--key-edge);
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+@media (hover: hover) {
+  .tb-group .icon-btn:hover,
+  .tb-split:hover,
+  #activity .icon-btn:hover {
+    --key-face: var(--key-hover);
+  }
+}
+/* bajada: mientras se pulsa, o puesta */
+.tb-group .icon-btn:active,
+.tb-group .icon-btn[aria-pressed='true'],
+.tb-split:active,
+.tb-split:has(> .icon-btn[aria-pressed='true']),
+#activity .icon-btn:active,
+#activity .icon-btn[aria-pressed='true'] {
+  transform: translateY(var(--key-travel));
+  box-shadow: 0 0 0 var(--key-edge), inset 0 2px 3px rgb(0 0 0 / 0.14);
+}
+/* puesta: además, la cara iluminada */
+.tb-group .icon-btn[aria-pressed='true'],
+.tb-split:has(> .icon-btn[aria-pressed='true']),
+#activity .icon-btn[aria-pressed='true'] {
+  --key-face: var(--on-bg);
+  --key-edge: var(--on-edge);
+}
+.tb-group .icon-btn[aria-pressed='true'] .ico,
+.tb-split:has(> .icon-btn[aria-pressed='true']) .ico,
+#activity .icon-btn[aria-pressed='true'] .ico {
+  color: var(--on-text);
+}
+/* en la barra, teclas algo más estrechas que altas: caben todas en una fila */
+header .tb-group .icon-btn {
+  width: calc(var(--btn) - 3px);
+  height: calc(var(--btn) - 2px);
+}
+/* la tecla partida tiene su propio borde: sus partes, 2 px menos */
+header .tb-split > .icon-btn {
+  height: calc(var(--btn) - 4px);
+}
+/* dentro de la tecla partida, sus dos partes no son teclas */
+.tb-split > .icon-btn,
+.tb-split > .tb-more {
+  height: calc(var(--btn) - 4px);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+.tb-split > .tb-more {
+  width: 15px;
+  margin: 0;
+  border-left: 1px solid color-mix(in srgb, var(--key-edge) 55%, transparent);
+}
+.tb-split > .tb-more:hover,
+.tb-split > .tb-more[aria-expanded='true'] {
+  background: rgb(0 0 0 / 0.06);
+}
+/* Ejecutar (coral) y Exportar (salvia): teclas de color entero */
 .tb-group #run {
-  background: var(--primary);
+  --key-face: var(--primary);
+  --key-edge: var(--primary-edge);
 }
 .tb-group #export {
-  background: var(--ok);
+  --key-face: var(--ok);
+  --key-edge: var(--ok-edge);
 }
 .tb-group #run .ico,
 .tb-group #export .ico {
-  color: #2b1d16;
+  color: var(--on-key-color);
+}
+#activity {
+  gap: 7px;
 }
 .spacer {
   flex: 1;
@@ -352,7 +460,7 @@ header {
 }
 @media (min-width: 761px) and (max-width: 1560px) {
   header .tb-group .icon-btn {
-    width: calc(var(--btn) - 4px);
+    width: calc(var(--btn) - 6px);
   }
 }
 .icon-btn {

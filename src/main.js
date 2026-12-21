@@ -1619,7 +1619,7 @@ function renderToolbar(sync = true) {
     (g) => g === 'spacer' || g.mobile || (tbVisible(g.id) && g.items.length),
   );
   $('#toolbar').innerHTML =
-    '<span class="brand">Trazo</span>' +
+    '<span class="brand">Traz<b>o</b></span>' +
     groups
       .map((g, k) => {
         if (g === 'spacer') return '<span class="spacer"></span>';
