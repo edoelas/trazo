@@ -644,10 +644,14 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   lo que se vea); se guardan solos en el navegador mientras se escribe. El **+** crea
   uno nuevo (vacío o desde un ejemplo) o abre un `.js` del disco (también
   soltándolo en la ventana). Doble clic (o F2) renombra; clic derecho ofrece
-  Renombrar, Duplicar, Descargar `.js` y Cerrar. Cerrar una pestaña (×, botón
+  Renombrar, Duplicar, Descargar `.js`, Copiar enlace y Cerrar. Cerrar una pestaña (×, botón
   central o Supr con el foco en ella) borra el dibujo, con «Recuperar» en la
   barra de estado y en el +. Con el foco en las pestañas, ← y → cambian de una
   a otra.
+- **Compartir.** «Copiar enlace» (clic derecho en la pestaña) copia una
+  dirección con todo el código dentro (tras el #, comprimido; no pasa por
+  ningún servidor). Quien la abre ve el dibujo en una pestaña nueva, sin perder
+  los suyos.
 - **Deshacer.** Ctrl+Z y Ctrl+Mayús+Z (o Ctrl+Y) funcionan también desde el
   visor, no solo en el editor.
 - **Barra de herramientas**, de izquierda a derecha: ejecución;
@@ -888,6 +892,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
 | `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
 | `src/docs.js` | Los dibujos de las pestañas: varios documentos en `localStorage` (sin DOM, se prueba con un almacén en memoria). |
+| `src/share.js` | Enlaces para compartir: el código comprimido tras el # de la dirección, y su lectura al abrir la página. |
 | `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |
 | `src/llms.js` | `llms.txt` y `llms-full.txt` para asistentes de IA, generados de la referencia, el README y los ejemplos (los publica el plugin de `vite.config.js`). |
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |

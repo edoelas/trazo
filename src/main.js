@@ -26,6 +26,7 @@ import { SceneTree } from './tree-view.js';
 import { StylePop } from './style-pop.js';
 import { snapTargets } from './core/snap.js';
 import { DocStore, fileName, ago } from './docs.js';
+import { shareUrl, readShareHash } from './share.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -2061,6 +2062,45 @@ async function openDocFile(file) {
   openDoc(docs.create(file.name.replace(/\.[^.]+$/, '') || 'Dibujo', text));
   hint(`Abierto «${file.name}» en una pestaña nueva`);
 }
+/** Copia un enlace que lleva dentro el código del dibujo: quien lo abre lo ve en una pestaña nueva. */
+async function copyShareLink(id = currentDoc) {
+  const code = id === currentDoc ? model.getValue() : docs.load(id);
+  const name = docs.get(id)?.name || '';
+  let url;
+  try {
+    url = await shareUrl(location, code, name);
+  } catch (e) {
+    return hint(`No se pudo crear el enlace: ${e.message}`);
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    // sin permiso para el portapapeles: se muestra para copiarlo a mano
+    return hint('No se pudo copiar el enlace: cópialo de aquí', { label: 'Ver enlace', run: () => window.prompt('Enlace del dibujo', url) });
+  }
+  hint(url.length > 8000 ? `Enlace de «${name}» copiado (es muy largo: algunos sitios podrían cortarlo)` : `Enlace de «${name}» copiado: quien lo abra verá el dibujo`);
+}
+
+/** Si la página se abrió con un enlace compartido (#code=…), abre ese dibujo en una pestaña nueva. */
+async function openShared() {
+  let shared;
+  try {
+    shared = await readShareHash(location.hash);
+  } catch (e) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return hint(e.message);
+  }
+  if (!shared) return;
+  // se quita del # para que recargar no lo abra otra vez
+  history.replaceState(null, '', location.pathname + location.search);
+  docs.save(currentDoc, model.getValue());
+  const again = docs.list().find((d) => docs.load(d.id) === shared.code);
+  openDoc(again ? again.id : docs.create(shared.name || 'Compartido', shared.code));
+  hint(again ? `«${docName()}» ya estaba abierto` : `Dibujo compartido «${docName()}» abierto en una pestaña nueva`);
+}
+openShared();
+window.addEventListener('hashchange', openShared);
+
 fileInput.addEventListener('change', () => {
   openDocFile(fileInput.files[0]);
   fileInput.value = '';
@@ -2209,7 +2249,7 @@ function openTabMenu(id, x, y) {
   tabMenuFor = id;
   const item = (act, ico, label) => `<button type="button" class="menu-item" role="menuitem" data-act="${act}">${icon(ico)}<b>${label}</b></button>`;
   tabMenu.innerHTML =
-    item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + '<hr class="sep">' + item('close', 'close', 'Cerrar');
+    item('rename', 'pencil', 'Renombrar') + item('dup', 'copy', 'Duplicar') + item('save', 'download', 'Descargar .js') + item('link', 'link', 'Copiar enlace') + '<hr class="sep">' + item('close', 'close', 'Cerrar');
   tabMenu.hidden = false;
   placeMenu(tabMenu, x, y);
   tabMenu.querySelector('button').focus();
@@ -2227,6 +2267,7 @@ tabMenu.addEventListener('click', (e) => {
   if (act === 'rename') startRename(id);
   else if (act === 'dup') duplicateDoc(id);
   else if (act === 'save') saveDocFile(id);
+  else if (act === 'link') copyShareLink(id);
   else if (act === 'close') closeDoc(id);
 });
 tabMenu.addEventListener('keydown', (e) =>

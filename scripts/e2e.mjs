@@ -405,6 +405,31 @@ await page.keyboard.press('ArrowRight');
 await settle();
 ok((await curTab()) === 'Círculo', '→ vuelve a la de la derecha');
 
+// compartir con un enlace: el código va en el # y quien lo abre lo ve en una pestaña nueva
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+await page.click('#doc-tabs .doc-tab.cur', { button: 'right' });
+await page.click('#tab-menu [data-act="link"]');
+await page.waitForTimeout(300);
+const link = await page.evaluate(() => navigator.clipboard.readText());
+ok(link.startsWith(new URL(url).origin) && /#code=[\w-]+&name=C%C3%ADrculo$/.test(link) && /copiado/.test(await page.textContent('#hint')), `«Copiar enlace» copia un enlace con el código dentro (${link.length} caracteres)`);
+{
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 } });
+  const other = await ctx.newPage();
+  other.on('pageerror', (e) => errors.push('enlace: ' + e.message));
+  await other.goto(link);
+  await other.waitForFunction(() => window.__trazo?.run?.scene && document.querySelector('#doc-tabs .doc-tab.cur')?.textContent.includes('Círculo'), null, { timeout: 15000 });
+  const got = await other.evaluate(() => window.__trazo.editor.getValue());
+  const tabs = await other.$$eval('#doc-tabs .doc-tab', (ts) => ts.length);
+  ok(got.includes('circle([300, 200], 50)') && !(await other.evaluate(() => location.hash)), 'quien abre el enlace ve el dibujo en una pestaña nueva, y el # se quita de la dirección');
+  await other.evaluate((h) => (location.hash = h), new URL(link).hash);
+  await other.waitForTimeout(400);
+  ok((await other.$$eval('#doc-tabs .doc-tab', (ts) => ts.length)) === tabs && /ya estaba abierto/.test(await other.textContent('#hint')), 'abrir otra vez el mismo enlace no repite la pestaña');
+  await other.evaluate((h) => (location.hash = h), new URL(link).hash.slice(0, 30));
+  await other.waitForTimeout(400);
+  ok(/incompleto o dañado/.test(await other.textContent('#hint')), 'un enlace cortado avisa de que está incompleto');
+  await ctx.close();
+}
+
 // 9a) eliminar con Supr una figura suelta
 await page.evaluate(() => {
   const ed = window.__trazo.editor;

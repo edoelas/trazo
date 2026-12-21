@@ -34,6 +34,7 @@ import close from '@phosphor-icons/core/regular/x.svg?raw';
 import trash from '@phosphor-icons/core/regular/trash.svg?raw';
 import pencil from '@phosphor-icons/core/regular/pencil-simple.svg?raw';
 import copyIcon from '@phosphor-icons/core/regular/copy.svg?raw';
+import linkIcon from '@phosphor-icons/core/regular/link-simple.svg?raw';
 
 import fnIcon from '@phosphor-icons/core/regular/function.svg?raw';
 import repeat from '@phosphor-icons/core/regular/repeat.svg?raw';
@@ -124,7 +125,7 @@ const CONS_ICONS = {
   alignOutside: sv('<rect class="a" x="44" y="44" width="168" height="168" stroke-width="40" stroke-linejoin="miter"/><rect x="64" y="64" width="128" height="128" stroke-width="10" stroke-linejoin="miter"/>'),
 };
 
-const ICONS = { ...CONS_ICONS, rectSharp, rectRound, textbox, ellipse, insert: plusSquare, plus, splitView, fillTool: paintBucket, strokeTool: penNib, star, hexagon, warning, info, goto: arrowLine, fn: fnIcon, repeat, tree, textT, bezier, paint, circle: circleIcon, square, hash, constrain: compassTool, lock, ruler, keyboard, code, image, play, lightning, cursor, point, line, polyline, polygon, fit, grid, snap, eye, preview: previewIcon, popout, download, console, details, help, book, gear, sun, moon, contrast, text, close, trash, pencil, copy: copyIcon };
+const ICONS = { ...CONS_ICONS, rectSharp, rectRound, textbox, ellipse, insert: plusSquare, plus, splitView, fillTool: paintBucket, strokeTool: penNib, star, hexagon, warning, info, goto: arrowLine, fn: fnIcon, repeat, tree, textT, bezier, paint, circle: circleIcon, square, hash, constrain: compassTool, lock, ruler, keyboard, code, image, play, lightning, cursor, point, line, polyline, polygon, fit, grid, snap, eye, preview: previewIcon, popout, download, console, details, help, book, gear, sun, moon, contrast, text, close, trash, pencil, copy: copyIcon, link: linkIcon };
 
 export function icon(name) {
   const svg = ICONS[name];

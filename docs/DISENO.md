@@ -620,6 +620,20 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   arriba y la biblioteca de componentes a la que deben ir. Un elemento nuevo
   reutiliza uno de esos componentes; solo si ninguno sirve se crea otro, y se
   apunta allí.
+- **Compartir con un enlace.** [Vigente] «Copiar enlace» (clic derecho en la
+  pestaña) copia una dirección que lleva dentro el código y el nombre del
+  dibujo: `…/#code=<código>&name=<nombre>`, con el código comprimido (deflate)
+  en base64 de URL (`src/share.js`). Quien la abre ve el dibujo en una
+  pestaña nueva, sin pisar los suyos; si ya tenía ese mismo código abierto, se
+  va a esa pestaña. El # se quita de la dirección al abrirlo, para que
+  recargar no lo repita. Va tras el # porque esa parte no se envía al
+  servidor: no hace falta servidor ni cuenta, y la página sigue siendo
+  estática. Como el mismo código da la misma imagen (principio 2), el enlace
+  lleva el dibujo exacto, ajustes de `options()` incluidos (lo que no esté en
+  `options()` sale de los Ajustes de quien lo abre). El código compartido se
+  ejecuta como cualquier otro, en el Worker aislado. Descartado: un servicio
+  que guarde los dibujos (habría que mantenerlo) y el código sin comprimir
+  (enlaces tres o cuatro veces más largos).
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
