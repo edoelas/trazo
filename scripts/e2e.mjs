@@ -817,6 +817,20 @@ await page.waitForTimeout(100);
   ok(/se calcula en la línea 4/.test(await inspText('.insp-why')), 'el candado explica por qué no se puede cambiar (debajo del valor)');
   await page.click('#inspector [data-geo="h1"] .insp-lock');
   ok(!(await page.$('#inspector .insp-why')), 'otro clic en el candado oculta el motivo');
+  // candado, cierre de pestaña y botones de las cabeceras: el mismo botón de solo icono
+  {
+    const sels = ['#inspector [data-geo="h1"] .insp-lock', '#doc-tabs .dt-close', '.pane-actions .icon-btn'];
+    const hoverBg = async (sel) => {
+      await page.hover(sel);
+      await page.waitForTimeout(60);
+      return page.$eval(sel, (el) => { const s = getComputedStyle(el); return { cls: el.classList.contains('icon-btn'), bg: s.backgroundColor, edge: s.borderTopColor, r: s.borderTopLeftRadius }; });
+    };
+    const looks = [];
+    for (const s of sels) looks.push(await hoverBg(s));
+    await page.mouse.move(5, 5);
+    const one = looks.every((l) => l.cls && l.edge === 'rgba(0, 0, 0, 0)' && l.bg === looks[0].bg && l.r === looks[0].r) && looks[0].bg !== 'rgba(0, 0, 0, 0)';
+    ok(one, `los botones de solo icono son el mismo componente (${JSON.stringify(looks)})`);
+  }
   await tpSet('[data-geo="h0"]', '120', 0);
   await settle();
   ok((await code()).includes('const c = point(120, 100);'), 'escribir x del centro cambia el point() en el código');

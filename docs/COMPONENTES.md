@@ -311,6 +311,12 @@ que iban 1 px por debajo, pasan al normal. De 10 tamaños de icono quedan tres (
 `--ico-xs` = −8 px). Todo sale de `--font` e `--ico-size`, que cambian con «Texto e iconos grandes»; antes los
 12 px de la cabecera y los iconos fijos no crecían.
 
+Botones de solo icono: hecho. En vez de `.btn-ghost.btn-icon`, el componente es `.icon-btn` (ya lo usaban las
+cabeceras): sin borde visible, transparente, `--r-chip`, y encima el gris `--hover`; `.small` para cabeceras,
+pestañas y ventanitas, con icono `--ico-sm`. El cierre de la pestaña (`.dt-close`), el de la ventanita de estilo
+(`.sp-close`) y el candado de Detalles (`.insp-lock`) pasan a usarlo y solo ponen su tamaño o su color; fuera sus
+reglas de fondo y de hover propias. Un solo tamaño de `.icon-btn.small` (se quita la regla de `.pane-actions`).
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

@@ -115,7 +115,7 @@ export class StylePop {
       body += `</div>`;
     }
     const foot = `<div class="sp-foot"><span class="sp-code"></span><button type="button" class="btn sp-insert" data-key="insert">Escribir en el código</button></div>`;
-    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body prop-list">${body}</fieldset>${foot}`;
+    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="icon-btn small sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body prop-list">${body}</fieldset>${foot}`;
     this._preview();
   }
 

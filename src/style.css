@@ -457,15 +457,22 @@ header::-webkit-scrollbar {
     display: none;
   }
 }
+/* botón de solo icono, sin borde: encima, un gris suave. .small, para cabeceras,
+   pestañas y ventanitas. En las botoneras (.tb-group) toma el aspecto de ellas. */
 .icon-btn {
   width: var(--btn);
   height: var(--btn);
   padding: 0;
   display: inline-grid;
+  flex: none;
   place-items: center;
   background: transparent;
   border: var(--border-w) solid transparent;
-  border-radius: var(--r);
+  border-radius: var(--r-chip);
+}
+.icon-btn.small {
+  width: calc(var(--btn) - 8px);
+  height: calc(var(--btn) - 8px);
 }
 @media (hover: hover) {
   .icon-btn:hover {
@@ -744,10 +751,6 @@ main.no-side > #split-details {
   display: flex;
   gap: 2px;
   margin-left: auto;
-}
-.pane-actions .icon-btn.small {
-  width: calc(var(--btn) - 8px);
-  height: calc(var(--btn) - 8px);
 }
 
 .left {
@@ -1872,16 +1875,16 @@ label.insp-row {
 
 /* candado: junto a la etiqueta, siempre pulsable aunque el control esté bloqueado */
 .insp-lock {
+  width: auto;
+  height: auto;
   padding: 1px;
-  border: none;
-  background: none;
   color: var(--muted);
-  line-height: 0;
   cursor: help;
 }
 .insp-lock .ico {
   width: var(--ico-sm);
   height: var(--ico-sm);
+  color: inherit;
 }
 .insp-lock[aria-expanded='true'] {
   color: var(--warn);
@@ -2190,18 +2193,6 @@ label.insp-row {
 #style-pop .sp-head b {
   flex: 1;
 }
-#style-pop .sp-close {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  padding: 2px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-#style-pop .sp-close:hover {
-  background: var(--hover);
-  color: var(--text);
-}
 #style-pop .sp-where {
   margin: 0 0 8px;
   color: var(--muted);
@@ -2359,24 +2350,11 @@ label.insp-row {
   padding: 0 4px;
   border-color: var(--accent);
 }
-.dt-close {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
+.doc-tab .dt-close {
+  width: calc(var(--wh-h) - 6px);
+  height: calc(var(--wh-h) - 6px);
   /* tenue en las cerradas: marca dónde acaba cada pestaña */
   opacity: 0.35;
-}
-.dt-close .ico {
-  width: var(--ico-sm);
-  height: var(--ico-sm);
 }
 .doc-tab.cur .dt-close,
 .doc-tab:hover .dt-close,
@@ -2384,7 +2362,6 @@ label.insp-row {
   opacity: 0.75;
 }
 .dt-close:hover {
-  background: var(--hover);
   opacity: 1;
 }
 /* nuevo dibujo y qué se ve: botoneras (.tb-group), del alto de la cabecera */

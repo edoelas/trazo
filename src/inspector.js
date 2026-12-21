@@ -688,7 +688,7 @@ export class Inspector {
     const lbl = row.querySelector('.insp-rl') || row;
     lbl.insertAdjacentHTML(
       'beforeend',
-      `<button type="button" class="insp-lock" data-why="${esc(key)}" aria-expanded="false" aria-label="Por qué no se puede cambiar ${esc(label)}" title="Por qué no se puede cambiar">${icon('lock')}</button>`,
+      `<button type="button" class="icon-btn insp-lock" data-why="${esc(key)}" aria-expanded="false" aria-label="Por qué no se puede cambiar ${esc(label)}" title="Por qué no se puede cambiar">${icon('lock')}</button>`,
     );
     this.reasons.set(key, { row, reasons });
   }
