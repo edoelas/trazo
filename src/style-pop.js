@@ -102,7 +102,7 @@ export class StylePop {
       body += `<label class="sp-row"><span class="sp-l">Grosor</span><input type="number" class="sp-num" data-prop="strokeWidth" min="0" step="0.5" value="${v.strokeWidth}"></label>`;
       body += `<div class="sp-block${lined ? '' : ' sp-dim'}">`;
       const preset = dashPreset(v.dash);
-      body += `<div class="sp-row sp-top"><span class="sp-l">Discontinua</span><div class="sp-presets" role="radiogroup" aria-label="Patrones habituales">${DASH_PRESETS.map(
+      body += `<div class="sp-row"><span class="sp-l">Discontinua</span><div class="sp-presets" role="radiogroup" aria-label="Patrones habituales">${DASH_PRESETS.map(
         (p) => `<button type="button" class="sp-opt sp-preset" role="radio" aria-checked="${p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}">${dashSample(p.dash, { cls: 'sp-sample' })}</button>`,
       ).join('')}</div></div>`;
       body += `<label class="sp-row"><span class="sp-l"></span><input type="text" class="sp-text" data-prop="dash" value="${esc(formatDash(v.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" aria-label="Patrón: longitudes en veces el grosor"></label>`;

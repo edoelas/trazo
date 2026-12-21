@@ -375,10 +375,6 @@ header::-webkit-scrollbar {
   border: 1px solid var(--key-side);
   border-radius: var(--r-key);
 }
-/* los bloques ya separan los grupos */
-.tb-sep {
-  display: none;
-}
 /* :is() le da la fuerza de una clase: gana a .icon-btn[aria-pressed] */
 .tb-group > :is(button, .tb-split) {
   --key-face: var(--key);
@@ -442,7 +438,22 @@ header::-webkit-scrollbar {
   width: var(--key-size, var(--btn));
 }
 .tb-split > .tb-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 14px;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* la flecha no se ilumina aparte: la tecla partida es una sola */
+.tb-more:hover,
+.tb-more[aria-expanded='true'] {
+  color: var(--text);
+}
+.tb-more .ico {
+  width: 10px;
+  height: 10px;
 }
 /* en la barra de actividad, en vertical */
 #activity .tb-group {
@@ -763,6 +774,20 @@ main.no-side > #split-details {
 .log.muted {
   color: var(--muted);
 }
+/* el panel, al pie del lateral; en la cabecera, cuántos mensajes y de qué tipo */
+#console-pane {
+  flex: 0 0 var(--console-h);
+}
+#console-pane #console {
+  flex: 1;
+  min-height: 0;
+}
+#console-info.has-error {
+  color: var(--error);
+}
+#console-info.has-warn {
+  color: var(--warn);
+}
 
 /* ---- lateral: paneles apilados ------------------------------------------------- */
 
@@ -783,10 +808,6 @@ main.no-side > #split-details {
 }
 #details-what {
   min-width: 0;
-}
-.icon-btn.small {
-  width: calc(var(--btn) - 6px);
-  height: calc(var(--btn) - 6px);
 }
 .icon-btn.small .ico {
   width: calc(var(--ico-size) - 4px);
@@ -818,15 +839,8 @@ main.no-side > #split-details {
   flex: 0 0 var(--strong-w);
 }
 
-/* ---- consola (al pie del lateral) ------------------------------------------------------ */
+/* ---- filas del árbol de la escena -------------------------------------------------------- */
 
-#console-pane {
-  flex: 0 0 var(--console-h);
-}
-#console-pane #console {
-  flex: 1;
-  min-height: 0;
-}
 .tr-row {
   display: flex;
   align-items: center;
@@ -1114,6 +1128,15 @@ kbd {
 
 /* ---- ajustes de la barra de herramientas ---------------------------------------------- */
 
+.text-btn {
+  margin-top: 6px;
+  align-self: flex-start;
+}
+.text-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .tb-config {
   display: flex;
   flex-direction: column;
@@ -1346,7 +1369,6 @@ dialog::backdrop {
 .settings input[type='radio'] {
   width: 1.1em;
   height: 1.1em;
-  accent-color: var(--text);
 }
 .seg {
   display: flex;
@@ -1429,14 +1451,6 @@ dialog::backdrop {
 
 /* ---- móvil: un panel a la vez -------------------------------------------------------- */
 
-
-#console-info.has-error {
-  color: var(--error);
-}
-#console-info.has-warn {
-  color: var(--warn);
-}
-
 @media (max-width: 760px) {
   body {
     grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -1451,9 +1465,6 @@ dialog::backdrop {
   .spacer,
   #toggle-details {
     display: none;
-  }
-  .tb-sep {
-    margin: 4px 3px;
   }
 
   /* la cabecera común (pestañas de los dibujos) arriba; debajo, el panel elegido */
@@ -1636,14 +1647,6 @@ dialog::backdrop {
 
 /* ---- reglas y líneas guía ------------------------------------------------------------ */
 
-.text-btn {
-  margin-top: 6px;
-  align-self: flex-start;
-}
-.text-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 .guide-input.dim-input {
   border-color: var(--v-dim);
 }
@@ -2001,7 +2004,6 @@ label.insp-row {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--text);
   cursor: pointer;
 }
 .insp-color {
@@ -2082,6 +2084,11 @@ label.insp-row {
   cursor: pointer;
   white-space: nowrap;
 }
+.insp-scope i {
+  font-style: normal;
+  font-size: 1.1em;
+  line-height: 1;
+}
 .insp-scope b {
   font-weight: 600;
   color: var(--text);
@@ -2158,33 +2165,6 @@ label.insp-row {
   fill: var(--panel);
 }
 
-/* botón con desplegable: el botón hace la forma elegida; la flecha abre las demás */
-.tb-split {
-  display: flex;
-  align-items: stretch;
-}
-.tb-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  margin-left: -1px;
-  padding: 0;
-  border: var(--border-w) solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-/* la flecha no se ilumina aparte: la tecla partida es una sola */
-.tb-more:hover,
-.tb-more[aria-expanded='true'] {
-  color: var(--text);
-}
-.tb-more .ico {
-  width: 10px;
-  height: 10px;
-}
 #variant-menu {
   position: fixed;
   z-index: 60;
@@ -2301,9 +2281,6 @@ label.insp-row {
   gap: 8px;
   margin: 6px 0;
 }
-#style-pop .sp-row.sp-top {
-  align-items: center;
-}
 #style-pop .sp-l {
   flex: 0 0 76px;
   color: var(--muted);
@@ -2334,8 +2311,6 @@ label.insp-row {
   background: var(--field);
   color: var(--text);
   font: inherit;
-}
-#style-pop .sp-text {
 }
 #style-pop .sp-text:invalid {
   border-color: var(--error);
@@ -2436,17 +2411,16 @@ label.insp-row {
   }
 }
 
-.insp-scope i {
-  font-style: normal;
-  font-size: 1.1em;
-  line-height: 1;
-}
-
 /* ---- cabecera del espacio de trabajo: pestañas de los dibujos y qué se ve ---------- */
 
 #work-head {
+  /* alto de los botones de la cabecera, el margen que les queda arriba y el
+     tamaño de sus botoneras (.tb-group) */
+  --wh-h: 26px;
+  --wh-gap: calc((var(--head-h) - var(--mid-w) - var(--wh-h)) / 2);
+  --key-size: calc(var(--wh-h) - 2px);
   gap: 0;
-  padding: 0 6px 0 6px;
+  padding: 0 6px;
   background: var(--panel-2);
 }
 #work-head > .pane-info {
@@ -2464,11 +2438,6 @@ label.insp-row {
    cerradas, en el color de la cabecera; la abierta, por delante, con el
    borde de la misma tinta que la línea y el color del panel, sin línea
    abajo: se une con lo que hay debajo. */
-#work-head {
-  /* alto de los botones de la cabecera y el margen que les queda arriba */
-  --wh-h: 26px;
-  --wh-gap: calc((var(--head-h) - var(--mid-w) - var(--wh-h)) / 2);
-}
 #doc-tabs {
   position: relative;
   z-index: 1;
@@ -2583,9 +2552,6 @@ label.insp-row {
   opacity: 1;
 }
 /* nuevo dibujo y qué se ve: botoneras (.tb-group), del alto de la cabecera */
-#work-head {
-  --key-size: calc(var(--wh-h) - 2px);
-}
 #work-head .tb-group .ico {
   width: 16px;
   height: 16px;

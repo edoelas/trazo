@@ -1632,11 +1632,9 @@ function renderToolbar(sync = true) {
   $('#toolbar').innerHTML =
     '<span class="brand">Traz<b>o</b></span>' +
     groups
-      .map((g, k) => {
+      .map((g) => {
         if (g === 'spacer') return '<span class="spacer"></span>';
-        const sep = k > 0 && groups[k - 1] !== 'spacer' ? '<span class="tb-sep" aria-hidden="true"></span>' : '';
         return (
-          sep +
           `<div class="tb-group${g.mobile ? ' tb-mobile' : ''}" role="group" aria-label="${g.title}" data-group="${g.id}">${g.items
             .map((a) => {
               const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${
