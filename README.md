@@ -653,10 +653,11 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   vista y exportar. La ayuda, la referencia y los ajustes están
   en la barra de actividad (en el móvil, que no la tiene, al final de esta
   barra).
-- **Relleno y Trazo.** Abren una ventanita con el color (o ninguno) y, en
-  Trazo, el grosor, la discontinua (patrones habituales o escrita a mano, como
-  `3, 2`), los extremos, las esquinas, la posición de la línea y una vista
-  previa. No cambian ningún objeto, aunque haya uno seleccionado: «Escribir en
+- **Relleno y Trazo.** Abren una ventanita con el color (una casilla para
+  ponerlo o quitarlo) y, en Trazo, el grosor, la discontinua (patrones
+  habituales o escrita a mano, como `3, 2`), los extremos, las esquinas, la
+  posición de la línea y una vista previa, con las mismas filas y botones que
+  Estilo en Detalles. No cambian ningún objeto, aunque haya uno seleccionado: «Escribir en
   el código» añade una línea `stroke(…)`, `dash(…)`, `lineJoin(…)`… donde está
   el cursor, el estilo por defecto de lo que se dibuje a partir de ahí sin
   estilo propio. El estilo de un objeto se cambia en Detalles, en el objeto o

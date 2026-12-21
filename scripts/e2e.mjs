@@ -1433,6 +1433,17 @@ await page.waitForTimeout(100);
   await page.click('#style-stroke');
   await page.waitForSelector('#style-pop:not([hidden])');
   ok((await page.getAttribute('#style-stroke', 'aria-pressed')) === 'true', 'Trazo abre su ventanita');
+  // la ventanita usa las mismas filas y botoneras que Estilo en Detalles
+  const popLook = await page.evaluate(() => {
+    const pop = document.querySelector('#style-pop');
+    const key = pop.querySelector('.opts > button');
+    return {
+      rows: pop.querySelectorAll('.prop-row > .prop-l').length,
+      groups: [...pop.querySelectorAll('.tb-group.opts')].map((g) => g.getAttribute('aria-label')).join(','),
+      key: key && [getComputedStyle(key).width, getComputedStyle(key).height].join('×'),
+    };
+  });
+  ok(popLook.rows >= 7 && popLook.groups === 'Discontinua,Extremos,Esquinas,Posición' && popLook.key === '26px×26px', `la ventanita usa las filas y botoneras de Detalles (${JSON.stringify(popLook)})`);
   await page.click('#style-pop [data-dash="dashed"]');
   await page.click('#style-pop [data-choice="lineJoin"][data-value="bevel"]');
   ok((await page.textContent('#style-pop .sp-code')).includes('dash([3, 2]); lineJoin("bevel");'), 'enseña el código que va a escribir');
@@ -1499,7 +1510,7 @@ await page.waitForTimeout(100);
   ok(/stroke: "#[0-9a-f]{6}"/.test(await code()) && !!(await page.$('#inspector [data-key="strokeWidth"]')), 'Detalles: volver a ponerlo recupera el color y las opciones');
   await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 1, column: 100 }));
   await page.click('#style-fill');
-  await page.click('#style-pop [data-none="fill"]');
+  await page.click('#style-pop [data-on="fill"]');
   await page.waitForTimeout(200);
   ok(!(await code()).includes('fill: null'), 'Relleno: «sin relleno» no cambia el objeto seleccionado');
   await page.click('#style-pop .sp-insert');

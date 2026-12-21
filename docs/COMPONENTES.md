@@ -293,6 +293,13 @@ Menús: hecho. `.pop-menu button`, `#insert-menu button` y `.vm-item` pasan a `.
 relleno, radio, tamaño de icono (20 px) y peso del título; `.menu-label` y `.menu-sep` ya no dependen de
 `.pop-menu`, y la etiqueta deja los 11 px fijos por `0.8em`.
 
+Ventanita de estilo: hecho. Las filas de Estilo pasan a nombres que no son de Detalles (`.prop-list`, `.prop-row`,
+`.prop-l`, `.prop-num`, `.prop-text`, `.prop-on`, `.prop-color`, `.prop-hex`, `.prop-idle`) y la ventanita las usa
+igual. Las botoneras de opciones (`.tb-group.opts`) las generan `dashOptions` y `choiceOptions` de
+`src/stroke-options.js` para los dos sitios. Fuera `.sp-row`, `.sp-l`, `.sp-check`, `.sp-seg`, `.sp-presets`,
+`.sp-opt`, `.sp-sample`, `.sp-color`… y los tamaños de letra fijos de 11 y 12 px. La casilla «Sin relleno» pasa a ser
+la de poner o quitar el color, como en Detalles.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

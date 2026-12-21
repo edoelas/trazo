@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { escapeHtml as esc } from './html.js';
 import { cssToHex } from './color.js';
 import { DEFAULT_STYLE } from './core/scene.js';
-import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, dashSample, parseDash, formatDash, dashPreset } from './stroke-options.js';
+import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, parseDash, formatDash, dashOptions, choiceOptions } from './stroke-options.js';
 import { formatStyleValue } from './core/edits.js';
 import { dashPattern } from './render/canvas.js';
 
@@ -35,6 +35,8 @@ export class StylePop {
     // valores elegidos (para escribir en el código) y cuáles se tocaron
     this.draft = { ...DEFAULT_STYLE, fill: '#f2cc8f', stroke: '#264653', strokeWidth: 2 };
     this.dirty = new Set();
+    // último color de cada uno, para recuperarlo al volver a poner la casilla
+    this.lastColor = { fill: this.draft.fill, stroke: this.draft.stroke };
     this.el.addEventListener('input', (e) => this._onInput(e, false));
     this.el.addEventListener('change', (e) => this._onInput(e, true));
     this.el.addEventListener('click', (e) => this._onClick(e));
@@ -65,7 +67,7 @@ export class StylePop {
     this.render();
     this.el.hidden = false;
     this._place();
-    this.el.querySelector('input, button.sp-opt')?.focus({ preventScroll: true });
+    this.el.querySelector('input')?.focus({ preventScroll: true });
     this.cb.changed?.();
   }
 
@@ -93,40 +95,41 @@ export class StylePop {
     const fill = this.kind === 'fill';
     this.el.setAttribute('aria-label', fill ? 'Relleno' : 'Trazo');
     const where = `<p class="sp-where">Escribe ${fill ? '<code>fill()</code>' : '<code>stroke()</code>, <code>dash()</code>…'} donde está el cursor: el estilo por defecto de lo que se dibuje después. Para cambiar un objeto, usa Detalles.</p>`;
+    // las mismas filas y botoneras que Estilo en Detalles
+    const row = (label, inner) => `<div class="prop-row"><span class="prop-l">${label}</span>${inner}</div>`;
     let body = '';
     if (fill) {
-      body += this._colorRow('fill', 'Color', v.fill, 'Sin relleno');
+      body += this._colorRow('fill', 'Color', v.fill);
     } else {
       const lined = !!v.stroke && v.strokeWidth > 0;
-      body += this._colorRow('stroke', 'Color', v.stroke, 'Sin línea');
-      body += `<label class="sp-row"><span class="sp-l">Grosor</span><input type="number" class="sp-num" data-prop="strokeWidth" min="0" step="0.5" value="${v.strokeWidth}"></label>`;
-      body += `<div class="sp-block${lined ? '' : ' sp-dim'}">`;
-      const preset = dashPreset(v.dash);
-      body += `<div class="sp-row"><span class="sp-l">Discontinua</span><div class="sp-presets" role="radiogroup" aria-label="Patrones habituales">${DASH_PRESETS.map(
-        (p) => `<button type="button" class="sp-opt sp-preset" role="radio" aria-checked="${p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}">${dashSample(p.dash, { cls: 'sp-sample' })}</button>`,
-      ).join('')}</div></div>`;
-      body += `<label class="sp-row"><span class="sp-l"></span><input type="text" class="sp-text" data-prop="dash" value="${esc(formatDash(v.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" aria-label="Patrón: longitudes en veces el grosor"></label>`;
-      body += `<p class="sp-help">En veces el grosor: <code>3, 2</code> es 3 dibujado, 2 vacío, y se repite. Un <code>0</code> con extremo redondo es un punto.</p>`;
-      body += this._choiceRow('lineCap', 'Extremos', CAP_LABELS, CAP_ICON, v.lineCap);
-      body += this._choiceRow('lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON, v.lineJoin);
-      body += this._choiceRow('strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON, v.strokeAlign);
+      body += this._colorRow('stroke', 'Color', v.stroke);
+      body += row('Grosor', `<input type="number" class="prop-num" data-prop="strokeWidth" min="0" step="0.5" value="${v.strokeWidth}" aria-label="Grosor">`);
+      body += `<div class="prop-list${lined ? '' : ' prop-idle'}">`;
+      body += row('Discontinua', dashOptions(v.dash));
+      body += row('Patrón', `<input type="text" class="prop-text sp-text" data-prop="dash" value="${esc(formatDash(v.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" aria-label="Patrón: longitudes en veces el grosor">`);
+      body += row('', `<p class="sp-help">En veces el grosor: <code>3, 2</code> es 3 dibujado, 2 vacío, y se repite. Un <code>0</code> con extremo redondo es un punto.</p>`);
+      body += row('Extremos', choiceOptions('lineCap', 'Extremos', CAP_LABELS, CAP_ICON, v.lineCap));
+      body += row('Esquinas', choiceOptions('lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON, v.lineJoin));
+      body += row('Posición', choiceOptions('strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON, v.strokeAlign));
       body += `<svg class="sp-preview" viewBox="0 0 220 70" aria-label="Vista previa"></svg>`;
       body += `</div>`;
     }
     const foot = `<div class="sp-foot"><span class="sp-code"></span><button type="button" class="btn sp-insert" data-key="insert">Escribir en el código</button></div>`;
-    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body">${body}</fieldset>${foot}`;
+    this.el.innerHTML = `<div class="sp-head">${icon(fill ? 'fillTool' : 'strokeTool')}<b>${fill ? 'Relleno' : 'Trazo'}</b><button type="button" class="sp-close" data-key="close" aria-label="Cerrar">${icon('close')}</button></div>${where}<fieldset class="sp-body prop-list">${body}</fieldset>${foot}`;
     this._preview();
   }
 
-  _colorRow(prop, label, value, noneLabel) {
-    const hex = value ? cssToHex(value) || '#000000' : this.draft[prop] && cssToHex(this.draft[prop]) || '#000000';
-    return `<div class="sp-row"><span class="sp-l">${label}</span><input type="color" class="sp-color" data-prop="${prop}" value="${hex}"${value ? '' : ' disabled'} aria-label="${label}"><label class="sp-check"><input type="checkbox" data-none="${prop}"${value ? '' : ' checked'}> ${noneLabel}</label></div>`;
-  }
-
-  _choiceRow(prop, label, labels, icons, value, idle = '') {
-    return `<div class="sp-row${idle ? ' sp-idle' : ''}"${idle ? ` title="${esc(idle)}"` : ''}><span class="sp-l">${label}</span><div class="sp-seg" role="radiogroup" aria-label="${label}">${Object.entries(labels)
-      .map(([k, l]) => `<button type="button" class="sp-opt" role="radio" aria-checked="${k === value}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${esc(l)} · '${k}'">${icon(icons[k])}<span>${esc(l)}</span></button>`)
-      .join('')}</div></div>`;
+  /** Línea de color, como en Detalles: casilla (poner o quitar), muestra y código. */
+  _colorRow(prop, label, value) {
+    const on = !!value;
+    const hex = (on ? cssToHex(value) : cssToHex(this.lastColor[prop] || '')) || '#000000';
+    if (on) this.lastColor[prop] = hex;
+    const what = prop === 'fill' ? 'relleno' : 'línea';
+    return (
+      `<div class="prop-row"><span class="prop-l">${label}</span>` +
+      `<input type="checkbox" class="prop-on" data-key="${prop}-on" data-on="${prop}"${on ? ' checked' : ''} aria-label="${on ? 'Quitar' : 'Poner'} ${what}" title="${on ? 'Quitar' : 'Poner'} ${what}">` +
+      `<label class="prop-color${on ? '' : ' off'}"><input type="color" data-prop="${prop}" value="${hex}"${on ? '' : ' disabled'} aria-label="${label}"><span class="prop-hex">${on ? hex : 'ninguno'}</span></label></div>`
+    );
   }
 
   /** Un valor cambió en el borrador. */
@@ -138,12 +141,11 @@ export class StylePop {
   _onInput(e, final) {
     const el = e.target;
     const prop = el.dataset.prop;
-    if (el.dataset.none) {
+    if (el.dataset.on) {
       if (!final) return;
-      const p = el.dataset.none;
+      const p = el.dataset.on;
       const color = this.el.querySelector(`input[type=color][data-prop="${p}"]`);
-      color.disabled = el.checked;
-      this._set(p, el.checked ? null : color.value);
+      this._set(p, el.checked ? color.value : null);
       this._afterLocal();
       return;
     }
@@ -175,8 +177,13 @@ export class StylePop {
       this._afterLocal();
       return;
     }
-    // color: se escribe al soltar (el selector manda muchos «input» mientras se arrastra)
-    if (!final) return;
+    // color: se escribe al soltar (el selector manda muchos «input» mientras se arrastra);
+    // mientras, solo cambia el código que se ve junto a la muestra
+    if (!final) {
+      const hexEl = el.closest('.prop-color')?.querySelector('.prop-hex');
+      if (hexEl) hexEl.textContent = el.value;
+      return;
+    }
     this._set(prop, el.value);
     this._afterLocal();
   }
@@ -203,9 +210,9 @@ export class StylePop {
   /** El borrador no cambia el dibujo: se pinta al momento, sin perder el foco (Esc sigue cerrando la ventanita). */
   _afterLocal() {
     const a = document.activeElement;
-    const key = a && this.el.contains(a) ? a.dataset.key || a.dataset.prop || a.dataset.none : null;
+    const key = a && this.el.contains(a) ? a.dataset.key || a.dataset.prop : null;
     this.render();
-    if (key) this.el.querySelector(`[data-key="${key}"], [data-prop="${key}"], [data-none="${key}"]`)?.focus({ preventScroll: true });
+    if (key) this.el.querySelector(`[data-key="${key}"], [data-prop="${key}"]`)?.focus({ preventScroll: true });
   }
 
   /** Código que escribirían los valores tocados. */

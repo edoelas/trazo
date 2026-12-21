@@ -472,7 +472,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   el estilo por defecto de lo que se dibuje después. El estilo de un objeto se
   cambia en Detalles. Descartado: que con selección escribieran en el estilo
   propio del objeto, porque repetía Detalles y la misma ventanita hacía dos
-  cosas distintas según hubiera selección.
+  cosas distintas según hubiera selección. La ventanita se ve igual que
+  Estilo en Detalles: las mismas filas (`.prop-row`) y las mismas botoneras,
+  que genera `src/stroke-options.js` para los dos sitios.
 - **Lo que no se puede editar se explica** (gris, candado y «por qué»), nunca
   se esconde sin más.
 - **Imán**: a vértices, centros, puntos medios y cortes. Si el destino es un

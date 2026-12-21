@@ -14,7 +14,7 @@
 
 import { fieldRow, textRow, numberInput, checkRow, foldRow } from './fields.js';
 import { siblings, sharingOrigin, closedShape } from './core/scene.js';
-import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, dashSample, parseDash, formatDash, dashPreset } from './stroke-options.js';
+import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, parseDash, formatDash, dashPreset, dashOptions, choiceOptions } from './stroke-options.js';
 import { describeOrigin, outerCall, localTarget } from './core/edits.js';
 import { cssToHex } from './color.js';
 import { geometryParams } from './core/params.js';
@@ -526,31 +526,23 @@ export class Inspector {
       html += this._colorRow('stroke', 'Trazo', s.stroke, this._scopeChip('stroke', gi.stroke, here, reasons.stroke));
       if (s.stroke) {
         const dis = (p) => (this._styleModes[p] ? '' : ` disabled title="${esc(reasons[p])}"`);
-        const preset = dashPreset(s.dash);
-        const custom = this.customDash || preset === 'custom';
+        const custom = this.customDash || dashPreset(s.dash) === 'custom';
         // todas las líneas iguales: etiqueta y su control, una debajo de otra
-        const row = (prop, label, inner, idle = false) => `<div class="insp-srow${idle ? ' insp-idle' : ''}" data-prop="${prop}"><span class="insp-sl">${label}</span>${inner}</div>`;
-        html += row('strokeWidth', 'Grosor', `<input type="number" class="insp-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`);
-        html += row('dash', 'Discontinua', `<div class="tb-group insp-seg insp-dashes" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
-          (p) => `<button type="button" class="insp-opt" role="radio" aria-checked="${!custom && p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}"${dis('dash')}>${dashSample(p.dash, { width: 30 })}</button>`,
-        ).join('')}<button type="button" class="insp-opt" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${dis('dash')}>${icon('pencil')}</button></div>`, !lined);
+        const row = (prop, label, inner, idle = false) => `<div class="prop-row${idle ? ' prop-idle' : ''}" data-prop="${prop}"><span class="prop-l">${label}</span>${inner}</div>`;
+        html += row('strokeWidth', 'Grosor', `<input type="number" class="prop-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`);
+        html += row('dash', 'Discontinua', dashOptions(s.dash, { custom, attrs: dis('dash') }), !lined);
         if (custom) {
-          html += `<div class="insp-srow" data-prop="dash-text"><span class="insp-sl">Patrón</span><input type="text" class="insp-dash" data-key="dash-text" value="${esc(formatDash(s.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" title="Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua." aria-label="Patrón de discontinua"${dis('dash')}></div>`;
+          html += `<div class="prop-row" data-prop="dash-text"><span class="prop-l">Patrón</span><input type="text" class="prop-text" data-key="dash-text" value="${esc(formatDash(s.dash))}" placeholder="continua · p. ej. 3, 2" spellcheck="false" title="Longitudes en veces el grosor, alternando dibujado y vacío: «3, 2». Vacío: continua." aria-label="Patrón de discontinua"${dis('dash')}></div>`;
         }
         // extremos (en líneas abiertas o discontinuas), esquinas y, en figuras cerradas, la posición
         const groups = [];
         if (!closed || s.dash) groups.push(['lineCap', 'Extremos', CAP_LABELS, CAP_ICON]);
         groups.push(['lineJoin', 'Esquinas', JOIN_LABELS, JOIN_ICON]);
         if (closed) groups.push(['strokeAlign', 'Posición', ALIGN_LABELS, ALIGN_ICON]);
-        for (const [prop, label, labels, icons] of groups) {
-          const opts = Object.entries(labels)
-            .map(([k, l]) => `<button type="button" class="insp-opt" role="radio" aria-checked="${k === s[prop]}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${dis(prop)}>${icon(icons[k])}</button>`)
-            .join('');
-          html += row(prop, label, `<div class="tb-group insp-seg" role="radiogroup" aria-label="${label}">${opts}</div>`, !lined);
-        }
+        for (const [prop, label, labels, icons] of groups) html += row(prop, label, choiceOptions(prop, label, labels, icons, s[prop], dis(prop)), !lined);
       }
     }
-    sec.insertAdjacentHTML('beforeend', `<div class="insp-style">${html}</div>`);
+    sec.insertAdjacentHTML('beforeend', `<div class="prop-list">${html}</div>`);
     this._wireStyle(sec, item);
   }
 
@@ -563,8 +555,8 @@ export class Inspector {
     const why = item.consumedBy != null ? 'Es entrada de una operación booleana: es de construcción mientras la use' : conv ? '' : 'No tiene un estilo propio donde escribirlo';
     const tip = why || (cons ? 'Quitar: vuelve a pintarse (quita construction de su estilo)' : 'Pasar a construcción: no se pinta y se ve con H (escribe construction: true en su estilo)');
     return (
-      `<div class="insp-srow" data-prop="construction"><span class="insp-sl">Construcción</span>` +
-      `<input type="checkbox" class="insp-on" data-key="construction-on" data-construction="${conv ? conv.id : ''}"${cons ? ' checked' : ''}${why ? ' disabled' : ''} aria-label="Construcción" title="${esc(tip)}"></div>`
+      `<div class="prop-row" data-prop="construction"><span class="prop-l">Construcción</span>` +
+      `<input type="checkbox" class="prop-on" data-key="construction-on" data-construction="${conv ? conv.id : ''}"${cons ? ' checked' : ''}${why ? ' disabled' : ''} aria-label="Construcción" title="${esc(tip)}"></div>`
     );
   }
 
@@ -575,10 +567,10 @@ export class Inspector {
     if (on) this.lastColor[prop] = hex;
     const dis = this._styleModes[prop] ? '' : ' disabled';
     return (
-      `<div class="insp-srow" data-prop="${prop}"><span class="insp-sl">${label}</span>` +
-      `<input type="checkbox" class="insp-on" data-key="${prop}-on" data-on="${prop}"${on ? ' checked' : ''}${dis} aria-label="${label}: ${on ? 'quitar' : 'poner'}" title="${on ? 'Quitar' : 'Poner'} ${label.toLowerCase()}">` +
-      `<label class="insp-color${on ? '' : ' off'}"><input type="color" data-key="${prop}-color" data-color="${prop}" value="${hex}"${on && !dis ? '' : ' disabled'} aria-label="Color de ${label.toLowerCase()}"><span class="insp-hex">${on ? hex : 'ninguno'}</span></label>` +
-      `<span class="insp-grow"></span>${chip}</div>`
+      `<div class="prop-row" data-prop="${prop}"><span class="prop-l">${label}</span>` +
+      `<input type="checkbox" class="prop-on" data-key="${prop}-on" data-on="${prop}"${on ? ' checked' : ''}${dis} aria-label="${label}: ${on ? 'quitar' : 'poner'}" title="${on ? 'Quitar' : 'Poner'} ${label.toLowerCase()}">` +
+      `<label class="prop-color${on ? '' : ' off'}"><input type="color" data-key="${prop}-color" data-color="${prop}" value="${hex}"${on && !dis ? '' : ' disabled'} aria-label="Color de ${label.toLowerCase()}"><span class="prop-hex">${on ? hex : 'ninguno'}</span></label>` +
+      `<span class="prop-grow"></span>${chip}</div>`
     );
   }
 
@@ -607,7 +599,7 @@ export class Inspector {
       const el = e.target;
       if (el.dataset.color) {
         this._begin();
-        el.closest('.insp-color').querySelector('.insp-hex').textContent = el.value;
+        el.closest('.prop-color').querySelector('.prop-hex').textContent = el.value;
         send(el.dataset.color, el.value, 'input');
       } else if (el.dataset.key === 'strokeWidth') {
         const n = Number(el.value);
@@ -673,7 +665,7 @@ export class Inspector {
     // el motivo de un grupo bloqueado se abre debajo de su línea
     for (const g of ['fill', 'stroke']) {
       const chip = sec.querySelector(`.insp-scope[data-why="style.${g}"]`);
-      if (chip) this.reasons.set(`style.${g}`, { row: chip.closest('.insp-srow'), reasons: [chip.title] });
+      if (chip) this.reasons.set(`style.${g}`, { row: chip.closest('.prop-row'), reasons: [chip.title] });
     }
   }
 

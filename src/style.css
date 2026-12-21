@@ -2010,65 +2010,70 @@ label.insp-row {
   margin-bottom: 4px;
 }
 
-/* estilo: una línea por cosa; etiqueta, controles y, al final, dónde se escribe */
-.insp-style {
+/* filas de propiedades (Estilo en Detalles y la ventanita de Relleno y Trazo):
+   una línea por cosa; etiqueta, controles y, al final, dónde se escribe */
+.prop-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.insp-srow {
+.prop-row {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 26px;
 }
 /* etiqueta de fila (Relleno:, Grosor:, Construcción:…): todas iguales */
-.insp-sl {
+.prop-l {
   flex: none;
   width: 13ch;
   color: var(--muted);
 }
-.insp-sl::after {
+.prop-l::after {
   content: ':';
 }
-.insp-grow {
+/* sin etiqueta (una ayuda debajo de un control): solo el hueco */
+.prop-l:empty::after {
+  content: none;
+}
+.prop-grow {
   flex: 1;
 }
-.insp-on {
+.prop-on {
   flex: none;
   width: 16px;
   height: 16px;
   margin: 0;
   cursor: pointer;
 }
-.insp-color {
+.prop-color {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
   cursor: pointer;
 }
-.insp-hex {
+.prop-hex {
   font-size: 0.9em;
   white-space: nowrap;
 }
-.insp-color.off {
+.prop-color.off {
   cursor: default;
 }
-.insp-color.off input {
+.prop-color.off input {
   opacity: 0.35;
   cursor: default;
 }
-.insp-color.off .insp-hex {
+.prop-color.off .prop-hex {
   color: var(--muted);
   font-family: inherit;
   font-style: italic;
 }
-.insp-num {
+.prop-num {
   flex: none;
   width: 52px;
 }
-.insp-dash {
+.prop-text {
   flex: 1;
   min-width: 0;
 }
@@ -2116,27 +2121,26 @@ label.insp-row {
   color: var(--warn);
   border-color: var(--warn);
 }
-/* opciones (patrones de discontinua, extremos, esquinas, posición): botoneras
-   (.tb-group) como las de la barra, más pequeñas */
-#inspector {
+/* opciones de la línea (patrones de discontinua, extremos, esquinas, posición):
+   botoneras (.tb-group) como las de la barra, más pequeñas; las genera
+   src/stroke-options.js para Detalles y para la ventanita */
+.opts {
   --key-size: 26px;
-}
-.insp-seg {
   align-self: flex-start;
 }
-.insp-opt svg {
+.opts svg {
   width: 18px;
   height: 18px;
 }
-.insp-dashes .insp-opt svg {
+.opts-dash svg {
   width: 20px;
   height: 10px;
 }
-.insp-on:disabled {
+.prop-on:disabled {
   cursor: not-allowed;
 }
 /* sin grosor, lo de la línea no cambia nada: en gris */
-.insp-idle {
+.prop-idle {
   opacity: 0.5;
 }
 .insp-why-p {
@@ -2216,99 +2220,22 @@ label.insp-row {
 #style-pop .sp-where {
   margin: 0 0 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.9em;
 }
 #style-pop .sp-body {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
-  min-width: 0;
-}
-#style-pop .sp-body[disabled] {
-  opacity: 0.5;
-}
-#style-pop .sp-block.sp-dim {
-  opacity: 0.55;
-}
-#style-pop .sp-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-}
-#style-pop .sp-l {
-  flex: 0 0 76px;
-  color: var(--muted);
-  font-size: 12px;
-}
-#style-pop .sp-check {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-}
-#style-pop .sp-num,
-#style-pop .sp-text {
-  flex: 1;
-  min-width: 0;
-}
-#style-pop .sp-presets,
-#style-pop .sp-seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  flex: 1;
-}
-#style-pop .sp-opt {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
-  border: var(--border-w) solid var(--edge);
-  border-radius: 4px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-#style-pop .sp-seg .sp-opt {
-  flex: 1;
-  flex-direction: column;
-  padding: 4px 2px;
-}
-#style-pop .sp-opt .ico {
-  width: 18px;
-  height: 18px;
-}
-#style-pop .sp-opt:hover {
-  background: var(--hover);
-}
-#style-pop .sp-opt[aria-checked='true'] {
-  background: var(--key-down);
-}
-#style-pop .sp-sample {
-  width: 28px;
-  height: 10px;
-}
-#style-pop .sp-presets {
-  flex-wrap: nowrap;
-}
-#style-pop .sp-preset {
-  padding: 4px;
-}
-#style-pop .sp-row.sp-idle {
-  opacity: 0.45;
 }
 #style-pop .sp-help {
-  margin: 2px 0 6px 84px;
+  margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.85em;
   line-height: 1.35;
 }
 #style-pop code {
   color: var(--code);
-  font-size: 11px;
 }
 #style-pop .sp-preview {
   display: block;
@@ -2335,14 +2262,9 @@ label.insp-row {
   min-width: 0;
   overflow: hidden;
   color: var(--code);
-  font-size: 11px;
+  font-size: 0.85em;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-@media (max-width: 700px) {
-  #style-pop .sp-help {
-    margin-left: 0;
-  }
 }
 
 /* ---- cabecera del espacio de trabajo: pestañas de los dibujos y qué se ve ---------- */

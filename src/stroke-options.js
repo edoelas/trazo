@@ -1,6 +1,10 @@
 // Opciones de la línea que comparten el panel Detalles y los botones Relleno y
 // Trazo de la barra: nombre en español e icono de cada valor, patrones de
-// discontinuas habituales (y su muestra) y cómo se escribe un patrón a mano («3, 2»).
+// discontinuas habituales (y su muestra), cómo se escribe un patrón a mano («3, 2»)
+// y las botoneras (.tb-group) con que se eligen, iguales en los dos sitios.
+
+import { icon } from './icons.js';
+import { escapeHtml as esc } from './html.js';
 
 export const CAP_LABELS = { butt: 'Recto', round: 'Redondeado', square: 'Cuadrado' };
 export const JOIN_LABELS = { miter: 'En pico', round: 'Redondeadas', bevel: 'Cortadas' };
@@ -54,4 +58,27 @@ const sameDash = (a, b) => (a || null) === (b || null) || (!!a && !!b && a.lengt
 export function dashPreset(dash) {
   const p = DASH_PRESETS.find((q) => sameDash(q.dash, dash));
   return p ? p.id : 'custom';
+}
+
+/**
+ * Botonera de patrones de discontinua. Con `custom` (true o false) añade la tecla del patrón
+ * a mano y, si está puesta, ningún patrón habitual sale elegido. `attrs` va en cada tecla
+ * (por ejemplo, disabled y su motivo).
+ */
+export function dashOptions(dash, { custom, attrs = '' } = {}) {
+  const preset = dashPreset(dash);
+  const keys = DASH_PRESETS.map(
+    (p) =>
+      `<button type="button" role="radio" aria-checked="${!custom && p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}"${attrs}>${dashSample(p.dash, { width: 30 })}</button>`,
+  );
+  if (custom !== undefined) keys.push(`<button type="button" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${attrs}>${icon('pencil')}</button>`);
+  return `<div class="tb-group opts opts-dash" role="radiogroup" aria-label="Discontinua">${keys.join('')}</div>`;
+}
+
+/** Botonera de un valor con nombre e icono (extremos, esquinas, posición): una tecla por valor. */
+export function choiceOptions(prop, label, labels, icons, value, attrs = '') {
+  const keys = Object.entries(labels).map(
+    ([k, l]) => `<button type="button" role="radio" aria-checked="${k === value}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${attrs}>${icon(icons[k])}</button>`,
+  );
+  return `<div class="tb-group opts" role="radiogroup" aria-label="${label}">${keys.join('')}</div>`;
 }
