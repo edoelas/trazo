@@ -546,7 +546,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   menús (Nuevo dibujo, opciones de la pestaña, Insertar, formas de dibujar)
   son un solo componente (`.menu` y `.menu-item`): icono si lo hay, el
   título, una descripción debajo y la tecla a la derecha; encima, un gris
-  suave, y el elegido, como un botón pulsado. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
+  suave, y el elegido, como un botón pulsado. Las piezas pequeñas también
+  son una sola cada una: `.chip` para contadores y etiquetas (`.chip-btn`
+  si se puede pulsar, como «objeto 1»), `.callout` para un aviso en caja
+  con raya a la izquierda y `.note` para el texto de apoyo en gris. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
   fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
   sombras en ningún sitio: lo que flota (menús, ventanitas,
   diálogos, barras del visor) se distingue por su marco de tinta. Los colores

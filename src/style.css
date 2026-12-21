@@ -329,6 +329,44 @@ input:disabled,
 select:disabled {
   cursor: not-allowed;
 }
+/* chip: etiqueta pequeña con borde (contadores y etiquetas del árbol, «objeto 1»);
+   .chip-btn se puede pulsar */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  border: var(--border-w) solid var(--edge);
+  border-radius: var(--r-chip);
+  color: var(--muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chip-btn {
+  height: calc(var(--ctl-h) - 2px);
+  padding: 0 7px;
+  cursor: pointer;
+}
+.chip-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+/* aviso: una caja con raya a la izquierda; data-kind="warn", en naranja */
+.callout {
+  padding: 6px 8px;
+  border-left: 3px solid var(--muted);
+  border-radius: 0 var(--r-chip) var(--r-chip) 0;
+  background: var(--panel-2);
+  line-height: 1.45;
+}
+.callout[data-kind='warn'] {
+  border-left-color: var(--warn);
+}
+/* nota: texto de apoyo, en gris (cada sitio pone su margen) */
+.note {
+  color: var(--muted);
+}
 /* color: una muestra del alto de los campos */
 input[type='color'] {
   flex: none;
@@ -985,24 +1023,11 @@ main.no-side > #split-details {
 }
 .tr-tag {
   margin-left: 6px;
-  padding: 0 5px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-chip);
-  color: var(--muted);
-  font-size: calc(var(--font) - 2px);
 }
-.tr-count,
 .tr-line {
   color: var(--muted);
-  font-size: calc(var(--font) - 2px);
+  font-size: 0.85em;
   font-variant-numeric: tabular-nums;
-}
-.tr-count {
-  padding: 0 5px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-chip);
-}
-.tr-line {
   min-width: 2.2em;
   text-align: right;
 }
@@ -1053,7 +1078,6 @@ body.help-window .pane-body {
   line-height: 1.5;
 }
 .pane-note {
-  color: var(--muted);
   margin: 10px 0 0;
 }
 .pane-body code,
@@ -1108,7 +1132,6 @@ kbd {
   font-size: 1.1em;
 }
 .ref-note {
-  color: var(--muted);
   margin: 6px 0 0;
 }
 .ref-fn {
@@ -1140,7 +1163,6 @@ kbd {
   white-space: pre-wrap;
 }
 .ref-handles {
-  color: var(--muted);
   font-size: 0.92em;
 }
 /* al buscar, sin notas: solo lo que coincide */
@@ -1386,10 +1408,6 @@ dialog::backdrop {
   margin: 0;
   font-size: 1.3em;
 }
-.help-tip,
-.note {
-  color: var(--muted);
-}
 
 .settings {
   padding-top: 8px;
@@ -1437,7 +1455,7 @@ dialog::backdrop {
 .seg label:has(input:checked) {
   background: var(--key-down);
 }
-.note {
+.settings .note {
   margin: 4px 0 0;
   font-size: 0.92em;
 }
@@ -1887,11 +1905,6 @@ label.insp-row {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  padding: 7px 9px;
-  border-left: 3px solid var(--muted);
-  border-radius: 0 4px 4px 0;
-  background: var(--panel-2);
-  line-height: 1.45;
 }
 .insp-note .ico {
   flex: none;
@@ -1904,9 +1917,6 @@ label.insp-row {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.insp-note[data-kind='warn'] {
-  border-left-color: var(--warn);
 }
 .insp-note[data-kind='warn'] .ico,
 .insp-note[data-msg] p {
@@ -2080,19 +2090,6 @@ label.insp-row {
 /* dónde se escribe: «objeto 1» / «origen 3»; con ⇄ si hay dos sitios */
 .insp-scope {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border: var(--border-w) solid var(--edge);
-  border-radius: var(--r-chip);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.86em;
-  cursor: pointer;
-  white-space: nowrap;
 }
 .insp-scope i {
   font-style: normal;
@@ -2106,10 +2103,6 @@ label.insp-row {
 .insp-scope .ico {
   width: 12px;
   height: 12px;
-}
-.insp-scope:hover {
-  border-color: var(--accent);
-  color: var(--text);
 }
 .insp-scope.two {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -2145,12 +2138,7 @@ label.insp-row {
 }
 .insp-why-p {
   margin: -2px 0 2px;
-  padding: 6px 8px;
-  border-left: 3px solid var(--muted);
-  border-radius: 0 4px 4px 0;
-  background: var(--panel-2);
   color: var(--muted);
-  line-height: 1.45;
 }
 
 /* restricciones (árbol y Detalles) */

@@ -2390,12 +2390,12 @@ async function saveFile(blob, filename) {
       `<code class="ref-sig"><b>${escapeHtml(e.name)}</b>(${args})</code>` +
       (e.description ? `<p>${prose(e.description)}</p>` : '') +
       (e.examples.length ? `<pre class="ref-ex">${escapeHtml(e.examples.join('\n'))}</pre>` : '') +
-      (e.handles ? `<p class="ref-handles">Tiradores: ${escapeHtml(e.handles)}</p>` : '') +
+      (e.handles ? `<p class="note ref-handles">Tiradores: ${escapeHtml(e.handles)}</p>` : '') +
       `</div>`
     );
   };
-  const group = (g) => `<section class="ref-group"><h3>${escapeHtml(g.title)}</h3>${g.note ? `<p class="ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
-  $('#help-body').innerHTML = REFERENCE.map((p) => `<section class="ref-part"><h2>${p.title}</h2><p class="ref-note">${prose(p.note)}</p>${p.groups.map(group).join('')}</section>`).join('');
+  const group = (g) => `<section class="ref-group"><h3>${escapeHtml(g.title)}</h3>${g.note ? `<p class="note ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
+  $('#help-body').innerHTML = REFERENCE.map((p) => `<section class="ref-part"><h2>${p.title}</h2><p class="note ref-note">${prose(p.note)}</p>${p.groups.map(group).join('')}</section>`).join('');
   const total = REFERENCE.reduce((n, p) => n + p.groups.reduce((m, g) => m + g.entries.length, 0), 0);
   const count = $('#ref-count');
   count.textContent = `${total} funciones`;

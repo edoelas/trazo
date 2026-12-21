@@ -300,6 +300,11 @@ igual. Las botoneras de opciones (`.tb-group.opts`) las generan `dashOptions` y 
 `.sp-opt`, `.sp-sample`, `.sp-color`… y los tamaños de letra fijos de 11 y 12 px. La casilla «Sin relleno» pasa a ser
 la de poner o quitar el color, como en Detalles.
 
+Chips y avisos: hecho. `.chip` (`.tr-tag`, `.tr-count`) y `.chip-btn` (`.insp-scope`); `.callout` con `data-kind`
+(`.insp-note`, `.insp-why-p`), en vez de `.note[data-kind]`, porque `.note` ya era la nota gris; y `.note` para
+`.pane-note`, `.ref-note`, `.ref-handles`, `.help-tip` y las notas de Ajustes. Cada sitio conserva su clase solo
+para el margen o la colocación.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

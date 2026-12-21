@@ -175,7 +175,7 @@ export class SceneTree {
     const group = n.children.length > 0;
     const open = group && this.open.has(n.key);
     const sel = n.type === 'item' ? n.itemId === this.selected || this.multi.has(n.itemId) : n.key === this.active;
-    const tags = n.tags.map((t) => `<span class="tr-tag">${esc(t)}</span>`).join('');
+    const tags = n.tags.map((t) => `<span class="chip tr-tag">${esc(t)}</span>`).join('');
     const title = [n.label, n.name, n.detail, ...n.tags].filter(Boolean).join(' · ') + (n.line ? ` · línea ${n.line}` : '');
     return (
       `<div class="tr-row${sel ? ' sel' : ''}${group ? ' group' : ''}${n.bad ? ' bad' : ''}${n.type === 'constraint' ? ' cons' : ''}" role="treeitem" tabindex="-1" data-key="${esc(n.key)}"` +
@@ -183,7 +183,7 @@ export class SceneTree {
       `<span class="tr-chev${group ? '' : ' leaf'}${open ? ' open' : ''}" aria-hidden="true"></span>` +
       `<span class="tr-ico">${icon(n.icon)}</span>` +
       `<span class="tr-label">${esc(n.label)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${n.detail ? ` <span class="tr-detail">${esc(n.detail)}</span>` : ''}${tags}</span>` +
-      (group ? `<span class="tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
+      (group ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
       (n.line ? `<span class="tr-line">${n.line}</span>` : '') +
       `</div>`
     );

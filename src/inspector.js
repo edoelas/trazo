@@ -194,7 +194,7 @@ export class Inspector {
   }
 
   _noteHtml(n, extra = '') {
-    return `<div class="insp-note" data-kind="${n.kind}"${extra}>${icon(n.kind === 'warn' ? 'warning' : 'info')}<p>${esc(n.text)}${n.links.length ? ' ' + n.links.map(linkHtml).join(' ') : ''}</p></div>`;
+    return `<div class="callout insp-note" data-kind="${n.kind}"${extra}>${icon(n.kind === 'warn' ? 'warning' : 'info')}<p>${esc(n.text)}${n.links.length ? ' ' + n.links.map(linkHtml).join(' ') : ''}</p></div>`;
   }
 
   /** Cabecera: el aviso de la última edición y los avisos del objeto. */
@@ -577,14 +577,14 @@ export class Inspector {
   /** Botoncito «objeto · n» / «origen · n»: dónde se escribe y a cuántos objetos llega. */
   _scopeChip(g, info, here, reason) {
     if (!info || !info.pref) {
-      return `<button type="button" class="insp-scope" data-scope="${g}" data-why="style.${g}" aria-expanded="false" title="${esc(reason)}" aria-label="Por qué no se puede cambiar">${icon('lock')}</button>`;
+      return `<button type="button" class="chip chip-btn insp-scope" data-scope="${g}" data-why="style.${g}" aria-expanded="false" title="${esc(reason)}" aria-label="Por qué no se puede cambiar">${icon('lock')}</button>`;
     }
     const mode = info.pref === 'origin' && info.def ? 'origin' : here ? 'local' : 'origin';
     const at = mode === 'local' ? here : info.def;
     const other = mode === 'local' ? info.def : here;
     const label = mode === 'local' ? 'objeto' : 'origen';
     const tip = `Se escribe en ${at.where}: cambia ${objs(at.n)}.${info.two ? `\nClic: escribir en ${other.where} (${objs(other.n)}).` : '\nClic: ir a la línea.'}`;
-    return `<button type="button" class="insp-scope${info.two ? ' two' : ''}" data-key="scope-${g}" data-scope="${g}" data-mode="${mode}" ${info.two ? '' : `data-line="${at.line}" `}title="${esc(tip)}" aria-label="${esc(tip)}">${label}<b>${at.n}</b>${info.two ? '<i aria-hidden="true">⇄</i>' : ''}</button>`;
+    return `<button type="button" class="chip chip-btn insp-scope${info.two ? ' two' : ''}" data-key="scope-${g}" data-scope="${g}" data-mode="${mode}" ${info.two ? '' : `data-line="${at.line}" `}title="${esc(tip)}" aria-label="${esc(tip)}">${label}<b>${at.n}</b>${info.two ? '<i aria-hidden="true">⇄</i>' : ''}</button>`;
   }
 
   /** Eventos del bloque Estilo (delegados en el bloque). */
@@ -706,7 +706,7 @@ export class Inspector {
     const text = info.reasons.join(' · ');
     // el motivo, en un párrafo debajo de su línea
     const p = document.createElement('p');
-    p.className = 'insp-why-p insp-why';
+    p.className = 'callout insp-why-p insp-why';
     p.textContent = text;
     info.row.after(p);
     this.whyBlade = p;

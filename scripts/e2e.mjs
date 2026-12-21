@@ -1617,6 +1617,13 @@ await page.waitForTimeout(100);
   ok((await selCount()) === 2, 'Mayús+clic añade a la selección');
   ok(/objetos? más seleccionad|otro objeto seleccionado/.test(await page.textContent('#inspector')), 'Detalles avisa de que hay más seleccionados');
   ok((await page.$$('#scene-tree .tr-row.sel')).length >= 2, 'el árbol marca los dos');
+  // contadores del árbol y «objeto 1» son el mismo chip; los avisos de Detalles, la misma caja
+  const chipLook = await page.evaluate(() => {
+    const look = (el) => { const s = getComputedStyle(el); return [s.fontSize, s.borderTopWidth, s.borderRadius].join(' '); };
+    const chips = [...document.querySelectorAll('.tr-count, .tr-tag, .insp-scope')];
+    return { n: chips.length, looks: [...new Set(chips.map(look))], boxes: [...document.querySelectorAll('.insp-note, .insp-why-p')].every((el) => el.classList.contains('callout')) };
+  });
+  ok(chipLook.n >= 2 && chipLook.looks.length === 1 && chipLook.boxes, `chips y avisos con un solo estilo (${JSON.stringify(chipLook)})`);
   // lo seleccionado en una lista se marca como un botón pulsado, y nada lleva sombra
   const look = await page.evaluate(() => {
     const bg = (el) => getComputedStyle(el).backgroundColor;
