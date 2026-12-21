@@ -485,13 +485,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   (estilo editor de código) y un selector **Código | Ambos | Dibujo**. Nunca se
   ocultan a la vez código y dibujo. Las pestañas, el + y el selector son
   bloques como los de la barra, del mismo alto y con el mismo margen arriba
-  (el + y los botones del selector son cuadrados y miden lo mismo). Las pestañas, además, bajan
-  hasta la línea de la cabecera: las cerradas quedan detrás, con la línea por
-  debajo. La abierta se pone delante, con las dos esquinas de arriba
-  redondeadas y el borde de la misma tinta que la línea de la cabecera, y
-  tiene el color del panel: se une con lo que hay debajo. Descartado: pestañas sueltas en forma de carpeta (otro lenguaje que
-  el de los botones) y un bloque de pestañas flotando como el selector (no se
-  veía a qué panel correspondían). Los separadores que cambian el tamaño
+  (el + y los botones del selector son cuadrados y miden lo mismo). Las
+  pestañas, además, bajan hasta la línea de la cabecera; todas tienen las dos
+  esquinas de arriba redondeadas, con un hueco pequeño entre ellas, y la línea
+  sigue por debajo de las cerradas. La abierta tiene el borde de la misma
+  tinta que la línea y el color del panel: se une con lo que hay debajo.
+  Descartado: pestañas sueltas sin borde (otro lenguaje que el de los
+  botones), un bloque de pestañas flotando como el selector (no se veía a qué
+  panel correspondían) y pestañas pegadas compartiendo borde (junto a la
+  abierta, redondeada, las demás quedaban con la esquina en ángulo). Los separadores que cambian el tamaño
   de los paneles son la propia línea de tinta, sin margen a los lados; la zona
   para agarrarlos es algo más ancha que la línea.
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,
