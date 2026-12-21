@@ -506,15 +506,17 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   tinta y sombra dura. Los colores y medidas son variables CSS al principio de
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
   panel, como en los escritorios antiguos (desperdicia espacio y confunde).
-- **Los botones de la barra son teclas físicas** y se comportan como tales.
-  Cada grupo es una bandeja hundida y sus botones, teclas de todo el alto con
-  un canto inferior (sin degradados); el color de Ejecutar y Exportar cubre la
-  tecla entera. Las teclas de un toque bajan solo mientras se pulsan; las que
-  se quedan puestas (la herramienta elegida, rejilla, imán, los paneles de la
-  barra de actividad) se quedan bajadas y con la cara iluminada en amarillo,
-  como las de una pletina. Un botón con desplegable es una sola tecla partida
-  en la forma y la flecha. Descartado: una caja en relieve con botones planos
-  dentro (un botón dentro de otro no tiene sentido físico).
+- **Los botones de la barra son un bloque de teclas pegadas**, como las de una
+  pletina. Cada grupo es un bloque con un canto inferior (sin degradados) y sus
+  botones van juntos, separados por una línea fina. El color de Ejecutar y
+  Exportar y el resaltado de una tecla ocupan todo su alto, de borde a borde
+  del bloque. Las teclas de un toque se hunden solo mientras se pulsan; las
+  que se quedan puestas (la herramienta elegida, rejilla, imán) se quedan
+  hundidas e iluminadas en amarillo. Un botón con desplegable es una sola
+  tecla partida en la forma y la flecha. En la barra de actividad, lo mismo en
+  vertical: el panel abierto se ilumina a todo el ancho. Descartado: una caja
+  en relieve con botones planos dentro (un botón dentro de otro no tiene
+  sentido físico) y cada botón como una tecla suelta (demasiado ruido).
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
