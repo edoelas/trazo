@@ -21,8 +21,9 @@
   --line: #d9d5cc; /* separaciones dentro de un panel */
   --edge: #aaa498; /* bordes de campos y fichas */
   /* teclas */
-  --tray: #dedad1; /* la bandeja donde se sientan */
-  --tray-edge: #c9c4b8;
+  --key-down: #e3ded3; /* cara de una tecla abajo */
+  --key-gap: #b9b2a4; /* sombra del hueco al bajar */
+  --key-line: #e4e0d7; /* línea tenue entre teclas */
   --key: #fcfbf8;
   --key-hover: #ffffff;
   --key-side: #a29b8d; /* borde y canto */
@@ -37,7 +38,6 @@
   --on-bg: #efd889; /* seleccionado, encendido */
   --on-edge: #b39a45;
   --on-text: #2f2b27;
-  --on-key-color: #2a211c; /* iconos sobre una tecla de color */
   --primary: #d6806a;
   --primary-edge: #9a4f3c;
   --ok: #a3b99d;
@@ -88,8 +88,9 @@
   --ink: #0c0b0a;
   --line: #433f39;
   --edge: #5c564e;
-  --tray: #191715;
-  --tray-edge: #0f0e0d;
+  --key-down: #2b2824; /* cara de una tecla abajo */
+  --key-gap: #141210; /* sombra del hueco al bajar */
+  --key-line: #2a2723; /* línea tenue entre teclas */
   --key: #3a3631;
   --key-hover: #433e38;
   --key-side: #15130f;
@@ -154,13 +155,13 @@
   --shadow: none;
   --border-w: 2px;
   --mid-w: 2px;
-  --tray: #000000;
-  --tray-edge: #ffffff;
+  --key-down: #003a42; /* cara de una tecla abajo */
+  --key-gap: #00e5ff; /* sombra del hueco al bajar */
+  --key-line: #ffffff; /* línea tenue entre teclas */
   --key: #000000;
   --key-hover: #1a1a1a;
   --key-side: #ffffff;
   --on-edge: #00e5ff;
-  --on-key-color: #000000;
 
   --v-bg: #000000;
   --v-doc-border: #ffffff;
@@ -195,13 +196,13 @@
   --accent: #0000c8;
   --on-bg: #d6dcff;
   --on-text: #000000;
-  --tray: #ffffff;
-  --tray-edge: #000000;
+  --key-down: #d6dcff; /* cara de una tecla abajo */
+  --key-gap: #0000c8; /* sombra del hueco al bajar */
+  --key-line: #000000; /* línea tenue entre teclas */
   --key: #ffffff;
   --key-hover: #eeeeee;
   --key-side: #000000;
   --on-edge: #0000c8;
-  --on-key-color: #ffffff;
   --primary: #0000c8;
   --primary-edge: #000000;
   --ok: #ffffff;
@@ -344,113 +345,91 @@ header {
   color: var(--primary);
   font-weight: inherit;
 }
-/* Botones de la barra: cada grupo es un bloque de teclas pegadas, en un mismo
-   marco con su canto, separadas por una línea fina. Una tecla puesta (la
-   herramienta elegida, rejilla, imán…) se hunde y se ilumina en amarillo de
-   arriba abajo, todo su alto, sin marco propio; las de un toque solo se hunden
-   mientras se pulsan. Un botón con desplegable es una tecla partida: la forma
-   y la flecha. En la barra de actividad, lo mismo en vertical: el panel
-   abierto se ilumina a todo el ancho. */
+/* Botones de la barra: cada grupo es un bloque de teclas pegadas, todas
+   iguales y del mismo color, separadas por una línea tenue. Cada tecla tiene
+   su canto abajo; al pulsarla baja unos píxeles: el icono baja, el canto
+   adelgaza, arriba asoma la sombra del hueco y la cara se oscurece un poco.
+   Las que se quedan puestas (herramienta elegida, rejilla, imán, el panel
+   abierto) se quedan abajo. Un botón con desplegable es una sola tecla, sin
+   línea entre la forma y la flecha. La barra de actividad, igual en vertical.
+   Con #toolbar delante para ganar a los estilos generales de .icon-btn. */
 .tb-group {
   display: flex;
   align-items: stretch;
-  gap: 0;
   overflow: hidden;
+  /* con overflow, un elemento flex se encogería hasta aplastarse (móvil) */
+  flex-shrink: 0;
   background: var(--key);
   border: 1px solid var(--key-side);
-  border-bottom-width: calc(1px + var(--key-travel));
   border-radius: var(--r-key);
 }
 /* los bloques ya separan los grupos */
 .tb-sep {
   display: none;
 }
-.tb-group > .icon-btn,
-.tb-split {
+#toolbar .tb-group > .icon-btn,
+#toolbar .tb-group > .tb-split,
+#activity .icon-btn {
   --key-face: var(--key);
   width: calc(var(--btn) - 2px);
-  height: calc(var(--btn) - 2px);
+  height: var(--btn);
+  padding: 0 0 calc(1px + var(--key-travel));
   background: var(--key-face);
   border: 0;
   border-radius: 0;
+  box-shadow: inset 0 calc(-1px - var(--key-travel)) 0 var(--key-side);
 }
-.tb-split {
+#toolbar .tb-group > .tb-split {
   display: flex;
   width: auto;
 }
-.tb-group > * + * {
-  border-left: 1px solid var(--line);
+/* línea tenue entre teclas */
+#toolbar .tb-group > :not(:first-child) {
+  border-left: 1px solid var(--key-line);
+}
+#activity .icon-btn {
+  width: 100%;
+  border-bottom: 1px solid var(--key-line);
 }
 @media (hover: hover) {
-  .tb-group > .icon-btn:hover,
-  .tb-split:hover,
+  #toolbar .tb-group > .icon-btn:hover,
+  #toolbar .tb-group > .tb-split:hover,
   #activity .icon-btn:hover {
     --key-face: var(--key-hover);
   }
 }
-/* hundida: mientras se pulsa, o puesta (además, iluminada) */
-.tb-group > .icon-btn:active,
-.tb-split:active,
-#activity .icon-btn:active {
-  --key-face: var(--sunk);
-  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.16);
-}
-.tb-group > .icon-btn[aria-pressed='true'],
-.tb-split:has(> .icon-btn[aria-pressed='true']),
+/* abajo: mientras se pulsa, o puesta */
+#toolbar .tb-group > .icon-btn:active,
+#toolbar .tb-group > .tb-split:active,
+#activity .icon-btn:active,
+#toolbar .tb-group > .icon-btn[aria-pressed='true'],
+#toolbar .tb-group > .tb-split:has(> .icon-btn[aria-pressed='true']),
 #activity .icon-btn[aria-pressed='true'] {
-  --key-face: var(--on-bg);
-  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.16);
+  --key-face: var(--key-down);
+  padding: var(--key-travel) 0 1px;
+  box-shadow:
+    inset 0 var(--key-travel) 0 var(--key-gap),
+    inset 0 -1px 0 var(--key-side);
 }
-.tb-group .icon-btn[aria-pressed='true'] .ico,
+#toolbar .tb-group .icon-btn[aria-pressed='true'] .ico,
 #activity .icon-btn[aria-pressed='true'] .ico {
-  color: var(--on-text);
+  color: var(--text);
 }
 /* dentro de la tecla partida, sus dos partes no son teclas */
-.tb-split > .icon-btn,
-.tb-split > .tb-more {
-  height: 100%;
+#toolbar .tb-split > .icon-btn,
+#toolbar .tb-split > .tb-more {
+  height: auto;
+  margin: 0;
   background: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
-.tb-split > .icon-btn {
-  width: calc(var(--btn) - 4px);
+#toolbar .tb-split > .icon-btn {
+  width: calc(var(--btn) - 8px);
 }
-.tb-split > .tb-more {
+#toolbar .tb-split > .tb-more {
   width: 14px;
-  margin: 0;
-  border-left: 1px dashed var(--line);
-}
-.tb-split > .tb-more:hover,
-.tb-split > .tb-more[aria-expanded='true'] {
-  background: rgb(0 0 0 / 0.06);
-}
-/* Ejecutar (coral) y Exportar (salvia): teclas de color, de arriba abajo */
-.tb-group > #run {
-  --key-face: var(--primary);
-}
-.tb-group > #export {
-  --key-face: var(--ok);
-}
-.tb-group > #run:active {
-  --key-face: color-mix(in srgb, var(--primary) 85%, #000);
-}
-.tb-group > #export:active {
-  --key-face: color-mix(in srgb, var(--ok) 85%, #000);
-}
-.tb-group #run .ico,
-.tb-group #export .ico {
-  color: var(--on-key-color);
-}
-/* barra de actividad: botones a todo el ancho, separados por una línea */
-#activity .icon-btn {
-  --key-face: transparent;
-  width: 100%;
-  background: var(--key-face);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
 }
 .spacer {
   flex: 1;
@@ -463,9 +442,11 @@ header {
   }
 }
 @media (min-width: 761px) and (max-width: 1560px) {
-  header .tb-group > .icon-btn,
-  header .tb-split > .icon-btn {
+  #toolbar .tb-group > .icon-btn {
     width: calc(var(--btn) - 7px);
+  }
+  #toolbar .tb-split > .icon-btn {
+    width: calc(var(--btn) - 12px);
   }
 }
 .icon-btn {

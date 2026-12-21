@@ -507,16 +507,17 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
   panel, como en los escritorios antiguos (desperdicia espacio y confunde).
 - **Los botones de la barra son un bloque de teclas pegadas**, como las de una
-  pletina. Cada grupo es un bloque con un canto inferior (sin degradados) y sus
-  botones van juntos, separados por una línea fina. El color de Ejecutar y
-  Exportar y el resaltado de una tecla ocupan todo su alto, de borde a borde
-  del bloque. Las teclas de un toque se hunden solo mientras se pulsan; las
-  que se quedan puestas (la herramienta elegida, rejilla, imán) se quedan
-  hundidas e iluminadas en amarillo. Un botón con desplegable es una sola
-  tecla partida en la forma y la flecha. En la barra de actividad, lo mismo en
-  vertical: el panel abierto se ilumina a todo el ancho. Descartado: una caja
-  en relieve con botones planos dentro (un botón dentro de otro no tiene
-  sentido físico) y cada botón como una tecla suelta (demasiado ruido).
+  pletina. Cada grupo es un bloque; sus teclas van juntas, separadas por una
+  línea tenue, y todas son iguales y del mismo color claro (también Ejecutar y
+  Exportar). Cada tecla tiene su canto abajo; al pulsarla baja unos píxeles:
+  el icono baja, el canto adelgaza, arriba asoma la sombra del hueco y la cara
+  se oscurece un poco, sin degradados. Las teclas de un toque bajan solo
+  mientras se pulsan; las que se quedan puestas (la herramienta elegida,
+  rejilla, imán, el panel abierto en la barra de actividad) se quedan abajo.
+  Un botón con desplegable es una sola tecla, sin línea entre la forma y la
+  flecha. Descartado: una caja en relieve con botones planos dentro (un botón
+  dentro de otro no tiene sentido físico), cada botón como una tecla suelta
+  (demasiado ruido) y teclas de colores (amarillo, coral, verde) que distraen.
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
