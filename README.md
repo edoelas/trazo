@@ -794,7 +794,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Móvil**: en pantallas estrechas hay pestañas abajo (Código, Dibujo,
   Detalles). En **Código** el dibujo queda en la mitad de arriba y el código en
   la de abajo. Tocar el código mueve el cursor sin sacar el teclado; el botón
-  redondo de teclado lo abre y lo cierra. Con el teclado abierto la app se
+  de teclado, abajo a la derecha, lo abre y lo cierra. Con el teclado abierto la app se
   ciñe a la parte visible: el código gana sitio y la línea del cursor sigue a
   la vista; un punto en la pestaña avisa de una selección
   o de un error. En el visor: pellizco para zoom, dos dedos para mover, un dedo

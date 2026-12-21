@@ -682,7 +682,8 @@ header::-webkit-scrollbar {
 dialog,
 #preview-bar,
 #draw-bar,
-#cons-bar {
+#cons-bar,
+#kbd-toggle {
   border: var(--strong-w) solid var(--ink);
   border-radius: 8px;
 }
@@ -1584,8 +1585,6 @@ dialog::backdrop {
     z-index: 6;
     width: 44px;
     height: 44px;
-    border: var(--strong-w) solid var(--ink);
-    border-radius: 50%;
     background: var(--key);
   }
   main[data-pane='code'] #kbd-toggle[aria-pressed='true'] {
@@ -1624,29 +1623,31 @@ dialog::backdrop {
     display: none;
   }
 
+  /* las pestañas de los dibujos, del revés: cuelgan de la línea de arriba y la
+     elegida se une al panel que muestra */
   #mobile-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    padding: 0 4px calc(4px + env(safe-area-inset-bottom));
     border-top: var(--strong-w) solid var(--ink);
     background: var(--panel-2);
-    padding-bottom: env(safe-area-inset-bottom);
   }
-  #mobile-tabs button {
-    position: relative;
+  #mobile-tabs .tab {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 6px 0 5px;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    color: var(--muted);
+    padding: 5px 0 4px;
+    border-top: 0;
+    border-radius: 0 0 var(--r-key) var(--r-key);
     font-size: var(--fs-sm);
+    position: relative; /* para el aviso */
   }
-  #mobile-tabs button[aria-pressed='true'] {
-    color: var(--text);
-    background: var(--key-down);
+  #mobile-tabs .tab[aria-pressed='true'] {
+    margin-top: calc(-1 * var(--strong-w)); /* tapa la línea */
+    padding-top: calc(5px + var(--strong-w));
+    border-top: 0;
   }
   #mobile-tabs [data-dot]::after {
     content: '';
@@ -2230,6 +2231,34 @@ label.insp-row {
 #doc-tabs::-webkit-scrollbar {
   display: none;
 }
+/* pestaña: un recuadro tenue del color del fondo; la elegida (.cur o
+   aria-pressed), del color del panel, con el borde de tinta y unida a lo que
+   muestra. Arriba (los dibujos) o abajo (los paneles, en el móvil). */
+.tab {
+  border: 1px solid var(--key-side);
+  background: var(--panel-2);
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+@media (hover: hover) {
+  .tab:not(.cur, [aria-pressed='true']):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.tab:is(.cur, [aria-pressed='true']) {
+  position: relative;
+  z-index: 1;
+  border: var(--mid-w) solid var(--ink);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .doc-tab {
   display: flex;
   flex: 0 0 auto;
@@ -2238,13 +2267,8 @@ label.insp-row {
   max-width: 14em;
   padding: 0 4px 0 10px;
   margin-bottom: var(--mid-w); /* deja ver la línea */
-  border: 1px solid var(--key-side);
   border-bottom: 0;
   border-radius: var(--r-key) var(--r-key) 0 0;
-  background: var(--panel-2);
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
 }
 .doc-tab .dt-ico {
   display: grid;
@@ -2255,29 +2279,13 @@ label.insp-row {
   width: var(--ico-sm);
   height: var(--ico-sm);
 }
-@media (hover: hover) {
-  .doc-tab:not(.cur):hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-}
 .doc-tab.cur {
-  position: relative;
-  z-index: 1;
   margin-bottom: 0;
   padding-bottom: var(--mid-w); /* tapa la línea; el texto, a la altura de las demás */
-  border: var(--mid-w) solid var(--ink);
   border-bottom: 0;
-  background: var(--panel);
-  color: var(--text);
-  font-weight: 600;
 }
 .doc-tab.cur .dt-ico {
   opacity: 1;
-}
-.doc-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 .dt-name {
   overflow: hidden;

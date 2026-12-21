@@ -1927,7 +1927,7 @@ function renderTabs() {
           ? `<input class="dt-input" value="${name}" aria-label="Nombre del dibujo" spellcheck="false">`
           : `<span class="dt-name">${name}</span>`;
       return (
-        `<div class="doc-tab${cur ? ' cur' : ''}" role="tab" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" data-id="${d.id}" ` +
+        `<div class="tab doc-tab${cur ? ' cur' : ''}" role="tab" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" data-id="${d.id}" ` +
         `title="${name} · doble clic: renombrar · clic derecho: más opciones"><span class="dt-ico" aria-hidden="true">${icon('bezier')}</span>${label}` +
         `<button type="button" class="icon-btn small dt-close" tabindex="-1" aria-label="Cerrar ${name}" title="Cerrar">${icon('close')}</button></div>`
       );

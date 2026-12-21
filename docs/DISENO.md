@@ -548,8 +548,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   texto (`.tb-group.text`). Un `<button>` sin clase no
   tiene aspecto: se lo da su componente, para que no se cuele en enlaces,
   candados o flechas. Lo seleccionado en listas, menús y opciones (Escena, variantes,
-  Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo
-  más oscuro. Los acentos quedan para la o del logo (coral), lo que se está
+  Tema) se marca igual que un botón pulsado: algo más oscuro. Las pestañas
+  son un solo componente (`.tab`), arriba para los dibujos y abajo para los
+  paneles del móvil: la elegida, del color del panel, con el borde de tinta
+  y unida a lo que muestra. El botón del teclado del móvil lleva el marco de
+  lo que flota. Los acentos quedan para la o del logo (coral), lo que se está
   creando en el código (amarillo) y enlaces, foco y el visor (azul). Los
   campos (texto, número, búsqueda, lista, color) llevan un borde fino y el
   fondo algo más claro que el panel, y todos el mismo alto (`--ctl-h`): es

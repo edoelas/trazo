@@ -336,6 +336,11 @@ Tema deja `.seg` (etiquetas con radio, cada una con su borde) por `.tb-group.opt
 `role="radio"` y `aria-checked`, como las opciones de Detalles. Fuera `.settings .row`, `.seg` y el tamaño de
 casilla de 1,1 em (ahora 16 px, como en Detalles).
 
+Pestañas del móvil y botón del teclado: hecho. `.tab` reúne lo común de `.doc-tab` (borde tenue, fondo, color, la
+elegida con el borde de tinta y el color del panel, el foco) y las pestañas del móvil la usan del revés: cuelgan de
+la línea de arriba y la elegida la tapa, en vez de un fondo gris de botón pulsado. `#kbd-toggle` deja el círculo por
+el marco de lo que flota (tinta de `--strong-w`, radio de 8 px), como los menús y las barras del visor.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

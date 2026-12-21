@@ -50,6 +50,20 @@ const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, tou
 // 1) disposición: un panel a la vez, pestañas abajo, barra en una fila
 ok(await visible('#mobile-tabs'), 'pestañas Código / Dibujo / Detalles visibles');
 ok((await visible('#viewer')) && !(await visible('#editor')) && !(await visible('#details')), 'empieza en el panel Dibujo');
+// las pestañas son las de los dibujos (.tab), abajo: la elegida, del color del panel y unida a él
+const tabLook = await page.evaluate(() => {
+  const tabs = [...document.querySelectorAll('#mobile-tabs [data-pane]')];
+  const cur = document.querySelector('#mobile-tabs [aria-pressed="true"]');
+  const s = cur && getComputedStyle(cur);
+  const k = getComputedStyle(document.querySelector('#kbd-toggle'));
+  const m = getComputedStyle(document.querySelector('#new-menu'));
+  return {
+    tabs: tabs.length === 3 && tabs.every((t) => t.classList.contains('tab')),
+    cur: !!s && s.borderTopWidth === '0px' && s.fontWeight === '600',
+    kbd: k.borderTopLeftRadius === m.borderTopLeftRadius && k.borderTopWidth === m.borderTopWidth,
+  };
+});
+ok(tabLook.tabs && tabLook.cur && tabLook.kbd, `pestañas como las de los dibujos y botón del teclado con el marco de lo que flota (${JSON.stringify(tabLook)})`);
 const head = await page.locator('header').boundingBox();
 ok(head.height < 60, `barra de herramientas en una sola fila (${Math.round(head.height)} px)`);
 const fits = await page.evaluate(() => {
