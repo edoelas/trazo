@@ -538,7 +538,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   se mueve. Un botón con desplegable es uno solo, sin línea entre la forma y
   la flecha. Los botones son siempre cuadrados: si no caben, la barra se
   desplaza en horizontal (también con la rueda del ratón), en vez de
-  estrecharlos o partirla en dos filas. Descartado: teclas con canto que bajan al pulsarlas (se probó:
+  estrecharlos o partirla en dos filas. Es un solo componente (`.tb-group` en
+  `src/style.css`, con el tamaño en `--key-size`) para la barra de arriba, la
+  de actividad, el + y el selector de la cabecera y las opciones de Detalles
+  (discontinua, extremos, esquinas, posición). Descartado: teclas con canto que bajan al pulsarlas (se probó:
   mucho detalle para poco), una caja en relieve con botones dentro (un botón
   dentro de otro no tiene sentido físico), cada botón suelto (demasiado
   ruido) y botones de colores (amarillo, coral, verde) que distraen.

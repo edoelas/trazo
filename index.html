@@ -28,9 +28,9 @@
       <!-- cabecera común de código y dibujo: los dibujos abiertos y qué se ve -->
       <div class="pane-head" id="work-head">
         <div id="doc-tabs" role="tablist" aria-label="Dibujos"></div>
-        <button type="button" id="doc-new" class="icon-btn small" aria-haspopup="menu" aria-expanded="false" aria-label="Nuevo dibujo" data-tip="Nuevo dibujo: vacío o a partir de un ejemplo" data-key="Mayús+O" data-icon="plus"></button>
+        <div class="tb-group" id="doc-new-group"><button type="button" id="doc-new" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Nuevo dibujo" data-tip="Nuevo dibujo: vacío o a partir de un ejemplo" data-key="Mayús+O" data-icon="plus"></button></div>
         <span class="pane-info" id="view-info"></span>
-        <div id="work-mode" role="radiogroup" aria-label="Qué se ve">
+        <div id="work-mode" class="tb-group" role="radiogroup" aria-label="Qué se ve">
           <button type="button" role="radio" data-mode="code" aria-label="Solo el código" data-tip="Solo el código" data-icon="code"></button>
           <button type="button" role="radio" data-mode="both" aria-label="Código y dibujo" data-tip="Código y dibujo, uno junto al otro" data-icon="splitView"></button>
           <button type="button" role="radio" data-mode="view" aria-label="Solo el dibujo" data-tip="Solo el dibujo" data-key="Mayús+F" data-icon="image"></button>

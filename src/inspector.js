@@ -538,7 +538,7 @@ export class Inspector {
         const preset = dashPreset(s.dash);
         const custom = this.customDash || preset === 'custom';
         html += `<div class="insp-srow insp-sub" data-prop="strokeWidth"><span class="insp-sl">Grosor</span><input type="number" class="insp-num" data-key="strokeWidth" min="0" step="0.5" value="${s.strokeWidth}" aria-label="Grosor"${dis('strokeWidth')}>`;
-        html += `<div class="insp-seg insp-dashes${lined ? '' : ' insp-idle'}" data-prop="dash" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
+        html += `<div class="tb-group insp-seg insp-dashes${lined ? '' : ' insp-idle'}" data-prop="dash" role="radiogroup" aria-label="Discontinua">${DASH_PRESETS.map(
           (p) => `<button type="button" class="insp-opt" role="radio" aria-checked="${!custom && p.id === preset}" data-key="dash-${p.id}" data-dash="${p.id}" title="${esc(p.label)}${p.dash ? ` · ${p.dash.join(', ')}` : ''}"${dis('dash')}>${dashSample(p.dash, { width: 30 })}</button>`,
         ).join('')}<button type="button" class="insp-opt" role="radio" aria-checked="${custom}" data-key="dash-custom" data-dash="custom" title="Patrón a mano"${dis('dash')}>${icon('pencil')}</button></div></div>`;
         if (custom) {
@@ -552,7 +552,7 @@ export class Inspector {
         html += `<div class="insp-shape insp-sub${lined ? '' : ' insp-idle'}">${groups
           .map(
             ([prop, label, labels, icons]) =>
-              `<div class="insp-g" data-prop="${prop}"><span>${label}</span><div class="insp-seg" role="radiogroup" aria-label="${label}">${Object.entries(labels)
+              `<div class="insp-g" data-prop="${prop}"><span>${label}</span><div class="tb-group insp-seg" role="radiogroup" aria-label="${label}">${Object.entries(labels)
                 .map(([k, l]) => `<button type="button" class="insp-opt" role="radio" aria-checked="${k === s[prop]}" data-key="${prop}-${k}" data-choice="${prop}" data-value="${k}" title="${label}: ${esc(l)} · '${k}'"${dis(prop)}>${icon(icons[k])}</button>`)
                 .join('')}</div></div>`,
           )

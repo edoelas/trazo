@@ -341,83 +341,6 @@ header::-webkit-scrollbar {
   color: var(--primary);
   font-weight: inherit;
 }
-/* Botones de la barra: cada grupo es un bloque de botones planos pegados,
-   todos iguales y del mismo color, sin líneas entre ellos. Pulsado, o puesto
-   (herramienta elegida, rejilla, imán, el panel abierto), se oscurece un poco;
-   no se mueve. Un botón con desplegable es uno solo, sin línea entre la forma
-   y la flecha. La barra de actividad, igual en vertical.
-   Con #toolbar delante para ganar a los estilos generales de .icon-btn. */
-.tb-group {
-  display: flex;
-  align-items: stretch;
-  overflow: hidden;
-  /* con overflow, un elemento flex se encogería hasta aplastarse (móvil) */
-  flex-shrink: 0;
-  background: var(--key);
-  border: 1px solid var(--key-side);
-  border-radius: var(--r-key);
-}
-/* los bloques ya separan los grupos */
-.tb-sep {
-  display: none;
-}
-#toolbar .tb-group > .icon-btn,
-#toolbar .tb-group > .tb-split,
-#activity .tb-group > .icon-btn {
-  --key-face: var(--key);
-  /* cuadrados siempre, también en pantallas estrechas */
-  width: var(--btn);
-  height: var(--btn);
-  padding: 0;
-  background: var(--key-face);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-#toolbar .tb-group > .tb-split {
-  display: flex;
-  width: auto;
-}
-/* en la barra de actividad, en vertical */
-#activity .tb-group {
-  flex-direction: column;
-}
-@media (hover: hover) {
-  #toolbar .tb-group > .icon-btn:hover,
-  #toolbar .tb-group > .tb-split:hover,
-  #activity .tb-group > .icon-btn:hover {
-    --key-face: var(--key-hover);
-  }
-}
-/* pulsado o puesto: algo más oscuro */
-#toolbar .tb-group > .icon-btn:active,
-#toolbar .tb-group > .tb-split:active,
-#activity .tb-group > .icon-btn:active,
-#toolbar .tb-group > .icon-btn[aria-pressed='true'],
-#toolbar .tb-group > .tb-split:has(> .icon-btn[aria-pressed='true']),
-#activity .tb-group > .icon-btn[aria-pressed='true'] {
-  --key-face: var(--key-down);
-}
-#toolbar .tb-group .icon-btn[aria-pressed='true'] .ico,
-#activity .icon-btn[aria-pressed='true'] .ico {
-  color: var(--text);
-}
-/* dentro de la tecla partida, sus dos partes no son teclas */
-#toolbar .tb-split > .icon-btn,
-#toolbar .tb-split > .tb-more {
-  height: auto;
-  margin: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-#toolbar .tb-split > .icon-btn {
-  width: var(--btn);
-}
-#toolbar .tb-split > .tb-more {
-  width: 14px;
-}
 .spacer {
   flex: 1;
 }
@@ -455,6 +378,98 @@ header::-webkit-scrollbar {
 /* alto contraste: además, el borde (el fondo solo no basta) */
 :root[data-contrast='high'] .icon-btn[aria-pressed='true'] {
   border-color: var(--accent);
+}
+
+/* ---- botoneras ------------------------------------------------------------------------
+   Un solo componente para la barra de arriba, la barra de actividad, la cabecera
+   del espacio de trabajo y las opciones de Detalles: un bloque (.tb-group) de
+   botones planos pegados, cuadrados, todos iguales y del mismo color, sin
+   líneas entre ellos. Pulsado, puesto (aria-pressed) o elegido (aria-checked):
+   algo más oscuro; no se mueve. Un botón con desplegable (.tb-split) es uno
+   solo, sin línea entre la forma y la flecha. El tamaño lo da --key-size (por
+   defecto, el de la barra). Va después de .icon-btn para ganarle. */
+.tb-group {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  /* con overflow, un elemento flex se encogería hasta aplastarse (móvil) */
+  flex-shrink: 0;
+  background: var(--key);
+  border: 1px solid var(--key-side);
+  border-radius: var(--r-key);
+}
+/* los bloques ya separan los grupos */
+.tb-sep {
+  display: none;
+}
+/* :is() le da la fuerza de una clase: gana a .icon-btn[aria-pressed] */
+.tb-group > :is(button, .tb-split) {
+  --key-face: var(--key);
+  display: inline-grid;
+  place-items: center;
+  /* cuadrados siempre, también en pantallas estrechas */
+  width: var(--key-size, var(--btn));
+  height: var(--key-size, var(--btn));
+  padding: 0;
+  background: var(--key-face);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.tb-group > .tb-split {
+  display: flex;
+  align-items: stretch; /* sus dos partes, de todo el alto */
+  width: auto;
+}
+@media (hover: hover) {
+  .tb-group > button:hover,
+  .tb-group > .tb-split:hover {
+    --key-face: var(--key-hover);
+  }
+}
+.tb-group > button:active,
+.tb-group > .tb-split:active,
+.tb-group > [aria-pressed='true'],
+.tb-group > [aria-checked='true'],
+.tb-group > [aria-expanded='true'],
+.tb-group > .tb-split:has(> [aria-pressed='true']) {
+  --key-face: var(--key-down);
+}
+.tb-group [aria-pressed='true'] .ico {
+  color: var(--text);
+}
+.tb-group > button:disabled {
+  --key-face: var(--key);
+  cursor: not-allowed;
+}
+.tb-group > button:disabled > * {
+  opacity: 0.4;
+}
+.tb-group > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* dentro de la tecla partida, sus dos partes no son teclas */
+.tb-split > .icon-btn,
+.tb-split > .tb-more {
+  height: auto;
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tb-split > .icon-btn {
+  width: var(--key-size, var(--btn));
+}
+.tb-split > .tb-more {
+  width: 14px;
+}
+/* en la barra de actividad, en vertical */
+#activity .tb-group {
+  flex-direction: column;
 }
 
 /* tooltip con nombre y atajo */
@@ -2152,49 +2167,27 @@ label.insp-row {
   color: var(--warn);
   border-color: var(--warn);
 }
-/* botones de opciones: patrones de discontinua, extremos, esquinas, posición */
-.insp-seg {
-  display: flex;
-  gap: 2px;
+/* opciones (patrones de discontinua, extremos, esquinas, posición): botoneras
+   (.tb-group) como las de la barra, más pequeñas */
+#inspector {
+  --key-size: 26px;
 }
-.insp-opt {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 24px;
-  padding: 0;
-  border: var(--border-w) solid transparent;
-  border-radius: 4px;
-  background: var(--field);
-  color: var(--muted);
-  cursor: pointer;
+.insp-seg {
+  align-self: flex-start;
 }
 .insp-opt svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 .insp-dashes .insp-opt svg {
-  width: 22px;
+  width: 20px;
   height: 10px;
 }
-.insp-opt:hover {
-  color: var(--text);
-}
-.insp-opt[aria-checked='true'] {
-  background: var(--on-bg);
-  border-color: var(--ink);
-  color: var(--on-text);
-}
-.insp-opt:disabled,
 .insp-num:disabled,
 .insp-dash:disabled,
 .insp-on:disabled,
 .insp-color input:disabled {
   cursor: not-allowed;
-}
-.insp-opt:disabled {
-  opacity: 0.45;
 }
 .insp-shape {
   display: flex;
@@ -2261,9 +2254,9 @@ label.insp-row {
   color: var(--muted);
   cursor: pointer;
 }
+/* la flecha no se ilumina aparte: la tecla partida es una sola */
 .tb-more:hover,
 .tb-more[aria-expanded='true'] {
-  background: var(--hover);
   color: var(--text);
 }
 .tb-more .ico {
@@ -2674,68 +2667,21 @@ label.insp-row {
   background: var(--hover);
   opacity: 1;
 }
-/* nuevo dibujo y qué se ve: bloques de botones como los de la barra */
-#doc-new {
-  flex: 0 0 auto;
-  /* cuadrado, del mismo tamaño que un botón del selector con su borde */
-  width: var(--wh-h);
-  height: var(--wh-h);
+/* nuevo dibujo y qué se ve: botoneras (.tb-group), del alto de la cabecera */
+#work-head {
+  --key-size: calc(var(--wh-h) - 2px);
+}
+#work-head .tb-group .ico {
+  width: 16px;
+  height: 16px;
+}
+#doc-new-group {
   margin-left: 6px;
-  border: 1px solid var(--key-side);
-  border-radius: var(--r-key);
-  background: var(--key);
-  color: var(--text);
-}
-#doc-new .ico {
-  width: 15px;
-  height: 15px;
-}
-@media (hover: hover) {
-  #doc-new:hover,
-  #work-mode button:hover {
-    background: var(--key-hover);
-  }
-}
-#doc-new:active,
-#doc-new[aria-expanded='true'],
-#work-mode button:active,
-#work-mode button[aria-checked='true'] {
-  background: var(--key-down);
 }
 @media (hover: none) {
   .dt-close {
     opacity: 0.6;
   }
-}
-
-/* qué se ve: solo el código, los dos o solo el dibujo (un bloque) */
-#work-mode {
-  display: flex;
-  flex: 0 0 auto;
-  overflow: hidden;
-  border: 1px solid var(--key-side);
-  border-radius: var(--r-key);
-  background: var(--key);
-}
-#work-mode button {
-  display: grid;
-  place-items: center;
-  width: calc(var(--wh-h) - 2px); /* cuadrados */
-  height: calc(var(--wh-h) - 2px);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-}
-#work-mode button .ico {
-  width: 16px;
-  height: 16px;
-}
-#work-mode button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
 }
 
 /* menús emergentes */
