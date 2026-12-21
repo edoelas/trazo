@@ -1728,6 +1728,33 @@ await page.waitForTimeout(100);
     };
   });
   ok(look.key && look.row === look.key && !look.shadows.length, `selección del árbol como un botón pulsado y sin sombras (${JSON.stringify(look)})`);
+  // la sugerencia elegida del autocompletado se lee bien y se distingue (el amarillo no se leía)
+  {
+    const src0 = await code();
+    await page.evaluate(() => {
+      const ed = window.__trazo.editor;
+      const end = ed.getModel().getFullModelRange().getEndPosition();
+      ed.setPosition(end);
+      ed.focus();
+    });
+    await page.keyboard.type('\nrec');
+    await page.waitForSelector('.suggest-widget .monaco-list-row.focused', { timeout: 3000 }).catch(() => {});
+    const sug = await page.evaluate(() => {
+      const r = document.querySelector('.suggest-widget .monaco-list-row.focused');
+      if (!r) return null;
+      const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = (c) => { const [R, G, B] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * R + 0.7152 * G + 0.0722 * B; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const bg = getComputedStyle(r).backgroundColor;
+      const label = r.querySelector('.label-name') || r;
+      const list = getComputedStyle(document.querySelector('.suggest-widget')).backgroundColor;
+      return { bg, text: +ratio(getComputedStyle(label).color, bg).toFixed(2), apart: bg !== list };
+    });
+    await page.keyboard.press('Escape');
+    await page.evaluate((s) => window.__trazo.editor.setValue(s), src0);
+    await settle();
+    ok(sug && sug.text >= 7 && sug.apart, `la sugerencia elegida se lee bien y se distingue del resto (${JSON.stringify(sug)})`);
+  }
   // arrastrar uno mueve los dos
   const p0 = await toScreen(50, 40);
   const p1 = await toScreen(60, 60);
