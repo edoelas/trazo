@@ -1253,8 +1253,8 @@ function applyLayout() {
   const FILL = 'minmax(0, 1fr)';
   const code = work === 'view' ? '0' : work === 'code' ? FILL : 'var(--left)';
   const view = work === 'code' ? '0' : FILL;
-  const split = work === 'both' ? '6px' : '0';
-  main.style.setProperty('--cols', [code, split, view, side ? '6px' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
+  const split = work === 'both' ? 'var(--strong-w)' : '0'; // los separadores son la línea
+  main.style.setProperty('--cols', [code, split, view, side ? 'var(--strong-w)' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
   main.dataset.work = work;
   main.classList.toggle('no-side', !side);
   const sb = $('#sidebar');
@@ -2456,7 +2456,7 @@ for (const [i, p] of SIDE_PANES.entries()) {
     const ra = a.el.getBoundingClientRect();
     const total = ra.height + p.el.getBoundingClientRect().height;
     const MIN = 60;
-    const ha = Math.min(total - MIN, Math.max(MIN, ev.clientY - ra.top - 3));
+    const ha = Math.min(total - MIN, Math.max(MIN, ev.clientY - ra.top - 1));
     const sum = paneW(a) + paneW(p);
     const round = (x) => Math.round(x * 1000) / 1000;
     settings.paneW = { ...settings.paneW, [a.key]: round((sum * ha) / total), [p.key]: round((sum * (total - ha)) / total) };

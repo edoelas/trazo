@@ -519,7 +519,7 @@ main {
   --act-w: 44px;
   --head-h: calc(var(--btn) + 2px);
   display: grid;
-  grid-template-columns: var(--cols, var(--left) 6px minmax(0, 1fr) 6px var(--details-w) var(--act-w));
+  grid-template-columns: var(--cols, var(--left) var(--strong-w) minmax(0, 1fr) var(--strong-w) var(--details-w) var(--act-w));
   grid-template-rows: var(--head-h) minmax(0, 1fr);
   min-height: 0;
 }
@@ -703,12 +703,21 @@ main.no-side > #split-details {
 }
 
 /* separadores arrastrables */
+/* son la propia línea de tinta, sin margen a los lados; la zona para
+   agarrarlos es algo más ancha (::before), por encima de lo de al lado */
 .splitter {
-  background: var(--panel) linear-gradient(var(--ink), var(--ink)) center / var(--strong-w) 100% no-repeat;
+  position: relative;
+  z-index: 6;
+  background: var(--ink);
   touch-action: none;
 }
-.splitter.h {
-  background-size: 100% var(--strong-w);
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+.splitter.h::before {
+  inset: -4px 0;
 }
 .splitter.v {
   cursor: col-resize;
@@ -718,12 +727,7 @@ main.no-side > #split-details {
 }
 .splitter:hover,
 .splitter.dragging {
-  background-image: linear-gradient(var(--accent), var(--accent));
-  background-size: 4px 100%;
-}
-.splitter.h:hover,
-.splitter.h.dragging {
-  background-size: 100% 4px;
+  background: var(--accent);
 }
 
 #editor,
@@ -822,7 +826,7 @@ main.no-side > #split-details {
   outline: none;
 }
 #sidebar > .splitter.h {
-  flex: 0 0 6px;
+  flex: 0 0 var(--strong-w);
 }
 
 /* ---- consola (al pie del lateral) ------------------------------------------------------ */
