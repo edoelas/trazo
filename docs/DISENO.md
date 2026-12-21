@@ -92,8 +92,10 @@ ninguno de los dos en el futuro.
 
 7. **Código asequible.** [Vigente] La app debe poder mantenerla una persona.
    Se prefiere un mecanismo general y sencillo a muchos casos particulares. Las
-   dependencias se añaden solo si ahorran mucho (por ejemplo: Acorn, Monaco,
-   Tweakpane). El motor de restricciones es propio y sin dependencias.
+   dependencias se añaden solo si ahorran mucho (por ejemplo: Acorn, Monaco).
+   El motor de restricciones es propio y sin dependencias. Tweakpane se quitó:
+   costaba más adaptar su aspecto (unas 250 líneas de CSS sobre sus clases
+   internas) que hacer los pocos controles que usábamos (`src/fields.js`).
 
 ---
 
@@ -494,6 +496,13 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   el móvil, que no tiene barra de actividad, aparecen al final de la barra).
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los
   botones pulsados.
+- **Números en Detalles, como en Blender**: se arrastra el propio campo a
+  izquierda o derecha (un paso por píxel; Mayús, una décima; Ctrl, a saltos
+  de diez pasos) y un clic sin arrastrar lo abre para escribir, con cuentas
+  sencillas. Mientras se arrastra el código cambia en vivo, y al soltar queda
+  un solo paso para deshacer. Un punto es su x y su y en una fila. Descartado:
+  el cuadro 2D para elegir un punto (no se usaba; para eso está el visor) y un
+  tirador aparte junto al campo (ocupa sitio).
 - **Estilo visual retro, pero funcional.** Papel claro y neutro con tinta
   oscura (y su versión de noche en el tema oscuro), una sola familia
   monoespaciada (JetBrains Mono) en la interfaz y en el código, esquinas

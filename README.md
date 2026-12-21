@@ -728,11 +728,14 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   objeto va en la cabecera («Detalles · circle()»); arriba solo salen los
   avisos que importan (una edición que falló, un texto que no cabe) y debajo
   hay tres bloques que recuerdan si los pliegas:
-  - **Geometría** (con [Tweakpane](https://tweakpane.github.io/docs/)): un
-    control a medida para cada tipo de forma y sus medidas. *Línea* (extremos,
-    y longitud y ángulo, que mueven el extremo `b`), *sucesión de líneas* y
-    *polígono* (vértices, perímetro, área), *circunferencia* (centro, radio,
-    diámetro), *rectángulo*, *punto*… Cada punto es un control 2D con selector.
+  - **Geometría**: un control a medida para cada tipo de forma y sus
+    medidas. *Línea* (extremos, y longitud y ángulo, que mueven el extremo
+    `b`), *sucesión de líneas* y *polígono* (vértices, perímetro, área),
+    *circunferencia* (centro, radio, diámetro), *rectángulo*, *punto*… Cada
+    punto lleva su x y su y en una fila. Los números se cambian como en
+    Blender: **arrastrando el campo** a izquierda o derecha (Mayús: más fino;
+    Ctrl: a saltos), o con un clic para escribirlo (admite cuentas como
+    `2*16`; Intro confirma, Esc deshace; flechas arriba y abajo: un paso).
     Los parámetros que son números escritos en el código se editan aquí y el
     cambio va al código, como al arrastrar. En la cabecera, la línea que crea
     la forma.
@@ -876,7 +879,8 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |
 | `src/llms.js` | `llms.txt` y `llms-full.txt` para asistentes de IA, generados de la referencia, el README y los ejemplos (los publica el plugin de `vite.config.js`). |
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
-| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz (la geometría del panel de detalles usa Tweakpane). |
+| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. |
+| `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
 ### Módulos y cómo se relacionan
 

@@ -59,7 +59,7 @@ const toScreen = (x, y) =>
     const r = v.canvas.getBoundingClientRect();
     return { x: r.left + v.view.ox + x * v.view.s, y: r.top + v.view.oy + y * v.view.s };
   }, [x, y]);
-// texto visible del panel de detalles, incluidos los campos de Tweakpane
+// texto visible del panel de detalles, incluidos los valores de los campos
 const inspText = (sel = '') =>
   page.evaluate((sel) => {
     const root = document.querySelector('#inspector ' + sel);
@@ -75,16 +75,16 @@ const inspText = (sel = '') =>
     walk(root);
     return parts.join(' ');
   }, sel);
-// escribe en el campo de texto n de un control de Tweakpane del panel de detalles
+// escribe en el campo de texto n de una fila del panel de detalles
 const tpSet = (sel, value, n = 0) =>
   page.evaluate(([sel, value, n]) => {
-    const i = document.querySelectorAll(`#inspector ${sel} input.tp-txtv_i, #inspector ${sel} input[type="text"]`)[n];
+    const i = document.querySelectorAll(`#inspector ${sel} input[type="text"]`)[n];
     i.value = value;
     i.dispatchEvent(new Event('change', { bubbles: true }));
   }, [sel, value, n]);
 const tpGet = (sel, n = 0) =>
   page.evaluate(([sel, n]) => {
-    const i = document.querySelectorAll(`#inspector ${sel} input.tp-txtv_i, #inspector ${sel} input[type="text"]`)[n];
+    const i = document.querySelectorAll(`#inspector ${sel} input[type="text"]`)[n];
     return i ? { value: i.value, disabled: i.disabled } : null;
   }, [sel, n]);
 // color de Relleno o Trazo en el bloque Estilo (como si se eligiera en el selector)
@@ -778,6 +778,40 @@ await page.waitForTimeout(100);
   await tpSet('[data-geo="h0"]', '120', 0);
   await settle();
   ok((await code()).includes('const c = point(120, 100);'), 'escribir x del centro cambia el point() en el código');
+  // como en Blender: arrastrar el campo cambia el número; al soltar, un solo paso para deshacer
+  {
+    const box = await page.locator('#inspector [data-geo="h0"] input').first().boundingBox();
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(box.x + 10, cy);
+    await page.mouse.down();
+    for (let dx = 5; dx <= 30; dx += 5) await page.mouse.move(box.x + 10 + dx, cy);
+    await page.waitForTimeout(200); // el código se actualiza a su ritmo mientras se arrastra
+    ok(/point\(150, 100\)/.test(await code()), `arrastrar el campo cambia el código en vivo (${(await code()).split('\n')[1]})`);
+    await page.mouse.up();
+    await settle();
+    ok((await code()).includes('const c = point(150, 100);') && !(await page.evaluate(() => document.activeElement?.matches('#inspector input'))), 'al soltar queda el valor y el campo no se abre');
+    await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+    await settle();
+    ok((await code()).includes('const c = point(120, 100);'), 'un arrastre se deshace de una vez');
+    // un clic sin arrastrar abre el campo para escribir; admite cuentas
+    const inp = page.locator('#inspector [data-geo="h0"] input').first();
+    await inp.click();
+    ok(await inp.evaluate((i) => document.activeElement === i), 'un clic sin arrastrar abre el campo para escribir');
+    await inp.fill('100 + 2*5');
+    await inp.press('Enter');
+    await settle();
+    ok((await code()).includes('const c = point(110, 100);'), 'una cuenta se escribe como su resultado');
+    await page.locator('#inspector [data-geo="h0"] input').first().click();
+    await page.keyboard.press('ArrowUp');
+    await settle();
+    ok((await code()).includes('const c = point(111, 100);'), 'flecha arriba: un paso más');
+    await page.keyboard.press('Escape');
+    for (let k = 0; k < 2; k++) {
+      await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+      await settle();
+    }
+    ok((await code()).includes('const c = point(120, 100);'), 'deshacer vuelve al valor de antes');
+  }
   const diam = await tpGet('[data-geo="m.diam"]');
   ok(diam && diam.value === '120' && diam.disabled, 'Medidas: diámetro calculado y bloqueado (el radio es una expresión)');
   // punto parcialmente literal: x calculada, y editable
@@ -814,7 +848,7 @@ await page.waitForTimeout(100);
   await page.waitForTimeout(200);
   ok(
     !!(await page.$('#inspector [data-group="geometry"][data-shape="polyline"]')) &&
-      (await page.$$('#inspector [data-group="vertices"] .tp-lblv[data-geo]')).length === 3,
+      (await page.$$('#inspector [data-group="vertices"] .insp-row[data-geo]')).length === 3,
     'sucesión de líneas: carpeta con sus 3 vértices',
   );
   await tpSet('[data-group="vertices"] [data-geo]:nth-child(2)', '90', 0);

@@ -1710,209 +1710,163 @@ dialog::backdrop {
   box-shadow: var(--shadow);
 }
 
-/* ---- Tweakpane en los detalles --------------------------------------------------------
-   Tweakpane trae su propio look (tarjeta redondeada, sombra, carpetas con fondo y sangría
-   en escalera). Aquí se aplana para que parezca parte de la app: secciones como las del
-   resto de paneles, sin sangrías, enlaces en vez de botones. Se apoya en las variables
-   --tp-* (públicas) y en algunas clases internas tp-*: fija la versión de tweakpane. */
+/* ---- campos de los detalles (src/fields.js) ------------------------------------------
+   Filas con la etiqueta a la izquierda y el valor a la derecha. Los números se
+   arrastran (cursor de flechas) o se escriben con un clic. */
 
-.insp-tp {
-  --tp-base-background-color: transparent;
-  --tp-base-shadow-color: transparent;
-  --tp-base-border-radius: 0;
-  --tp-base-font-family: inherit;
-  --tp-blade-border-radius: 4px;
-  --tp-blade-horizontal-padding: 0;
-  --tp-blade-value-width: 60%;
-  --tp-container-horizontal-padding: 0;
-  --tp-container-vertical-padding: 6px;
-  --tp-container-unit-spacing: 6px;
-  --tp-container-unit-size: 24px;
-  --tp-button-background-color: transparent;
-  --tp-button-background-color-active: var(--hover);
-  --tp-button-background-color-focus: var(--hover);
-  --tp-button-background-color-hover: var(--hover);
-  --tp-button-foreground-color: var(--accent);
-  --tp-container-background-color: transparent;
-  --tp-container-background-color-active: var(--hover);
-  --tp-container-background-color-focus: var(--hover);
-  --tp-container-background-color-hover: var(--hover);
-  --tp-container-foreground-color: var(--text);
-  --tp-groove-foreground-color: var(--line);
-  --tp-input-background-color: var(--field);
-  --tp-input-background-color-active: var(--field);
-  --tp-input-background-color-focus: var(--field);
-  --tp-input-background-color-hover: var(--field);
-  --tp-input-foreground-color: var(--text);
-  --tp-label-foreground-color: var(--muted);
-  --tp-monitor-background-color: transparent;
-  --tp-monitor-foreground-color: var(--text);
-}
-:root[data-size='large'] .insp-tp {
-  --tp-container-unit-size: 32px;
-}
-.insp-tp .tp-rotv {
-  font-family: inherit;
+.insp-fields {
+  --row-h: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0;
   font-size: calc(var(--font) - 1px);
-  font-weight: 400;
   line-height: 1.2;
-  border-radius: 0;
-  box-shadow: none;
 }
-.insp-tp .tp-rotv_c {
-  padding: 0;
+:root[data-size='large'] .insp-fields {
+  --row-h: 32px;
 }
-
-/* carpetas dentro de un bloque (Vértices): título en negrita, sin fondo */
-.insp-tp .tp-fldv_b {
-  border-radius: 0 !important;
-  padding-right: 8px;
-  transition: none;
-  height: 26px;
-  line-height: 26px;
-  font-weight: 600;
+.insp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-h);
 }
-.insp-tp .tp-rotv_c > .tp-fldv:not(.tp-v-fst) {
-  margin-top: 6px;
+.insp-row.insp-full {
+  grid-template-columns: minmax(0, 1fr);
 }
-/* unos pocos vértices van sin carpeta visible */
-.insp-tp .insp-flat > .tp-fldv_b {
-  display: none;
+.insp-rl {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
 }
-.insp-tp .tp-fldv_b:focus:not(:focus-visible) {
-  background: none;
-}
-.insp-tp .tp-fldv_b:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-/* plegar/desplegar: flecha a la izquierda del título (› cerrada, ⌄ abierta) */
-.insp-tp .tp-fldv_b {
-  padding-left: 18px;
-}
-.insp-tp .tp-fldv_m {
-  left: 4px;
-  right: auto;
-  width: 6px;
-  height: 6px;
-  margin: auto 0;
-  background: none;
-  border-radius: 0;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  opacity: 0.7;
-  transform: translateX(-1px) rotate(-45deg);
-  transition: transform 0.15s ease-in-out;
-}
-.insp-tp .tp-fldv.tp-fldv-expanded > .tp-fldv_b > .tp-fldv_m {
-  transform: translateY(-2px) rotate(45deg);
-}
-.insp-tp .tp-fldv_b:hover > .tp-fldv_m {
-  opacity: 1;
-}
-/* sin sangría en escalera ni raíl lateral: la jerarquía la dan los títulos */
-.insp-tp .tp-fldv_c {
-  padding-left: 0;
-}
-.insp-tp .tp-fldv_c > .tp-cntv {
-  margin-left: 0;
-}
-.insp-tp .tp-fldv_i {
-  display: none;
-}
-.insp-tp .tp-fldv_c > .tp-fldv:not(.tp-v-fst) {
-  margin-top: 8px;
-}
-.insp-tp .tp-sprv_r {
-  background-color: var(--line);
-  height: var(--border-w);
-}
-
-/* filas: etiqueta a la izquierda, valor a la derecha */
-.insp-tp .tp-lblv {
-  padding-left: 0;
-  padding-right: 0;
-}
-.insp-tp .tp-lblv_l {
-  padding-left: 0;
-  padding-right: 8px;
-}
-.insp-tp .tp-lblv-nol .tp-lblv_v,
-.insp-tp .insp-full .tp-lblv_v {
-  width: 100%;
-}
-.insp-tp .insp-full .tp-lblv_l {
-  display: none;
-}
-/* campos: los de la app (fondo de campo, borde fino) */
-.insp-tp .tp-txtv_i,
-.insp-tp .tp-colswv_sw,
-.insp-tp .tp-ckbv_w,
-.insp-tp .tp-p2dv_b {
-  border: var(--border-w) solid var(--edge);
-}
-.insp-tp .tp-txtv_i {
-  padding-left: 6px;
-  padding-right: 6px;
-}
-.insp-tp .tp-txtv_i:hover {
-  border-color: color-mix(in srgb, var(--text) 35%, var(--line));
-}
-.insp-tp .tp-txtv_i:focus {
-  border-color: var(--accent);
-}
-:root[data-contrast='high'] .insp-tp .tp-txtv_i,
-:root[data-contrast='high'] .insp-tp .tp-ckbv_w {
-  border-color: var(--text);
-}
-.insp-tp .tp-p2dv_b {
-  background: var(--field);
-  color: var(--accent);
-}
-/* bloqueado: no hay campo, solo el valor en gris (consultable con el candado) */
-.insp-tp .insp-locked .tp-lblv_l {
-  font-style: italic;
-}
-.insp-tp .insp-locked .tp-txtv_i {
-  border-color: transparent;
-  background: transparent;
-}
-.insp-tp .insp-locked .tp-txtv_k::before {
-  display: none;
-}
-.insp-tp .insp-locked .insp-lock {
-  pointer-events: auto;
-  opacity: 1;
-  vertical-align: middle;
-  margin-left: 2px;
-}
-
-/* botones que llevan al código: enlaces */
-.insp-tp .insp-jump .tp-btnv_b {
-  font-weight: 400;
-  text-align: left;
-  padding: 0 4px;
-  margin-left: -4px;
-  width: calc(100% + 4px);
-}
-.insp-tp .insp-jump .tp-btnv_b:hover .tp-btnv_t {
-  text-decoration: underline;
-}
-.insp-tp .insp-jump .tp-btnv_t {
-  display: block;
-  text-align: left;
+.insp-rl > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.insp-tp .insp-jump .tp-btnv_b:disabled {
-  opacity: 1;
+.insp-rv {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
-.insp-tp .insp-jump .tp-btnv_b:disabled .tp-btnv_t {
+/* número: se arrastra a izquierda o derecha; un clic lo abre para escribir */
+.insp-numf {
+  flex: 1;
+  min-width: 0;
+  height: var(--row-h);
+  padding: 0 6px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.insp-numf:focus {
+  cursor: text;
+}
+@media (hover: hover) {
+  .insp-numf:not(:disabled, :focus):hover {
+    border-color: color-mix(in srgb, var(--text) 35%, var(--line));
+    background: var(--panel);
+  }
+}
+body.insp-dragging,
+body.insp-dragging * {
+  cursor: ew-resize !important;
+  user-select: none;
+}
+:root[data-contrast='high'] .insp-numf {
+  border-color: var(--text);
+}
+/* bloqueado o calculado: el valor en gris, sin campo (el candado dice por qué) */
+.insp-numf:disabled {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  cursor: default;
+  padding-left: 0;
+}
+.insp-locked .insp-rl > span {
+  font-style: italic;
+}
+/* solo lectura: texto normal, que puede ocupar varias líneas */
+.insp-ro .insp-rv {
+  display: block;
+  color: var(--text);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.insp-help .insp-rv,
+.insp-id .insp-rv {
   color: var(--muted);
 }
+.insp-bad .insp-rv {
+  color: var(--error);
+}
+.insp-danger button {
+  color: var(--error);
+}
+/* casilla: toda la fila se puede pulsar */
+label.insp-row {
+  cursor: pointer;
+}
+.insp-crow input {
+  margin: 0;
+}
+/* enlace a una línea del código */
+.insp-jump {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.insp-sep {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: var(--border-w) solid var(--line);
+}
+/* sección plegable (Vértices): título en negrita con la flecha a la izquierda */
+.insp-fold,
+.insp-fold-b,
+.insp-flat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.insp-fold-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.insp-fold-t i {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: translateY(-2px) rotate(45deg);
+}
+.insp-fold.closed .insp-fold-t i {
+  transform: translateX(-1px) rotate(-45deg);
+}
+.insp-fold.closed .insp-fold-b {
+  display: none;
+}
 
-/* candado: dentro de la etiqueta, siempre pulsable aunque el control esté bloqueado */
+/* candado: junto a la etiqueta, siempre pulsable aunque el control esté bloqueado */
 .insp-lock {
   padding: 1px;
   border: none;
@@ -1927,42 +1881,6 @@ dialog::backdrop {
 }
 .insp-lock[aria-expanded='true'] {
   color: var(--warn);
-}
-
-/* textos de solo lectura (avisos, motivos): texto normal a todo el ancho */
-.insp-tp .insp-text .tp-mllv_i,
-.insp-tp .insp-text .tp-sglv_i {
-  font-family: inherit;
-  font-size: inherit;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  resize: none;
-  overflow: hidden;
-  color: var(--text);
-  opacity: 1;
-  padding: 0;
-  /* sin el borde, la sombra ni las esquinas nativas (iOS las pinta) */
-  -webkit-appearance: none;
-  appearance: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-  -webkit-text-fill-color: currentColor;
-}
-/* el motivo de un candado, debajo del valor (como .insp-why-p) */
-.insp-tp .insp-why .tp-mllv_i {
-  padding: 6px 8px;
-  border-left: 3px solid var(--muted);
-  border-radius: 0 var(--r-chip) var(--r-chip) 0;
-  background: var(--panel-2);
-  color: var(--muted);
-}
-.insp-tp .insp-help .tp-mllv_i {
-  color: var(--muted);
-}
-.insp-tp .insp-id .tp-sglv_i {
-  color: var(--muted);
 }
 
 /* ---- detalles: cabecera con avisos y origen ------------------------------------------- */
@@ -2338,12 +2256,6 @@ dialog::backdrop {
 }
 .tr-row.cons .tr-ico {
   color: var(--v-dim);
-}
-.insp-bad textarea {
-  color: var(--error) !important;
-}
-.insp-danger button {
-  color: var(--error);
 }
 
 

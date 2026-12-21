@@ -1,6 +1,6 @@
 // Inspector del objeto seleccionado. Tres bloques plegables:
-//  - Geometría: los parámetros de la forma y sus medidas (Tweakpane). En la
-//    cabecera, la línea del código que la crea.
+//  - Geometría: los parámetros de la forma y sus medidas (campos que se
+//    arrastran, src/fields.js). En la cabecera, la línea del código que la crea.
 //  - Estilo: Relleno en una línea (activar, color, dónde se escribe) y Trazo
 //    igual, con grosor, discontinua, extremos, esquinas y posición debajo.
 //    El botoncito del final de cada línea dice dónde se escribe el cambio
@@ -12,7 +12,7 @@
 // Arriba, solo los avisos que importan (la última edición que falló, el texto
 // que no cabe, la selección múltiple).
 
-import { Pane } from 'tweakpane';
+import { fieldRow, textRow, numberInput, checkRow, foldRow } from './fields.js';
 import { siblings, sharingOrigin, closedShape } from './core/scene.js';
 import { CAP_LABELS, JOIN_LABELS, ALIGN_LABELS, CAP_ICON, JOIN_ICON, ALIGN_ICON, DASH_PRESETS, dashSample, parseDash, formatDash, dashPreset } from './stroke-options.js';
 import { describeOrigin, outerCall, localTarget } from './core/edits.js';
@@ -37,8 +37,6 @@ const fmtN = (v) => String(Math.round(v * 100) / 100);
 const objs = (n) => (n === 1 ? '1 objeto' : `${n} objetos`);
 /** Enlace a una línea del código ({ text, line }). */
 const linkHtml = (l) => `<button type="button" class="insp-link" data-line="${l.line}" title="Ir a la línea ${l.line}">${esc(l.text)}</button>`;
-/** Filas que ocupará un texto de solo lectura (aprox. 34 caracteres por fila). */
-const rowsFor = (text) => Math.min(6, Math.max(1, Math.ceil(text.length / 34)));
 
 export class Inspector {
   /**
@@ -60,19 +58,10 @@ export class Inspector {
     this.busy = false;
     this.deferred = null;
     this.message = '';
-    this.panes = []; // un Tweakpane por bloque
     this.expanded = new Map(); // bloques plegados o abiertos por el usuario
     this.openWhy = null; // candado abierto (se conserva al volver a pintar)
     this.customDash = false; // el campo de patrón a mano, abierto
     this.lastColor = {}; // último color de relleno y trazo, para volver a activarlos
-    // al mostrarse o cambiar de ancho, los textos se reajustan
-    let lastW = 0;
-    new ResizeObserver(() => {
-      if (el.offsetWidth !== lastW) {
-        lastW = el.offsetWidth;
-        this._fitTexts();
-      }
-    }).observe(el);
     // los botones que llevan a una línea del código llevan data-line
     el.addEventListener('click', (e) => {
       const cv = e.target.closest('[data-convert]');
@@ -121,11 +110,9 @@ export class Inspector {
       this.customDash = false;
     }
     // al editar el mismo objeto, el panel se rehace sin moverse de donde estaba
-    this.keepScroll = same ? this.el.scrollTop : 0;
+    const keepScroll = same ? this.el.scrollTop : 0;
     const focusKey = same ? document.activeElement?.closest?.('#inspector [data-key]')?.dataset.key : null;
     this.lastItemId = id;
-    for (const p of this.panes) p.dispose();
-    this.panes = [];
     this.el.innerHTML = '<div class="insp-head"></div><div class="insp-body"></div>';
     this.body = this.el.lastChild;
     this.notes = [];
@@ -151,21 +138,7 @@ export class Inspector {
       this._toggleWhy(k);
     }
     if (focusKey) this.el.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
-    this.el.scrollTop = this.keepScroll;
-    this._fitTexts();
-  }
-
-  /** Los textos de solo lectura ocupan justo lo que necesitan. */
-  _fitTexts() {
-    requestAnimationFrame(() => {
-      if (!this.el.offsetWidth) return; // oculto (móvil, otra pestaña): al mostrarse
-      for (const ta of this.el.querySelectorAll('.insp-text textarea')) {
-        ta.style.height = 'auto';
-        ta.style.height = ta.scrollHeight + 2 + 'px';
-      }
-      if (this.keepScroll) this.el.scrollTop = this.keepScroll;
-      this.keepScroll = 0;
-    });
+    this.el.scrollTop = keepScroll;
   }
 
   /** Nombre del objeto para el usuario: «circle()», «Forma», «Texto»… */
@@ -192,27 +165,22 @@ export class Inspector {
       const closed = s.classList.toggle('closed');
       t.setAttribute('aria-expanded', String(!closed));
       this.expanded.set(key, !closed);
-      if (!closed) this._fitTexts();
     });
     this.body.appendChild(s);
     return s.lastChild;
   }
 
-  /** Tweakpane dentro de un bloque. */
-  _paneIn(container) {
+  /** Lista de campos dentro de un bloque. */
+  _fields(container) {
     const host = document.createElement('div');
-    host.className = 'insp-tp';
+    host.className = 'insp-fields';
     container.appendChild(host);
-    const p = new Pane({ container: host });
-    this.panes.push(p);
-    return p;
+    return host;
   }
 
-  /** Carpeta que recuerda si el usuario la plegó. */
+  /** Sección plegable que recuerda si el usuario la plegó. */
   _folder(parent, title, { expanded = true, key = title } = {}) {
-    const f = parent.addFolder({ title, expanded: this.expanded.has(key) ? this.expanded.get(key) : expanded });
-    f.on('fold', (ev) => this.expanded.set(key, ev.expanded));
-    return f;
+    return foldRow(parent, title, this.expanded.has(key) ? this.expanded.get(key) : expanded, (open) => this.expanded.set(key, open), { group: key });
   }
 
   /** Aviso para la cabecera: kind 'warn' (algo va mal) o 'info' (conviene saberlo). */
@@ -242,25 +210,47 @@ export class Inspector {
 
   /** Texto de solo lectura (para avisos y explicaciones). */
   _text(parent, label, text, cls = '') {
-    const b = parent.addBinding({ text }, 'text', { readonly: true, multiline: true, rows: rowsFor(text), label, interval: 0 });
-    b.element.classList.add('insp-text');
-    if (!label) b.element.classList.add('insp-full');
-    if (cls) b.element.classList.add(cls);
-    return b;
+    return textRow(parent, label, text, cls);
   }
 
-  /** Botón que lleva a una línea del código. */
-  _jump(parent, label, title, line) {
-    const b = parent.addButton({ label, title });
-    if (line) b.element.dataset.line = String(line);
-    b.element.classList.add('insp-jump');
-    return b;
+  /** Enlace que lleva a una línea del código. */
+  _jump(parent, label, text, line) {
+    const row = fieldRow(parent, label);
+    row.lastChild.innerHTML = `<button type="button" class="insp-link insp-jump"${line ? ` data-line="${line}" title="Ir a la línea ${line}"` : ' disabled'}>${esc(text)}</button>`;
+    return row;
+  }
+
+  /** Campo numérico en una fila; manda 'input' mientras se arrastra y 'end' al terminar. */
+  _number(parent, label, value, { disabled = false, min, step, key, attrs = {}, send }) {
+    const row = fieldRow(parent, label, attrs);
+    row.lastChild.appendChild(this._numInput(value, { disabled, min, step, key, label, send }));
+    return row;
+  }
+
+  _numInput(value, { disabled, min, step, key, label, send }) {
+    return numberInput({
+      value,
+      format: fmtN,
+      min,
+      step,
+      disabled,
+      label,
+      key,
+      onInput: (v) => {
+        this._begin();
+        send(v, 'input');
+      },
+      onEnd: (v) => {
+        send(v, 'end');
+        this._finish();
+      },
+    });
   }
 
   /** Una restricción del boceto: su valor, lo que relaciona, si se cumple. */
   _buildConstraint(c, run) {
     const aside = c && c.line ? this._lineLink(`${run.calls.get(c.raw.id)?.callee?.name || 'keep'}()`, c.line) : '';
-    const p = this._paneIn(this._section('constraint', c ? c.label : 'Restricción', { aside }));
+    const p = this._fields(this._section('constraint', c ? c.label : 'Restricción', { aside }));
     if (!c) {
       this._text(p, '', 'Esta restricción ya no está en el código.', 'insp-help');
       return;
@@ -269,33 +259,25 @@ export class Inspector {
     else if (!c.ok) this._note('warn', `No se cumple (se desvía ${fmtN(c.residual)}): choca con otras restricciones. Quita alguna o cambia su valor.`);
     if (c.value != null) {
       const label = c.kind === 'angle' ? 'ángulo (°)' : 'distancia';
-      const b = p.addBinding({ v: c.value }, 'v', { label, disabled: !c.valueEdit, format: fmtN, min: c.kind === 'distance' ? 0 : undefined });
-      b.element.dataset.cons = 'value';
-      b.on('change', (ev) => {
-        if (!ev.last) this._begin();
-        this.cb.constraintValue(c.key, ev.value, ev.last ? 'end' : 'input');
-        if (ev.last) this._finish();
+      const b = this._number(p, label, c.value, {
+        disabled: !c.valueEdit,
+        min: c.kind === 'distance' ? 0 : undefined,
+        key: 'cons.value',
+        attrs: { cons: 'value' },
+        send: (v, phase) => this.cb.constraintValue(c.key, v, phase),
       });
-      if (!c.valueEdit) this._explain(p, b, 'cons.value', [c.reason], label);
+      if (!c.valueEdit) this._explain(b, 'cons.value', [c.reason], label);
     }
-    if (c.drivenEdit) {
-      // cota de referencia: solo mide; si no, manda (el motor la cumple)
-      const d = p.addBinding({ v: c.driven }, 'v', { label: 'de referencia' });
-      d.element.dataset.cons = 'driven';
-      d.on('change', () => this.cb.constraintDriven(c.key));
-    }
-    if (c.printEdit) {
-      // cota imprimible: se pinta en el dibujo y sale en el PNG
-      const pr = p.addBinding({ v: c.print }, 'v', { label: 'imprimir la cota' });
-      pr.element.dataset.cons = 'print';
-      pr.on('change', (ev) => this.cb.constraintPrint(c.key, ev.value));
-    }
+    // cota de referencia: solo mide; si no, manda (el motor la cumple)
+    if (c.drivenEdit) checkRow(p, 'de referencia', c.driven, () => this.cb.constraintDriven(c.key), { cons: 'driven' });
+    // cota imprimible: se pinta en el dibujo y sale en el PNG
+    if (c.printEdit) checkRow(p, 'imprimir la cota', c.print, (on) => this.cb.constraintPrint(c.key, on), { cons: 'print' });
     this._text(p, 'relaciona', c.names);
     this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
-    const del = p.addButton({ title: 'Quitar restricción', label: '' });
-    del.element.classList.add('insp-full', 'insp-danger');
-    del.element.dataset.cons = 'delete';
-    del.on('click', () => this.cb.constraintDelete(c.key));
+    const del = fieldRow(p, '', { cons: 'delete' });
+    del.classList.add('insp-danger');
+    del.lastChild.innerHTML = '<button type="button">Quitar restricción</button>';
+    del.querySelector('button').addEventListener('click', () => this.cb.constraintDelete(c.key));
     const sk = run.sketch;
     const free = sk.total;
     this._text(p, '', `Dibujo: ${sk.constraints.length} restricción${sk.constraints.length === 1 ? '' : 'es'}${free == null ? '' : ` · ${free === 0 ? 'todo definido' : `${free === 1 ? 'queda 1 grado' : `quedan ${free} grados`} de libertad`}`}. Los puntos libres que mueve el motor son los point(x, y) con números escritos; sus números son la posición de partida.`, 'insp-help');
@@ -303,8 +285,8 @@ export class Inspector {
 
   _buildEmpty(run) {
     const n = run && run.scene ? run.scene.items.filter((i) => !i.guide).length : 0;
-    const p = this._paneIn(this._section('scene', 'Escena'));
-    p.addBinding({ n }, 'n', { readonly: true, label: 'objetos', format: (v) => String(v), interval: 0 }).element.classList.add('insp-text');
+    const p = this._fields(this._section('scene', 'Escena'));
+    this._text(p, 'objetos', String(n));
     this._text(p, '', 'Haz clic en un objeto del visor para ver de qué línea viene, su geometría y su estilo. Los puntos creados con point(x, y) se pueden arrastrar.', 'insp-help');
   }
 
@@ -368,46 +350,37 @@ export class Inspector {
 
   // ---- geometría --------------------------------------------------------------------
 
-  /** Un parámetro: punto 2D, o uno o varios números. plain: nunca se edita (sin candado; el motivo, al pasar el ratón). */
+  /** Un parámetro: punto (x e y en una fila), o uno o varios números. plain: nunca se edita (sin candado; el motivo, al pasar el ratón). */
   _row(item, parent, r, { plain = false } = {}) {
-    const emit = (key, vals, last) => {
-      if (!last) this._begin();
-      this.cb.geometry(item, key, vals.slice(), last ? 'end' : 'input');
-      if (last) this._finish();
-    };
     const vals = r.fields.map((f) => f.v);
+    const sendAt = (n) => (v, phase) => {
+      vals[n] = v;
+      this.cb.geometry(item, r.key, vals.slice(), phase);
+    };
     const reasons = [r.reason, ...r.fields.filter((f) => !f.editable).map((f) => f.reason)];
     const isPoint = r.fields.length === 2 && r.fields[0].name === 'x' && r.fields[1].name === 'y';
     const all = r.fields.every((f) => f.editable);
     const none = r.fields.every((f) => !f.editable);
     if (isPoint && (all || none)) {
-      const b = parent.addBinding({ p: { x: vals[0], y: vals[1] } }, 'p', {
-        label: r.label,
-        disabled: none,
-        picker: 'popup',
-        x: { format: fmtN },
-        y: { format: fmtN, inverted: true },
-      });
-      b.element.dataset.geo = r.key;
-      b.on('change', (ev) => emit(r.key, [ev.value.x, ev.value.y], ev.last));
-      if (none) plain ? (b.element.title = reasons.filter(Boolean).join('\n')) : this._explain(parent, b, r.key, reasons, r.label);
+      const row = fieldRow(parent, r.label, { geo: r.key });
+      row.classList.add('insp-pair');
+      r.fields.forEach((f, n) => row.lastChild.appendChild(this._numInput(f.v, { disabled: none, key: `geo:${r.key}:${n}`, label: `${r.label} ${f.name}`, send: sendAt(n) })));
+      if (none) plain ? (row.title = reasons.filter(Boolean).join('\n')) : this._explain(row, r.key, reasons, r.label);
       return;
     }
     r.fields.forEach((f, n) => {
       const multi = r.fields.length > 1;
       const label = !multi ? r.label : isPoint ? `${r.label}.${f.name}` : /^h\d/.test(r.key) ? f.name : `${r.label} ${f.name}`;
-      const opts = { label, disabled: !f.editable, format: fmtN };
-      if (f.min != null) opts.min = f.min;
-      if (f.step != null) opts.step = f.step;
-      const b = parent.addBinding({ v: f.v }, 'v', opts);
-      b.element.dataset.geo = r.key;
-      b.element.dataset.f = String(n);
-      b.on('change', (ev) => {
-        vals[n] = ev.value;
-        emit(r.key, vals, ev.last);
+      const row = this._number(parent, label, f.v, {
+        disabled: !f.editable,
+        min: f.min ?? undefined,
+        step: f.step ?? undefined,
+        key: `geo:${r.key}:${n}`,
+        attrs: { geo: r.key, f: String(n) },
+        send: sendAt(n),
       });
-      if (!f.editable && plain) b.element.title = [r.reason, f.reason].filter(Boolean).join('\n');
-      else if (!f.editable) this._explain(parent, b, `${r.key}.${n}`, [r.reason, f.reason], label);
+      if (!f.editable && plain) row.title = [r.reason, f.reason].filter(Boolean).join('\n');
+      else if (!f.editable) this._explain(row, `${r.key}.${n}`, [r.reason, f.reason], label);
     });
   }
 
@@ -421,26 +394,26 @@ export class Inspector {
     if (!g.rows.length && !measures.length) return;
     const sec = this._section('geometry', 'Geometría', { aside });
     sec.parentElement.dataset.shape = g.type;
-    const p = this._paneIn(sec);
+    const p = this._fields(sec);
     const vertexRows = g.rows.filter((r) => /^(vértice|control) /.test(r.label) || /^h\d+\.\d+$/.test(r.key));
     const otherRows = g.rows.filter((r) => !vertexRows.includes(r));
     for (const r of g.type === 'line' ? g.rows : otherRows) this._row(item, p, r);
     if (g.type !== 'line' && vertexRows.length) {
       if (!otherRows.length && vertexRows.length <= 12) {
         // solo unos pocos vértices: directamente en el bloque
-        const vf = p.addFolder({ title: '', expanded: true });
-        vf.element.classList.add('insp-flat');
-        vf.element.dataset.group = 'vertices';
+        const vf = document.createElement('div');
+        vf.className = 'insp-flat';
+        vf.dataset.group = 'vertices';
+        p.appendChild(vf);
         for (const r of vertexRows) this._row(item, vf, r);
       } else {
         const nv = vertexRows.filter((r) => !/^control /.test(r.label)).length;
         const vf = this._folder(p, `Vértices (${nv})`, { key: 'vertices', expanded: vertexRows.length <= 12 });
-        vf.element.dataset.group = 'vertices';
         for (const r of vertexRows) this._row(item, vf, r);
       }
     }
     if (measures.length) {
-      if (g.rows.length) p.addBlade({ view: 'separator' });
+      if (g.rows.length) p.appendChild(document.createElement('hr')).className = 'insp-sep';
       for (const r of measures) this._row(item, p, r);
     }
     if (conv) {
@@ -459,7 +432,7 @@ export class Inspector {
   _textInfo(parent, item) {
     const fam = { sans: 'Inter', serif: 'Source Serif 4', condensed: 'Roboto Condensed', mono: 'JetBrains Mono' }[item.family] || item.family;
     const font = `${fam} · ${item.weight === 700 ? 'negrita' : 'normal'}${item.fontStyle === 'italic' ? ' · cursiva' : ''}`;
-    const line = (label, v) => parent.addBinding({ v }, 'v', { readonly: true, label, interval: 0 }).element.classList.add('insp-text');
+    const line = (label, v) => this._text(parent, label, v);
     line('fuente', font);
     const lay = [`${item.align}`, item.valign, item.fit !== 'none' ? `fit: ${item.fit}` : null, item.overflowMode !== 'visible' ? `overflow: ${item.overflowMode}` : null, item.markup ? 'marcado' : null]
       .filter(Boolean)
@@ -482,7 +455,7 @@ export class Inspector {
     }
     html += this.infoNotes.map((n) => this._noteHtml(n)).join('');
     if (html) sec.insertAdjacentHTML('beforeend', `<div class="insp-info">${html}</div>`);
-    const p = this._paneIn(sec);
+    const p = this._fields(sec);
     if (item.kind === 'text') this._textInfo(p, item);
     for (const r of g ? g.measures.filter((m) => m.derived) : []) this._row(item, p, r, { plain: true });
     for (const r of g ? g.info : []) {
@@ -492,10 +465,10 @@ export class Inspector {
       }
       for (const t of r.transform) {
         const b = this._jump(p, r.label, `${t.text} · línea ${t.line}`, t.line);
-        if (r.reason) b.element.title = r.reason;
+        if (r.reason) b.title = r.reason;
       }
     }
-    p.addBinding({ id: item.id }, 'id', { readonly: true, label: 'identidad', interval: 0 }).element.classList.add('insp-text', 'insp-id');
+    this._text(p, 'identidad', String(item.id), 'insp-id');
   }
 
   // ---- estilo -----------------------------------------------------------------------
@@ -693,7 +666,7 @@ export class Inspector {
     // el motivo de un grupo bloqueado se abre debajo de su línea
     for (const g of ['fill', 'stroke']) {
       const chip = sec.querySelector(`.insp-scope[data-why="style.${g}"]`);
-      if (chip) this.reasons.set(`style.${g}`, { html: true, row: chip.closest('.insp-srow'), reasons: [chip.title] });
+      if (chip) this.reasons.set(`style.${g}`, { row: chip.closest('.insp-srow'), reasons: [chip.title] });
     }
   }
 
@@ -708,47 +681,38 @@ export class Inspector {
   // ---- candados ---------------------------------------------------------------------
 
   /** Candado junto a la etiqueta de un control bloqueado; el motivo se abre debajo. */
-  _explain(parent, blade, key, reasons, label) {
+  _explain(row, key, reasons, label) {
     reasons = [...new Set(reasons.filter(Boolean))];
     if (!reasons.length) return;
-    const el = blade.element;
-    el.classList.add('insp-locked');
-    el.title = reasons.join('\n');
-    const lbl = el.querySelector('.tp-lblv_l') || el;
+    row.classList.add('insp-locked');
+    row.title = reasons.join('\n');
+    const lbl = row.querySelector('.insp-rl') || row;
     lbl.insertAdjacentHTML(
       'beforeend',
       `<button type="button" class="insp-lock" data-why="${esc(key)}" aria-expanded="false" aria-label="Por qué no se puede cambiar ${esc(label)}" title="Por qué no se puede cambiar">${icon('lock')}</button>`,
     );
-    this.reasons.set(key, { parent, blade, label, reasons });
+    this.reasons.set(key, { row, reasons });
   }
 
   _toggleWhy(key) {
     const info = this.reasons && this.reasons.get(key);
     const was = this.openWhy;
     if (this.whyBlade) {
-      this.whyBlade.dispose ? this.whyBlade.dispose() : this.whyBlade.remove();
+      this.whyBlade.remove();
       this.whyBlade = null;
     }
     for (const b of this.el.querySelectorAll('[data-why]')) b.setAttribute('aria-expanded', 'false');
     this.openWhy = null;
     if (!info || was === key) return;
     const text = info.reasons.join(' · ');
-    if (info.html) {
-      // línea de estilo (no es de Tweakpane): un párrafo debajo
-      const p = document.createElement('p');
-      p.className = 'insp-why-p insp-why';
-      p.textContent = text;
-      info.row.after(p);
-      this.whyBlade = p;
-    } else {
-      const index = info.parent.children.indexOf(info.blade) + 1;
-      const b = info.parent.addBinding({ text }, 'text', { readonly: true, multiline: true, rows: rowsFor(text), label: '', interval: 0, index });
-      b.element.classList.add('insp-text', 'insp-full', 'insp-why');
-      this.whyBlade = b;
-    }
+    // el motivo, en un párrafo debajo de su línea
+    const p = document.createElement('p');
+    p.className = 'insp-why-p insp-why';
+    p.textContent = text;
+    info.row.after(p);
+    this.whyBlade = p;
     this.openWhy = key;
     this.el.querySelector(`[data-why="${CSS.escape(key)}"]`)?.setAttribute('aria-expanded', 'true');
-    this._fitTexts();
   }
 
   _begin() {
