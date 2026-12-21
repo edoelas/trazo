@@ -442,11 +442,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   (`keepDistance(a, b, 200, { print: true })`), no una orden global: cada
   dibujo elige qué medidas enseña, y el código dice cuáles. Son parte del
   dibujo (se pintan en `renderScene`, así el visor y el PNG coinciden) con un
-  estilo técnico fijo en unidades del documento, y cuentan para el tamaño
-  automático. Al editar se ven como las demás cotas del visor (no cambia
-  cómo se trabaja); el estilo de plano solo sale en el PNG y en la
-  previsualización. Descartado: `printDimensions()` para todas (no deja elegir) y un
-  estilo configurable (de momento no hace falta).
+  estilo técnico, y cuentan para el tamaño automático. Su tamaño crece con el
+  dibujo (el lado mayor del `size()` o de lo dibujado, sin las cotas, entre
+  400), para que ocupen siempre la misma parte de la imagen; con un tamaño
+  fijo salían diminutas en un dibujo grande y enormes en uno pequeño. En
+  Ajustes, un porcentaje sobre ese tamaño automático. Al editar se ven como
+  las demás cotas del visor (no cambia cómo se trabaja); el estilo de plano
+  solo sale en el PNG y en la previsualización. Descartado: `printDimensions()`
+  para todas (no deja elegir), un tamaño fijo en unidades del documento y,
+  como ajuste manual, un tamaño absoluto (dejaría de adaptarse al dibujo).
 - **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
   colocan sin taparse entre sí.
 - El visor solo escribe restricciones en el nivel superior del programa. Las

@@ -193,14 +193,14 @@ export function renderScene(ctx, scene, { base = [1, 0, 0, 1, 0, 0], area = scen
   ctx.restore();
 }
 
-/** Cotas imprimibles (geometría de core/printdims.js), con su estilo técnico fijo. */
+/** Cotas imprimibles (geometría de core/printdims.js), con su estilo técnico a la escala de cada una (d.k). */
 export function drawPrintDims(ctx, dims, base = [1, 0, 0, 1, 0, 0]) {
-  const { arrow: L, font: F, color, width } = PRINT_DIM;
+  const { color } = PRINT_DIM;
+  let L = PRINT_DIM.arrow;
   ctx.save();
   setMatrix(ctx, base);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = width;
   ctx.lineCap = 'butt';
   const arrow = (tip, ang) => {
     ctx.beginPath();
@@ -217,9 +217,12 @@ export function drawPrintDims(ctx, dims, base = [1, 0, 0, 1, 0, 0]) {
     ctx.stroke();
   };
   for (const d of dims) {
+    const k = d.k ?? 1;
+    L = PRINT_DIM.arrow * k;
+    ctx.lineWidth = PRINT_DIM.width * k;
     // prolongaciones de los lados (el pie de la cota cae fuera): a trazos
     if (d.ext.length) {
-      ctx.setLineDash([2, 2]);
+      ctx.setLineDash([2 * k, 2 * k]);
       for (const s of d.ext) line(s.a, s.b);
       ctx.setLineDash([]);
     }
@@ -229,7 +232,7 @@ export function drawPrintDims(ctx, dims, base = [1, 0, 0, 1, 0, 0]) {
       const ux = Math.cos(ang);
       const uy = Math.sin(ang);
       if (d.short) {
-        const e = L + 4;
+        const e = L + 4 * k;
         line({ x: d.a2.x - ux * e, y: d.a2.y - uy * e }, { x: d.b2.x + ux * e, y: d.b2.y + uy * e });
         arrow(d.b2, ang + Math.PI);
         arrow(d.a2, ang);
@@ -249,7 +252,7 @@ export function drawPrintDims(ctx, dims, base = [1, 0, 0, 1, 0, 0]) {
       }
     }
     setMatrix(ctx, multiply(base, [Math.cos(d.angle), Math.sin(d.angle), -Math.sin(d.angle), Math.cos(d.angle), d.at.x, d.at.y]));
-    ctx.font = `${F}px system-ui, sans-serif`;
+    ctx.font = `${PRINT_DIM.font * k}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(d.text, 0, 0);

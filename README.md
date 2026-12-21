@@ -419,8 +419,11 @@ lados.
 - **Cotas imprimibles.** En Detalles, «imprimir la cota» escribe
   `{ print: true }` en la llamada (y la quita al desmarcarla). Una cota
   imprimible es parte del dibujo: en el PNG y en la previsualización se pinta
-  con un estilo técnico fijo (línea fina negra, flechas y el número, con
-  medidas en unidades del documento). Al editar se ve como las demás. Sin
+  con un estilo técnico (línea fina negra, flechas y el número). Su tamaño
+  crece con el dibujo, así ocupa siempre la misma parte de la imagen: con un
+  dibujo de 400 unidades el número mide 11, con uno de 4000, 110. En Ajustes
+  → Documento, «Cotas» las agranda o achica sobre eso (100 % = automático).
+  Al editar se ve como las demás. Sin
   `size()`, el lienzo automático crece para que quepa. El número se lee desde
   abajo o desde la derecha, como en un plano.
 

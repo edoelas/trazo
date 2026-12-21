@@ -23,9 +23,10 @@ const TIMEOUT_MS = 3000;
 const NAMES = createRuntime().names;
 
 export class Runner {
-  constructor(onResult, { margin = () => undefined } = {}) {
+  constructor(onResult, { margin = () => undefined, dimScale = () => 1 } = {}) {
     this.onResult = onResult;
     this.margin = margin;
+    this.dimScale = dimScale;
     this.mode = 'blob';
     this.evalWorker = null;
     this.busy = false;
@@ -129,7 +130,7 @@ export class Runner {
       const run = { ...base, trace, logs, error, scene, hcalls, scopes, sketch, pointVars: ins.pointVars, pin: req.pin };
       // las cotas imprimibles son parte del dibujo (y del tamaño automático)
       try {
-        attachPrintDims(run, this.margin());
+        attachPrintDims(run, this.margin(), this.dimScale());
       } catch (e) {
         console.error(e);
       }

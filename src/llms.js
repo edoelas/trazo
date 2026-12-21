@@ -44,7 +44,7 @@ const RULES = `## Reglas para escribir un dibujo
   \`keepHorizontal\`…) declaran relaciones y el motor coloca los \`point()\` libres
   para cumplirlas todas, estén donde estén en el programa. \`point(x, y, { fixed: true })\`
   no se mueve. \`measureDistance\` / \`measureAngle\` solo miden. Las cotas con
-  \`{ print: true }\` salen en la imagen.
+  \`{ print: true }\` salen en la imagen, con un tamaño que crece con el dibujo.
 - **Construcción:** cualquier figura con \`{ construction: true }\` (o tras
   \`construction(true)\`) no se pinta, pero se elige y se restringe. Las rectas
   infinitas (\`lineThrough\`, \`parallel\`, \`guideX\`…) son siempre construcción:

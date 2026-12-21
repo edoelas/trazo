@@ -1,27 +1,47 @@
 // Cotas imprimibles: las de keepDistance/keepAngle/measure* con { print: true }.
-// Forman parte del dibujo: se pintan con un estilo técnico fijo (línea fina
-// negra, flechas y el número), en unidades del documento, así salen igual en
-// el visor y en el PNG. Aquí solo se calcula su geometría; las pinta
-// render/canvas.js.
+// Forman parte del dibujo: se pintan con un estilo técnico (línea fina negra,
+// flechas y el número), en unidades del documento, así salen igual en el
+// visor y en el PNG. Su tamaño crece con el dibujo (printDimScale), para que
+// ocupen siempre la misma parte de la imagen. Aquí solo se calcula su
+// geometría; las pinta render/canvas.js.
 
 import { sketchDims } from './sketch.js';
 import { contentBounds, documentBounds } from './scene.js';
 
-/** Estilo fijo, en unidades del documento. */
+/** Estilo para un dibujo de PRINT_DIM_REF unidades (escala 1), en unidades del documento. */
 export const PRINT_DIM = { off: 16, arrow: 6, font: 11, gap: 3, over: 3, color: '#000', width: 0.75 };
+/** Lado mayor del dibujo con el que las cotas tienen el tamaño de PRINT_DIM. */
+export const PRINT_DIM_REF = 400;
+
+/**
+ * Escala de las cotas: el lado mayor del dibujo (el de size() o, si es
+ * automático, lo dibujado, sin contar las cotas) entre PRINT_DIM_REF, por el
+ * factor de Ajustes (1 = automático).
+ */
+export function printDimScale(scene, factor = 1) {
+  const b = scene.autoSize ? contentBounds(scene.items) : { w: scene.width, h: scene.height };
+  const side = b ? Math.max(b.w, b.h) : 0;
+  const f = Number.isFinite(factor) && factor > 0 ? factor : 1;
+  return (side > 1e-9 ? side / PRINT_DIM_REF : 1) * f;
+}
 
 // ancho aproximado del número (sin lienzo para medirlo: en el Worker y en los tests)
-const textWidth = (t) => t.length * PRINT_DIM.font * 0.6;
+const textWidth = (t, F) => t.length * F * 0.6;
 
 /**
  * Geometría de una cota imprimible (de sketchDims), en coordenadas del documento:
  *   lineal: { kind, a2, b2, off, short, refs: [[p, q]], ext, at, angle, text, box }
  *   ángulo: { kind, c, r, a0, a1, arrows, ext, at, angle: 0, text, box }
- * `at` es el centro del número y `angle` su giro (siempre legible).
+ * `at` es el centro del número y `angle` su giro (siempre legible). `k` es la
+ * escala de las medidas de PRINT_DIM (printDimScale).
  */
-export function printDimLayout(dm) {
-  const { off: OFF, arrow: L, font: F, gap, over } = PRINT_DIM;
-  const tw = textWidth(dm.text) + 4;
+export function printDimLayout(dm, k = 1) {
+  const OFF = PRINT_DIM.off * k;
+  const L = PRINT_DIM.arrow * k;
+  const F = PRINT_DIM.font * k;
+  const gap = PRINT_DIM.gap * k;
+  const over = PRINT_DIM.over * k;
+  const tw = textWidth(dm.text, F) + 4 * k;
   const pts = [];
   let out = null;
   if (dm.kind === 'linear') {
@@ -46,27 +66,27 @@ export function printDimLayout(dm) {
     let angle = Math.atan2(uy, ux);
     if (angle >= Math.PI / 2 - 1e-9) angle -= Math.PI;
     else if (angle < -Math.PI / 2 - 1e-9) angle += Math.PI;
-    const short = len < tw + 2 * L + 4;
+    const short = len < tw + 2 * L + 4 * k;
     let at;
     if (short) {
       // no cabe entre las flechas: detrás de b, en la prolongación de la línea
-      const k = L + 4 + tw / 2;
-      at = { x: b2.x + ux * k, y: b2.y + uy * k };
+      const d = L + 4 * k + tw / 2;
+      at = { x: b2.x + ux * d, y: b2.y + uy * d };
     } else {
       // junto a la línea, por fuera de la figura (sin desplazamiento: encima, según se lee)
       let up = { x: Math.sin(angle), y: -Math.cos(angle) };
       if (off && (up.x * n.x + up.y * n.y) * sg < 0) up = { x: -up.x, y: -up.y };
       at = { x: (a2.x + b2.x) / 2 + up.x * F * 0.7, y: (a2.y + b2.y) / 2 + up.y * F * 0.7 };
     }
-    const e = short ? L + 4 : 0;
+    const e = short ? L + 4 * k : 0;
     pts.push({ x: a2.x - ux * e, y: a2.y - uy * e }, { x: b2.x + ux * e, y: b2.y + uy * e }, ...refs.flat());
     out = { kind: 'linear', a2, b2, off, short, refs, ext: dm.ext || [], at, angle };
   } else if (dm.kind === 'angle') {
     const c = dm.c;
-    const r = Math.max(14, Math.min(40, (dm.len || 0) * 0.5));
+    const r = Math.max(14 * k, Math.min(40 * k, (dm.len || 0) * 0.5));
     const mid = (dm.a0 + dm.a1) / 2;
     // fuera del arco, en la bisectriz: tan lejos como mide el número en esa dirección
-    const lr = r + 3 + Math.abs(Math.cos(mid)) * (tw / 2) + Math.abs(Math.sin(mid)) * (F / 2);
+    const lr = r + 3 * k + Math.abs(Math.cos(mid)) * (tw / 2) + Math.abs(Math.sin(mid)) * (F / 2);
     const at = { x: c.x + lr * Math.cos(mid), y: c.y + lr * Math.sin(mid) };
     const n = 12;
     for (let i = 0; i <= n; i++) {
@@ -90,21 +110,24 @@ export function printDimLayout(dm) {
   const y0 = Math.min(...ys);
   out.box = { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
   out.text = dm.text;
+  out.k = k;
   return out;
 }
 
 /**
  * Pone en run.scene.printDims las cotas imprimibles y, si el documento es de
- * tamaño automático, lo agranda para que quepan (con el mismo margen).
+ * tamaño automático, lo agranda para que quepan (con el mismo margen). factor:
+ * el tamaño de Ajustes sobre el automático (1 = 100 %).
  */
-export function attachPrintDims(run, margin) {
+export function attachPrintDims(run, margin, factor = 1) {
   const scene = run.scene;
   if (!scene) return;
   scene.printDims = [];
   if (!run.sketch || !(run.sketch.constraints || []).some((c) => c.print)) return;
+  const k = printDimScale(scene, factor);
   scene.printDims = sketchDims(run)
     .filter((d) => d.print)
-    .map(printDimLayout)
+    .map((d) => printDimLayout(d, k))
     .filter(Boolean);
   if (!scene.autoSize || !scene.printDims.length) return;
   const boxes = scene.printDims.map((d) => d.box);

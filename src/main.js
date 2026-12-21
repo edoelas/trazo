@@ -179,7 +179,7 @@ editor.addAction({
   run: () => writeSolved(),
 });
 
-const runner = new Runner(onResult, { margin: () => settings.margin });
+const runner = new Runner(onResult, { margin: () => settings.margin, dimScale: () => settings.dimScale / 100 });
 
 const viewer = new Viewer($('#viewer'), {
   select: (id, opts = {}) => select(id, { add: !!opts.add }),
@@ -1142,6 +1142,7 @@ const settings = {
   contrast: false,
   large: false,
   margin: DEFAULT_MARGIN,
+  dimScale: 100, // tamaño de las cotas imprimibles, en % del automático (crecen con el dibujo)
   gridSize: 10,
   scale: 2,
   grid: true,
@@ -2249,6 +2250,7 @@ function syncSettingsPane() {
   $('#set-contrast').checked = settings.contrast;
   $('#set-large').checked = settings.large;
   $('#set-margin').value = settings.margin;
+  $('#set-dims').value = settings.dimScale;
   $('#set-grid-size').value = String(settings.gridSize);
   $('#set-scale').value = String(settings.scale);
   renderToolbarSettings();
@@ -2313,6 +2315,13 @@ $('#set-margin').addEventListener('input', (e) => {
   settings.margin = m;
   saveSettings();
   // la escena se construye siempre igual (runner): se vuelve a ejecutar con el margen nuevo
+  requestRun();
+});
+$('#set-dims').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  settings.dimScale = v;
+  saveSettings();
   requestRun();
 });
 $('#set-grid-size').addEventListener('change', (e) => {

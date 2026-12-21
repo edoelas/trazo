@@ -6,16 +6,16 @@ import { buildScene } from '../src/core/scene.js';
 import { attachHandles } from '../src/core/handles.js';
 import { applyEdits } from '../src/core/edits.js';
 import { constraintList, sketchDims } from '../src/core/sketch.js';
-import { attachPrintDims, printDimLayout, PRINT_DIM } from '../src/core/printdims.js';
+import { attachPrintDims, printDimLayout, printDimScale, PRINT_DIM, PRINT_DIM_REF } from '../src/core/printdims.js';
 import { drawPrintDims } from '../src/render/canvas.js';
 
-function exec(code, margin = 20) {
+function exec(code, margin = 20, factor = 1) {
   const ins = compile(code);
   const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
   const error = userError(res.error, ins.lib);
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids, margin }), res.hcalls);
   const run = { ...ins, code, trace: res.trace, logs: res.logs, error, scene, hcalls: res.hcalls, sketch: res.sketch };
-  attachPrintDims(run, margin);
+  attachPrintDims(run, margin, factor);
   return run;
 }
 
@@ -76,8 +76,10 @@ describe('cotas imprimibles: parte del dibujo', () => {
     expect(r.scene.printDims).toHaveLength(1);
     const [d] = r.scene.printDims;
     expect(d).toMatchObject({ kind: 'linear', text: '120', short: false });
-    expect(Math.abs(d.off)).toBe(PRINT_DIM.off);
-    expect(Math.abs(d.a2.y)).toBeCloseTo(PRINT_DIM.off);
+    // lo dibujado mide 120 de ancho: la cota, a la escala 120 / PRINT_DIM_REF
+    expect(d.k).toBeCloseTo(120 / PRINT_DIM_REF);
+    expect(Math.abs(d.off)).toBeCloseTo(PRINT_DIM.off * d.k);
+    expect(Math.abs(d.a2.y)).toBeCloseTo(PRINT_DIM.off * d.k);
     expect(d.refs).toHaveLength(2);
     expect(d.angle).toBeCloseTo(0);
   });
@@ -110,8 +112,8 @@ describe('cotas imprimibles: parte del dibujo', () => {
     const r = exec(AB + 'const c = point(0, 80);\nline(a, c);\nkeepAngle([a, b], [a, c], 90, { print: true });');
     const [d] = r.scene.printDims;
     expect(d).toMatchObject({ kind: 'angle', angle: 0, arrows: true });
-    expect(d.r).toBeGreaterThanOrEqual(14);
-    expect(d.r).toBeLessThanOrEqual(40);
+    expect(d.r).toBeGreaterThanOrEqual(14 * d.k);
+    expect(d.r).toBeLessThanOrEqual(40 * d.k);
     const mid = (d.a0 + d.a1) / 2;
     expect(Math.atan2(d.at.y - d.c.y, d.at.x - d.c.x)).toBeCloseTo(Math.atan2(Math.sin(mid), Math.cos(mid)));
   });
@@ -145,6 +147,49 @@ describe('cotas imprimibles: parte del dibujo', () => {
     expect(calls.filter((c) => c[0] === 'fill')).toHaveLength(2); // dos flechas
     expect(calls.filter((c) => c[0] === 'stroke')).toHaveLength(3); // dos de referencia y la de cota
     expect(ctx.strokeStyle).toBe(PRINT_DIM.color);
+  });
+});
+
+describe('cotas imprimibles: su tamaño crece con el dibujo', () => {
+  const big = (n) => `const a = point(0, 0);\nconst b = point(${n}, 0);\nline(a, b);\nkeepDistance(a, b, ${n}, { print: true });`;
+
+  it('un dibujo diez veces más grande lleva cotas diez veces más grandes', () => {
+    const [s] = exec(big(200)).scene.printDims;
+    const [l] = exec(big(2000)).scene.printDims;
+    // (lo dibujado cuenta el grosor del trazo: 201 frente a 2001)
+    expect(l.k / s.k).toBeCloseTo(10, 1);
+    expect(Math.abs(l.off) / Math.abs(s.off)).toBeCloseTo(10, 1);
+    expect(l.box.h / s.box.h).toBeCloseTo(10, 0);
+    // con el lado mayor de PRINT_DIM_REF, el tamaño de PRINT_DIM
+    expect(exec(big(PRINT_DIM_REF)).scene.printDims[0].k).toBeCloseTo(1, 2);
+  });
+
+  it('con size(), cuenta el tamaño del documento, no lo dibujado', () => {
+    const [d] = exec('size(800, 300);\n' + big(100)).scene.printDims;
+    expect(d.k).toBeCloseTo(800 / PRINT_DIM_REF);
+  });
+
+  it('el factor de Ajustes agranda o achica sobre el automático', () => {
+    const k = exec(big(400)).scene.printDims[0].k;
+    expect(exec(big(400), 20, 1.5).scene.printDims[0].k).toBeCloseTo(k * 1.5);
+    expect(exec(big(400), 20, 0.5).scene.printDims[0].k).toBeCloseTo(k * 0.5);
+    // un factor que no vale: el automático
+    expect(printDimScale({ autoSize: false, width: 400, height: 100, items: [] }, -2)).toBe(1);
+    expect(printDimScale({ autoSize: true, items: [] })).toBe(1);
+  });
+
+  it('se pinta a su escala: letra, grosor y flechas', () => {
+    const font = [];
+    const widths = [];
+    const ctx = new Proxy({}, {
+      get: (t, k) => (k in t ? t[k] : () => {}),
+      set: (t, k, v) => ((t[k] = v), k === 'font' && font.push(v), k === 'lineWidth' && widths.push(v), true),
+    });
+    const dims = exec(big(800)).scene.printDims;
+    expect(dims[0].k).toBeCloseTo(2, 2);
+    drawPrintDims(ctx, dims);
+    expect(font).toEqual([`${PRINT_DIM.font * dims[0].k}px system-ui, sans-serif`]);
+    expect(widths).toContain(PRINT_DIM.width * dims[0].k);
   });
 });
 

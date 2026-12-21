@@ -482,6 +482,27 @@ b = await page.evaluate(() => window.__trazo.run.scene.bounds);
 ok(b.w === 200 && b.h === 100, 'el margen se cambia en Ajustes');
 // la escena se construye igual que en una ejecución normal: el rect conserva sus tiradores
 ok(await page.evaluate(() => window.__trazo.run.scene.items.some((i) => i.kind === 'path' && i.handleCall != null)), 'con el margen nuevo, el rect sigue teniendo sus tiradores');
+// las cotas imprimibles crecen con el dibujo; Ajustes las agranda sobre eso
+{
+  const dimK = () => page.evaluate(() => window.__trazo.run.scene.printDims?.[0]?.k ?? null);
+  const setCode = (text) => page.evaluate((t) => {
+    const ed = window.__trazo.editor;
+    ed.executeEdits('t', [{ range: ed.getModel().getFullModelRange(), text: t }]);
+  }, text);
+  const dimCode = (n) => `const a = point(0, 0);\nconst b = point(${n}, 0);\nline(a, b);\nkeepDistance(a, b, ${n}, { print: true });`;
+  await setCode(dimCode(200));
+  await settle();
+  const k1 = await dimK();
+  await setCode(dimCode(2000));
+  await settle();
+  const k2 = await dimK();
+  await page.fill('#set-dims', '200');
+  await page.waitForFunction((k) => Math.abs(window.__trazo.run.scene.printDims[0].k - 2 * k) < 1e-6, k2, { timeout: 5000 }).catch(() => {});
+  const k3 = await dimK();
+  ok(k1 && k2 / k1 > 9.5 && k2 / k1 < 10.5 && Math.abs(k3 - 2 * k2) < 1e-6, `cotas a la escala del dibujo y del ajuste (${k1}, ${k2}, ${k3})`);
+  await page.fill('#set-dims', '100');
+  await page.waitForFunction((k) => Math.abs(window.__trazo.run.scene.printDims[0].k - k) < 1e-6, k2, { timeout: 5000 }).catch(() => {});
+}
 
 // 12) temas, alto contraste y tamaño grande
 // por defecto, el tema sigue al del sistema (y cambia con él)
@@ -509,7 +530,7 @@ const prefsLook = await page.evaluate(() => {
     box: [...document.querySelectorAll('#prefs-pane fieldset')].some((f) => getComputedStyle(f).borderTopStyle !== 'none'),
   };
 });
-ok(prefsLook.rows && prefsLook.labels.join() === 'Tema,Margen,Celda,Escala' && prefsLook.checked.join() === 'light' && prefsLook.key && prefsLook.group && !prefsLook.box, `Ajustes con las filas de Detalles y el tema en una botonera (${JSON.stringify(prefsLook)})`);
+ok(prefsLook.rows && prefsLook.labels.join() === 'Tema,Margen,Cotas,Celda,Escala' && prefsLook.checked.join() === 'light' && prefsLook.key && prefsLook.group && !prefsLook.box, `Ajustes con las filas de Detalles y el tema en una botonera (${JSON.stringify(prefsLook)})`);
 await page.check('#set-contrast');
 await page.check('#set-large');
 const look = await page.evaluate(() => ({
