@@ -494,6 +494,19 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   el móvil, que no tiene barra de actividad, aparecen al final de la barra).
 - **Iconos** de Phosphor, de un solo color, con un estilo común para los
   botones pulsados.
+- **Estilo visual retro, pero funcional.** Papel crema y tinta marrón (y su
+  versión de noche en el tema oscuro), una sola familia monoespaciada
+  (JetBrains Mono) en la interfaz y en el código, esquinas pequeñas y fijas.
+  Los grupos de la barra son cajas con sus botones dentro, como filas de
+  teclas, con un canto inferior más grueso en vez de degradados. Una línea de
+  tinta separa las zonas; las cabeceras de panel llevan el nombre en
+  versalitas y un cuadradito del color del panel. Cada acento tiene un papel:
+  coral para la acción principal, amarillo para lo seleccionado y lo
+  encendido, azul para enlaces, foco y el visor, salvia para exportar. Solo lo
+  que flota (menús, ventanitas, diálogos, barras del visor) lleva marco de
+  tinta y sombra dura. Los colores y medidas son variables CSS al principio de
+  `src/style.css`; el alto contraste no cambia. Descartado: una ventana por
+  panel, como en los escritorios antiguos (desperdicia espacio y confunde).
 - **Tema** según el sistema por defecto; también oscuro, claro, alto contraste
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin

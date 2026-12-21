@@ -781,8 +781,9 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   una función). Ctrl+Z la recupera.
 - **Barra de iconos** (Phosphor, un solo color) agrupada con separadores; al
   pasar el ratón se ve el nombre y el atajo de teclado.
-- **Apariencia**: tema según el sistema (por defecto), oscuro o claro, alto contraste y modo de
-  texto e iconos grandes.
+- **Apariencia**: estilo retro (papel crema y tinta, letra monoespaciada,
+  teclas planas agrupadas en cajas); tema según el sistema (por defecto),
+  oscuro o claro, alto contraste y modo de texto e iconos grandes.
 - **Móvil**: en pantallas estrechas hay pestañas abajo (Código, Dibujo,
   Detalles). En **Código** el dibujo queda en la mitad de arriba y el código en
   la de abajo. Tocar el código mueve el cursor sin sacar el teclado; el botón

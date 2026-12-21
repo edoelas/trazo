@@ -1,78 +1,115 @@
 /* ---- temas ------------------------------------------------------------------
    data-theme="dark|light" (resuelto), data-contrast="high", data-size="large"
-   en <html>. Las variables --v-* son los colores del visor (los lee main.js). */
+   en <html>. Las variables --v-* son los colores del visor (los lee main.js).
+
+   Estilo: papel crema y tinta marrón, teclas planas con un canto inferior,
+   líneas de tinta entre zonas y sombra dura solo en lo que flota. Cada acento
+   tiene un papel: coral = acción principal, amarillo = selección y lo
+   encendido, azul = enlaces, foco y el visor, salvia = exportar y correcto. */
 
 :root {
-  color-scheme: dark;
-  --bg: #1e1f22;
-  --panel: #25262a;
-  --panel-2: #2c2d32;
-  --field: #1a1b1e;
-  --line: #3a3b40;
-  --text: #d8d8dc;
-  --muted: #8b8c92;
-  --accent: #4ea1ff;
-  --on-bg: rgba(78, 161, 255, 0.2);
-  --hover: #34363c;
-  --warn: #ffb02e;
-  --error: #ff6b6b;
-  --code: #c3e88d;
-  --ico: #d8d8dc;
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  --font: 13px;
-  --ico-size: 20px;
+  color-scheme: light;
+  /* superficies */
+  --bg: #e9e1cf; /* fondo de la app (y del visor) */
+  --panel: #fbf7ef; /* paneles: código, lateral */
+  --panel-2: #f4ecdc; /* cabeceras, barras */
+  --sunk: #ece3d0; /* hundido: pestañas cerradas, botón pulsado */
+  --field: #fffdf8;
+  --hover: #f1e8d6;
+  /* líneas */
+  --ink: #3b302a; /* entre zonas, bordes de lo que flota */
+  --line: #d8ccb4; /* separaciones dentro de un panel */
+  --edge: #b3a58c; /* bordes de teclas, campos y fichas */
+  /* texto */
+  --text: #3b302a;
+  --muted: #8b7f70;
+  --ico: #3b302a;
+  --code: #5f8a4e;
+  /* acentos */
+  --accent: #3f6a99;
+  --on-bg: #f3d27a; /* seleccionado, encendido */
+  --on-text: #3b302a;
+  --primary: #e2876a;
+  --primary-edge: #8f4a35;
+  --ok: #9fb89a;
+  --ok-edge: #5c7357;
+  --warn: #9a5a12;
+  --error: #c8553d;
+  /* forma */
+  --shadow: 4px 4px 0 var(--ink);
+  --r: 6px;
+  --r-key: 7px;
+  --r-chip: 4px;
+  --font: 12.5px;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ico-size: 18px;
   --btn: 32px;
   --border-w: 1px;
+  --strong-w: 2px; /* líneas de tinta: entre zonas y en lo que flota */
+  --mid-w: 1.5px; /* bajo las cabeceras y en los marcos de los controles */
 
-  --v-bg: #2a2b2e;
-  --v-doc-border: #555555;
-  --v-grid-minor: rgba(128, 140, 160, 0.16);
-  --v-grid-major: rgba(78, 161, 255, 0.28);
-  --v-grid-axis: rgba(78, 161, 255, 0.55);
-  --v-accent: #4ea1ff;
-  --v-accent-dark: #1b5fb3;
-  --v-highlight: #ffb02e;
-  --v-handle: #ffffff;
-  --v-disabled: #888888;
-  --v-halo: rgba(255, 255, 255, 0.9);
-  --v-ruler: #202124;
-  --v-ruler-fg: #9aa0aa;
-  --v-ruler-line: #3a3c40;
-  --v-guide-line: #ff4fd8;
-  --v-dim: #2fb8ff;
+  --v-bg: #e9e1cf;
+  --v-doc-border: #3b302a;
+  --v-grid-minor: rgba(59, 48, 42, 0.09);
+  --v-grid-major: rgba(63, 106, 153, 0.22);
+  --v-grid-axis: rgba(63, 106, 153, 0.55);
+  --v-accent: #3f6a99;
+  --v-accent-dark: #2b4d73;
+  --v-highlight: #d9902b;
+  --v-handle: #fffdf8;
+  --v-disabled: #a39682;
+  --v-halo: rgba(251, 247, 239, 0.92);
+  --v-ruler: #f4ecdc;
+  --v-ruler-fg: #8b7f70;
+  --v-ruler-line: #c4b69c;
+  --v-guide-line: #c2569b;
+  --v-dim: #c96f54;
   --v-line: 1;
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-  --bg: #eef0f3;
-  --panel: #ffffff;
-  --panel-2: #f3f4f6;
-  --field: #ffffff;
-  --line: #d3d6dc;
-  --text: #1f2328;
-  --muted: #5b626d;
-  --accent: #1a6fd6;
-  --on-bg: rgba(26, 111, 214, 0.14);
-  --hover: #e8ebf0;
-  --warn: #a35f00;
-  --error: #c62828;
-  --code: #2e7d32;
-  --ico: #2b2f36;
-  --shadow: 0 8px 28px rgba(20, 30, 50, 0.18);
+/* oscuro: la misma paleta de noche (marrón tostado y crema) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1f1a17;
+  --panel: #2a2420;
+  --panel-2: #332c27;
+  --sunk: #241f1b;
+  --field: #1c1815;
+  --hover: #3b332d;
+  --ink: #0e0b09;
+  --line: #463c35;
+  --edge: #5e5248;
+  --text: #ede3d1;
+  --muted: #a6998a;
+  --ico: #ede3d1;
+  --code: #a9c98f;
+  --accent: #8fb3dc;
+  --on-bg: #7a6326;
+  --on-text: #fff4d8;
+  --primary: #d9785b;
+  --primary-edge: #6d3424;
+  --ok: #7f9a7a;
+  --ok-edge: #3f553c;
+  --warn: #f0c24b;
+  --error: #ef7c63;
+  --shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
 
-  --v-bg: #dfe2e7;
-  --v-doc-border: #9aa0aa;
-  --v-grid-minor: rgba(60, 70, 90, 0.12);
-  --v-grid-major: rgba(26, 111, 214, 0.25);
-  --v-grid-axis: rgba(26, 111, 214, 0.6);
-  --v-accent: #1a6fd6;
-  --v-accent-dark: #0d4a99;
-  --v-ruler: #f6f7f9;
-  --v-ruler-fg: #5b626d;
-  --v-ruler-line: #c5c9d0;
-  --v-guide-line: #d6249f;
-  --v-dim: #0077c8;
+  --v-bg: #1f1a17;
+  --v-doc-border: #a6998a;
+  --v-grid-minor: rgba(237, 227, 209, 0.07);
+  --v-grid-major: rgba(143, 179, 220, 0.22);
+  --v-grid-axis: rgba(143, 179, 220, 0.5);
+  --v-accent: #8fb3dc;
+  --v-accent-dark: #4f7aa8;
+  --v-highlight: #f0c24b;
+  --v-handle: #2a2420;
+  --v-disabled: #7a6e62;
+  --v-halo: rgba(31, 26, 23, 0.9);
+  --v-ruler: #2a2420;
+  --v-ruler-fg: #a6998a;
+  --v-ruler-line: #463c35;
+  --v-guide-line: #e47cc0;
+  --v-dim: #e8977c;
 }
 
 :root[data-contrast='high'] {
@@ -80,12 +117,20 @@
   --bg: #000000;
   --panel: #000000;
   --panel-2: #000000;
+  --sunk: #000000;
   --field: #000000;
+  --ink: #ffffff;
   --line: #ffffff;
+  --edge: #ffffff;
   --text: #ffffff;
   --muted: #ffffff;
   --accent: #00e5ff;
   --on-bg: #003a42;
+  --on-text: #ffffff;
+  --primary: #00e5ff;
+  --primary-edge: #ffffff;
+  --ok: #000000;
+  --ok-edge: #ffffff;
   --hover: #1a1a1a;
   --warn: #ffd400;
   --error: #ff5c5c;
@@ -93,6 +138,7 @@
   --ico: #ffffff;
   --shadow: none;
   --border-w: 2px;
+  --mid-w: 2px;
 
   --v-bg: #000000;
   --v-doc-border: #ffffff;
@@ -117,12 +163,20 @@
   --bg: #ffffff;
   --panel: #ffffff;
   --panel-2: #ffffff;
+  --sunk: #ffffff;
   --field: #ffffff;
+  --ink: #000000;
   --line: #000000;
+  --edge: #000000;
   --text: #000000;
   --muted: #000000;
   --accent: #0000c8;
   --on-bg: #d6dcff;
+  --on-text: #000000;
+  --primary: #0000c8;
+  --primary-edge: #000000;
+  --ok: #ffffff;
+  --ok-edge: #000000;
   --hover: #eeeeee;
   --warn: #8a4b00;
   --error: #b00000;
@@ -148,7 +202,7 @@
 }
 
 :root[data-size='large'] {
-  --font: 17px;
+  --font: 16px;
   --ico-size: 28px;
   --btn: 44px;
 }
@@ -165,7 +219,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: var(--font) / 1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: var(--font) / 1.45 var(--mono);
 }
 
 body {
@@ -183,13 +237,36 @@ input {
   font: inherit;
   color: var(--text);
 }
+/* botones: planos, con un canto inferior algo más grueso que hace de volumen */
 button,
 select {
-  background: var(--panel-2);
-  border: var(--border-w) solid var(--line);
-  border-radius: 6px;
-  padding: 4px 10px;
+  background: var(--panel);
+  border: var(--border-w) solid var(--edge);
+  border-bottom-width: calc(var(--border-w) + 1.5px);
+  border-radius: var(--r);
+  padding: 3px 10px;
   cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+/* campos: hundidos, sobre un blanco cálido */
+input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']),
+textarea {
+  background: var(--field);
+  border: var(--border-w) solid var(--edge);
+  border-radius: var(--r-chip);
+  box-shadow: inset 1px 1px 0 var(--sunk);
+}
+input:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 0;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--text);
 }
 @media (hover: hover) {
   button:hover {
@@ -199,6 +276,13 @@ select {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }
 
 .ico {
@@ -215,27 +299,46 @@ select {
 header {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-bottom: var(--border-w) solid var(--line);
-  background: var(--panel);
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: var(--strong-w) solid var(--ink);
+  background: var(--panel-2);
   flex-wrap: wrap;
 }
 .brand {
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  margin-right: 6px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-right: 4px;
 }
+/* cada grupo es una caja con sus botones dentro, como una fila de teclas */
 .tb-group {
   display: flex;
-  gap: 2px;
+  gap: 0;
   align-items: center;
+  padding: 1px;
+  background: var(--panel);
+  border: var(--border-w) solid var(--edge);
+  border-bottom-width: calc(var(--border-w) + 2px);
+  border-radius: var(--r-key);
 }
+.tb-group .icon-btn {
+  border-radius: calc(var(--r-key) - 2px);
+}
+/* las cajas ya separan los grupos */
 .tb-sep {
-  width: var(--border-w);
-  align-self: stretch;
-  margin: 4px 6px;
-  background: var(--line);
+  display: none;
+}
+/* Ejecutar (coral) y Exportar (salvia): las dos acciones con color propio */
+.tb-group #run {
+  background: var(--primary);
+}
+.tb-group #export {
+  background: var(--ok);
+}
+.tb-group #run .ico,
+.tb-group #export .ico {
+  color: #2b1d16;
 }
 .spacer {
   flex: 1;
@@ -251,9 +354,6 @@ header {
   header .tb-group .icon-btn {
     width: calc(var(--btn) - 4px);
   }
-  header .tb-sep {
-    margin: 4px 3px;
-  }
 }
 .icon-btn {
   width: var(--btn);
@@ -263,21 +363,22 @@ header {
   place-items: center;
   background: transparent;
   border: var(--border-w) solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r);
 }
 @media (hover: hover) {
   .icon-btn:hover {
     background: var(--hover);
-    border-color: var(--line);
   }
 }
-/* activo (herramienta elegida, panel abierto, opción encendida): igual en toda la interfaz */
+/* activo (herramienta elegida, panel abierto, opción encendida): igual en toda
+   la interfaz, en amarillo y algo hundido */
 .icon-btn[aria-pressed='true'] {
   background: var(--on-bg);
   border-color: transparent;
+  box-shadow: inset 0 1.5px 0 rgb(0 0 0 / 0.18);
 }
 .icon-btn[aria-pressed='true'] .ico {
-  color: var(--accent);
+  color: var(--on-text);
 }
 /* alto contraste: además, el borde (el fondo solo no basta) */
 :root[data-contrast='high'] .icon-btn[aria-pressed='true'] {
@@ -293,9 +394,9 @@ header {
   gap: 8px;
   align-items: center;
   padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--text);
-  color: var(--bg);
+  border-radius: var(--r-chip);
+  background: var(--ink);
+  color: var(--panel);
   font-size: var(--font);
   white-space: nowrap;
   box-shadow: var(--shadow);
@@ -304,7 +405,7 @@ header {
   display: none;
 }
 #tip kbd {
-  font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 0.9em var(--mono);
   padding: 0 5px;
   border-radius: 4px;
   border: 1px solid currentColor;
@@ -312,6 +413,21 @@ header {
 }
 #tip kbd:empty {
   display: none;
+}
+
+/* ---- lo que flota sobre el resto: menús, ventanitas, diálogos, barras del visor ------ */
+
+.pop-menu,
+#insert-menu,
+#variant-menu,
+#style-pop,
+dialog,
+#preview-bar,
+#draw-bar,
+#cons-bar {
+  border: var(--strong-w) solid var(--ink);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
 }
 
 /* ---- disposición --------------------------------------------------------------- */
@@ -393,14 +509,34 @@ main.no-side > #split-details {
   gap: 6px;
   height: var(--head-h);
   min-height: var(--head-h);
-  padding: 0 4px 0 12px;
-  border-bottom: var(--border-w) solid var(--line);
+  padding: 0 4px 0 10px;
+  border-bottom: var(--mid-w) solid var(--ink);
   background: var(--panel-2);
   white-space: nowrap;
   box-sizing: border-box;
 }
+/* nombre en versalitas, con un cuadradito del color del panel */
 .pane-title {
+  font-size: 0.8em;
   font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.pane-title::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border: var(--mid-w) solid var(--ink);
+  border-radius: 2px;
+  background: var(--mark, var(--panel));
+}
+#tree-pane {
+  --mark: var(--on-bg);
+}
+#details {
+  --mark: var(--ok);
 }
 .pane-info {
   flex: 1;
@@ -463,9 +599,6 @@ main.no-side > #split-details {
   gap: 4px 14px;
   padding: 4px 10px;
   background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 8px;
-  box-shadow: var(--shadow);
   color: var(--muted);
   font-size: calc(var(--font) - 1px);
   pointer-events: none;
@@ -491,15 +624,18 @@ main.no-side > #split-details {
   align-items: center;
   gap: 4px;
   padding: 6px 0;
-  border-left: var(--border-w) solid var(--line);
-  background: var(--panel);
+  border-left: var(--strong-w) solid var(--ink);
+  background: var(--panel-2);
   min-height: 0;
 }
 
 /* separadores arrastrables */
 .splitter {
-  background: var(--line);
+  background: var(--panel) linear-gradient(var(--ink), var(--ink)) center / var(--strong-w) 100% no-repeat;
   touch-action: none;
+}
+.splitter.h {
+  background-size: 100% var(--strong-w);
 }
 .splitter.v {
   cursor: col-resize;
@@ -509,7 +645,12 @@ main.no-side > #split-details {
 }
 .splitter:hover,
 .splitter.dragging {
-  background: var(--accent);
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 4px 100%;
+}
+.splitter.h:hover,
+.splitter.h.dragging {
+  background-size: 100% 4px;
 }
 
 #editor,
@@ -528,16 +669,15 @@ main.no-side > #split-details {
 /* ---- consola ----------------------------------------------------------------------- */
 
 #console {
-  border-top: var(--border-w) solid var(--line);
   overflow: auto;
-  font: calc(var(--font) - 1px) / 1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: calc(var(--font) - 1px) / 1.5 var(--mono);
   background: var(--field);
 }
 .log {
   display: grid;
   grid-template-columns: 40px 1fr;
   padding: 1px 8px;
-  border-bottom: 1px solid var(--panel-2);
+  border-bottom: 1px solid var(--line);
 }
 .log pre {
   margin: 0;
@@ -637,6 +777,8 @@ main.no-side > #split-details {
 }
 .tr-row.sel {
   background: var(--on-bg);
+  color: var(--on-text);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 .tr-row:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -667,11 +809,6 @@ main.no-side > #split-details {
 .tr-chev.leaf {
   visibility: hidden;
 }
-@media (prefers-reduced-motion: reduce) {
-  .tr-chev::before {
-    transition: none;
-  }
-}
 .tr-ico {
   display: grid;
   color: var(--muted);
@@ -690,7 +827,6 @@ main.no-side > #split-details {
   text-overflow: ellipsis;
 }
 .tr-row.group .tr-label {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: calc(var(--font) - 1px);
 }
 .tr-detail {
@@ -699,10 +835,9 @@ main.no-side > #split-details {
 .tr-tag {
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 4px;
-  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-chip);
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: calc(var(--font) - 2px);
 }
 .tr-count,
@@ -713,8 +848,8 @@ main.no-side > #split-details {
 }
 .tr-count {
   padding: 0 5px;
-  border-radius: 8px;
-  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-chip);
 }
 .tr-line {
   min-width: 2.2em;
@@ -761,7 +896,7 @@ body.help-window .pane-body {
   box-sizing: border-box;
   background: var(--field);
   color: var(--text);
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 6px;
   padding: 6px 10px;
   font: inherit;
@@ -784,7 +919,6 @@ body.help-window .pane-body {
 .pane-body code,
 .pane-body pre,
 .pane-body kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.95em;
 }
 .pane-body code {
@@ -794,7 +928,7 @@ body.help-window .pane-body {
   display: inline-block;
   min-width: 1.4em;
   padding: 0 5px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-bottom-width: 2px;
   border-radius: 4px;
   background: var(--panel-2);
@@ -882,11 +1016,10 @@ body.help-window .pane-body {
   display: flex;
   flex-direction: column;
   min-width: 18em;
+  max-height: min(75vh, 640px);
+  overflow-y: auto;
   padding: 6px;
   background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
 }
 .pop-menu[hidden] {
   display: none;
@@ -973,9 +1106,6 @@ body.help-window .pane-body {
   max-width: calc(100vw - 16px);
   padding: 6px;
   background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
 }
 #insert-menu[hidden] {
   display: none;
@@ -1008,7 +1138,6 @@ body.help-window .pane-body {
 #insert-menu span {
   color: var(--muted);
   font-size: 0.85em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 #insert-menu button:hover,
 #insert-menu button:focus-visible {
@@ -1022,9 +1151,9 @@ footer {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  border-top: var(--border-w) solid var(--line);
+  border-top: var(--strong-w) solid var(--ink);
   padding: 3px 12px;
-  background: var(--panel);
+  background: var(--panel-2);
   color: var(--muted);
 }
 #status.error {
@@ -1060,10 +1189,10 @@ footer {
 /* ---- decoraciones de Monaco --------------------------------------------------------- */
 
 .monaco-editor .deco-create {
-  background: rgba(78, 161, 255, 0.22);
+  background: color-mix(in srgb, var(--on-bg) 55%, transparent);
 }
 .monaco-editor .deco-frame {
-  background: rgba(78, 161, 255, 0.09);
+  background: color-mix(in srgb, var(--on-bg) 22%, transparent);
 }
 :root[data-contrast='high'] .monaco-editor .deco-create {
   outline: 2px solid var(--accent);
@@ -1101,13 +1230,11 @@ footer {
 dialog {
   background: var(--panel);
   color: var(--text);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
   width: min(40em, 92vw);
   max-height: 85vh;
 }
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
+  background: rgb(59 48 42 / 0.45);
 }
 .help-head {
   display: flex;
@@ -1128,7 +1255,7 @@ dialog::backdrop {
   padding-top: 8px;
 }
 .settings fieldset {
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 8px;
   margin: 0 0 10px;
   padding: 8px 12px 10px;
@@ -1147,7 +1274,7 @@ dialog::backdrop {
 .settings input[type='number'] {
   width: 6em;
   background: var(--field);
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   padding: 3px 6px;
 }
@@ -1155,7 +1282,7 @@ dialog::backdrop {
 .settings input[type='radio'] {
   width: 1.1em;
   height: 1.1em;
-  accent-color: var(--accent);
+  accent-color: var(--text);
 }
 .seg {
   display: flex;
@@ -1168,13 +1295,14 @@ dialog::backdrop {
   gap: 6px;
   align-items: center;
   padding: 4px 10px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 6px;
   cursor: pointer;
 }
 .seg label:has(input:checked) {
   background: var(--on-bg);
-  border-color: var(--accent);
+  border-color: var(--ink);
+  color: var(--on-text);
 }
 .note {
   margin: 4px 0 0;
@@ -1196,9 +1324,6 @@ dialog::backdrop {
   gap: 6px;
   padding: 6px;
   background: var(--panel);
-  border: var(--border-w) solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
   white-space: nowrap;
   z-index: 5;
 }
@@ -1229,10 +1354,12 @@ dialog::backdrop {
   color: var(--muted);
   padding: 0 4px;
 }
-#draw-bar button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+#draw-bar button.primary,
+#style-pop .sp-insert {
+  background: var(--primary);
+  border-color: var(--primary-edge);
+  color: #2b1d16;
+  font-weight: 600;
 }
 #draw-bar button:disabled {
   opacity: 0.45;
@@ -1326,7 +1453,7 @@ dialog::backdrop {
   }
   main[data-pane='code'] .left {
     grid-area: 3 / 1;
-    border-top: var(--border-w) solid var(--line);
+    border-top: var(--strong-w) solid var(--ink);
   }
   main[data-pane='code'] #kbd-toggle {
     display: grid;
@@ -1336,16 +1463,16 @@ dialog::backdrop {
     z-index: 6;
     width: 44px;
     height: 44px;
-    border: var(--border-w) solid var(--line);
+    border: var(--border-w) solid var(--edge);
     border-radius: 50%;
     background: var(--panel);
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
     opacity: 0.92;
   }
   main[data-pane='code'] #kbd-toggle[aria-pressed='true'] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--field);
+    background: var(--on-bg);
+    border-color: var(--ink);
+    color: var(--on-text);
   }
 
   /* teclado abierto: la app se ciñe a lo visible y el código gana sitio */
@@ -1383,8 +1510,8 @@ dialog::backdrop {
   #mobile-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    border-top: var(--border-w) solid var(--line);
-    background: var(--panel);
+    border-top: var(--strong-w) solid var(--ink);
+    background: var(--panel-2);
     padding-bottom: env(safe-area-inset-bottom);
   }
   #mobile-tabs button {
@@ -1401,8 +1528,9 @@ dialog::backdrop {
     font-size: 0.85em;
   }
   #mobile-tabs button[aria-pressed='true'] {
-    color: var(--accent);
-    box-shadow: inset 0 2px 0 var(--accent);
+    color: var(--text);
+    background: var(--on-bg);
+    box-shadow: inset 0 3px 0 var(--ink);
   }
   #mobile-tabs [data-dot]::after {
     content: '';
@@ -1588,11 +1716,6 @@ dialog::backdrop {
 .insp-tp .tp-fldv_b:hover > .tp-fldv_m {
   opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  .insp-tp .tp-fldv_m {
-    transition: none;
-  }
-}
 /* sin sangría en escalera ni raíl lateral: la jerarquía la dan los títulos */
 .insp-tp .tp-fldv_c {
   padding-left: 0;
@@ -1632,7 +1755,7 @@ dialog::backdrop {
 .insp-tp .tp-colswv_sw,
 .insp-tp .tp-ckbv_w,
 .insp-tp .tp-p2dv_b {
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
 }
 .insp-tp .tp-txtv_i {
   padding-left: 6px;
@@ -1733,11 +1856,11 @@ dialog::backdrop {
   background: transparent;
   -webkit-text-fill-color: currentColor;
 }
-/* el motivo de un candado, debajo del valor */
+/* el motivo de un candado, debajo del valor (como .insp-why-p) */
 .insp-tp .insp-why .tp-mllv_i {
   padding: 6px 8px;
   border-left: 3px solid var(--muted);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--r-chip) var(--r-chip) 0;
   background: var(--panel-2);
   color: var(--muted);
 }
@@ -1746,7 +1869,6 @@ dialog::backdrop {
 }
 .insp-tp .insp-id .tp-sglv_i {
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* ---- detalles: cabecera con avisos y origen ------------------------------------------- */
@@ -1857,11 +1979,6 @@ dialog::backdrop {
 .insp-sec.closed .insp-sec-t .ico {
   transform: rotate(-90deg);
 }
-@media (prefers-reduced-motion: reduce) {
-  .insp-sec-t .ico {
-    transition: none;
-  }
-}
 .insp-sec.closed > .insp-sec-b {
   display: none;
 }
@@ -1892,7 +2009,7 @@ dialog::backdrop {
   gap: 6px;
   margin-top: 6px;
   padding: 3px 8px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: none;
   color: var(--text);
@@ -1944,7 +2061,7 @@ dialog::backdrop {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--text);
   cursor: pointer;
 }
 .insp-color {
@@ -1959,7 +2076,7 @@ dialog::backdrop {
   width: 26px;
   height: 22px;
   padding: 0;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: none;
   cursor: pointer;
@@ -1972,7 +2089,6 @@ dialog::backdrop {
   border-radius: 2px;
 }
 .insp-hex {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
   white-space: nowrap;
 }
@@ -1992,7 +2108,7 @@ dialog::backdrop {
 .insp-dash {
   height: 24px;
   padding: 0 6px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: var(--field);
   color: var(--text);
@@ -2017,8 +2133,8 @@ dialog::backdrop {
   gap: 4px;
   height: 22px;
   padding: 0 7px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 11px;
+  border: var(--border-w) solid var(--edge);
+  border-radius: var(--r-chip);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -2078,8 +2194,9 @@ dialog::backdrop {
   color: var(--text);
 }
 .insp-opt[aria-checked='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--on-bg);
+  border-color: var(--ink);
+  color: var(--on-text);
 }
 .insp-opt:disabled,
 .insp-num:disabled,
@@ -2123,42 +2240,18 @@ dialog::backdrop {
 /* restricciones (árbol y Detalles) */
 .tr-row.bad .tr-label,
 .tr-row.bad .tr-tag {
-  color: var(--danger, #e5484d);
+  color: var(--error);
 }
 .tr-row.cons .tr-ico {
   color: var(--v-dim);
 }
 .insp-bad textarea {
-  color: var(--danger, #e5484d) !important;
+  color: var(--error) !important;
 }
 .insp-danger button {
-  color: var(--danger, #e5484d);
+  color: var(--error);
 }
 
-/* Detalles: pasar una figura a geometría de construcción y al revés */
-.insp-convert {
-  padding: 4px 0 2px;
-}
-.insp-convert button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.insp-convert button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.insp-convert .ico {
-  width: 14px;
-  height: 14px;
-}
 
 /* iconos bicolor de las herramientas de dibujo: la forma en el color del texto y
    sus puntos clave (los tiradores que tendrá) en el color de acento */
@@ -2202,10 +2295,7 @@ dialog::backdrop {
   flex-direction: column;
   min-width: 240px;
   padding: 4px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 6px;
   background: var(--panel);
-  box-shadow: var(--shadow);
 }
 #variant-menu[hidden] {
   display: none;
@@ -2244,7 +2334,7 @@ dialog::backdrop {
 .vm-key {
   margin-left: auto;
   padding: 0 6px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-bottom-width: 2px;
   border-radius: 4px;
   color: var(--muted);
@@ -2269,11 +2359,8 @@ dialog::backdrop {
   max-height: calc(100vh - 8px);
   overflow: auto;
   padding: 8px 10px 10px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 6px;
   background: var(--panel);
   color: var(--text);
-  box-shadow: var(--shadow);
 }
 #style-pop[hidden] {
   display: none;
@@ -2334,7 +2421,7 @@ dialog::backdrop {
   width: 44px;
   height: 26px;
   padding: 0 2px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: var(--field);
 }
@@ -2350,14 +2437,13 @@ dialog::backdrop {
   min-width: 0;
   height: 26px;
   padding: 0 6px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: var(--field);
   color: var(--text);
   font: inherit;
 }
 #style-pop .sp-text {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 #style-pop .sp-text:invalid {
   border-color: var(--error);
@@ -2374,7 +2460,7 @@ dialog::backdrop {
   align-items: center;
   gap: 4px;
   padding: 3px 6px;
-  border: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
   border-radius: 4px;
   background: var(--panel-2);
   color: var(--text);
@@ -2395,8 +2481,9 @@ dialog::backdrop {
   background: var(--hover);
 }
 #style-pop .sp-opt[aria-checked='true'] {
-  border-color: var(--accent);
+  border-color: var(--ink);
   background: var(--on-bg);
+  color: var(--on-text);
 }
 #style-pop .sp-sample {
   width: 28px;
@@ -2446,19 +2533,12 @@ dialog::backdrop {
   min-width: 0;
   overflow: hidden;
   color: var(--code);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 #style-pop .sp-insert {
-  padding: 5px 10px;
-  border: none;
-  border-radius: 4px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
+  padding: 4px 10px;
 }
 @media (max-width: 700px) {
   #style-pop .sp-help {
@@ -2476,7 +2556,7 @@ dialog::backdrop {
 
 #work-head {
   gap: 0;
-  padding: 0 6px 0 0;
+  padding: 0 6px 0 6px;
   background: var(--panel-2);
 }
 #work-head > .pane-info {
@@ -2493,6 +2573,8 @@ dialog::backdrop {
 #doc-tabs {
   display: flex;
   align-self: stretch;
+  align-items: flex-end;
+  gap: 3px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -2507,10 +2589,14 @@ dialog::backdrop {
   align-items: center;
   gap: 6px;
   max-width: 14em;
+  height: calc(100% - 7px);
   padding: 0 6px 0 12px;
-  border-right: var(--border-w) solid var(--line);
+  border: var(--border-w) solid var(--edge);
+  border-bottom: none;
+  border-radius: var(--r) var(--r) 0 0;
+  background: var(--sunk);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.95em;
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
@@ -2530,19 +2616,15 @@ dialog::backdrop {
   color: var(--text);
 }
 .doc-tab.cur {
+  height: calc(100% - 4px);
+  border-color: var(--ink);
   background: var(--panel);
   color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 var(--primary);
 }
 .doc-tab.cur .dt-ico {
-  color: var(--accent);
   opacity: 1;
-}
-.doc-tab.cur::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: var(--accent);
 }
 /* la abierta tapa la línea de la cabecera: queda unida a lo de debajo */
 .doc-tab.cur::after {
@@ -2550,8 +2632,8 @@ dialog::backdrop {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(-1 * var(--border-w));
-  height: var(--border-w);
+  bottom: calc(-1 * var(--mid-w));
+  height: var(--mid-w);
   background: var(--panel);
 }
 .doc-tab:focus-visible {
@@ -2603,8 +2685,11 @@ dialog::backdrop {
   flex: 0 0 auto;
   width: 26px;
   height: 26px;
-  margin-left: 4px;
-  border-radius: 5px;
+  margin-left: 6px;
+  border: var(--border-w) solid var(--edge);
+  border-bottom-width: calc(var(--border-w) + 1.5px);
+  border-radius: var(--r-chip);
+  background: var(--panel);
   color: var(--muted);
 }
 #doc-new .ico {
@@ -2626,9 +2711,9 @@ dialog::backdrop {
 #work-mode {
   display: flex;
   flex: 0 0 auto;
-  padding: 2px;
-  border: var(--border-w) solid var(--line);
-  border-radius: 7px;
+  overflow: hidden;
+  border: var(--mid-w) solid var(--ink);
+  border-radius: var(--r);
   background: var(--panel);
 }
 #work-mode button {
@@ -2638,10 +2723,13 @@ dialog::backdrop {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 0;
   background: none;
   color: var(--muted);
   cursor: pointer;
+}
+#work-mode button + button {
+  border-left: var(--mid-w) solid var(--ink);
 }
 #work-mode button .ico {
   width: 16px;
@@ -2652,7 +2740,7 @@ dialog::backdrop {
 }
 #work-mode button[aria-checked='true'] {
   background: var(--on-bg);
-  color: var(--accent);
+  color: var(--on-text);
 }
 #work-mode button:focus-visible {
   outline: 2px solid var(--accent);
@@ -2660,10 +2748,6 @@ dialog::backdrop {
 }
 
 /* menús emergentes */
-.pop-menu {
-  max-height: min(75vh, 640px);
-  overflow-y: auto;
-}
 .pop-menu .menu-label {
   padding: 8px 10px 3px;
   color: var(--muted);

@@ -66,11 +66,82 @@ export function setTyping(editor, on) {
   return input;
 }
 
+// Temas del editor a juego con la interfaz: papel crema y tinta (claro) y su
+// versión de noche (oscuro). Los de alto contraste son los de Monaco.
+const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+monaco.editor.defineTheme('trazo-light', {
+  base: 'vs',
+  inherit: true,
+  rules: [
+    { token: 'keyword', foreground: 'b5543c' },
+    { token: 'string', foreground: '5f8a4e' },
+    { token: 'number', foreground: 'a8741a' },
+    { token: 'comment', foreground: 'a39682', fontStyle: 'italic' },
+    { token: 'identifier', foreground: '3b302a' },
+    { token: 'type.identifier', foreground: '3f6a99' },
+    { token: 'delimiter', foreground: '6b5e52' },
+    { token: 'regexp', foreground: 'c2569b' },
+  ],
+  colors: {
+    'editor.background': '#fbf7ef',
+    'editor.foreground': '#3b302a',
+    'editor.lineHighlightBackground': '#f6e7c4',
+    'editor.lineHighlightBorder': '#00000000',
+    'editor.selectionBackground': '#f3d27a99',
+    'editor.inactiveSelectionBackground': '#f3d27a55',
+    'editorCursor.foreground': '#3b302a',
+    'editorLineNumber.foreground': '#c2b59e',
+    'editorLineNumber.activeForeground': '#6b5e52',
+    'editorIndentGuide.background1': '#ece3d0',
+    'editorWidget.background': '#f4ecdc',
+    'editorWidget.border': '#3b302a',
+    'editorSuggestWidget.background': '#fbf7ef',
+    'editorSuggestWidget.border': '#3b302a',
+    'editorSuggestWidget.selectedBackground': '#f3d27a',
+    'editorHoverWidget.background': '#fbf7ef',
+    'editorHoverWidget.border': '#3b302a',
+    'scrollbarSlider.background': '#b3a58c66',
+    'scrollbarSlider.hoverBackground': '#b3a58c99',
+  },
+});
+monaco.editor.defineTheme('trazo-dark', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [
+    { token: 'keyword', foreground: 'e8977c' },
+    { token: 'string', foreground: 'a9c98f' },
+    { token: 'number', foreground: 'f0c24b' },
+    { token: 'comment', foreground: '8b7f70', fontStyle: 'italic' },
+    { token: 'identifier', foreground: 'ede3d1' },
+    { token: 'type.identifier', foreground: '8fb3dc' },
+    { token: 'delimiter', foreground: 'a6998a' },
+    { token: 'regexp', foreground: 'e47cc0' },
+  ],
+  colors: {
+    'editor.background': '#2a2420',
+    'editor.foreground': '#ede3d1',
+    'editor.lineHighlightBackground': '#352d27',
+    'editor.lineHighlightBorder': '#00000000',
+    'editor.selectionBackground': '#7a632699',
+    'editorCursor.foreground': '#f0c24b',
+    'editorLineNumber.foreground': '#5e5248',
+    'editorLineNumber.activeForeground': '#a6998a',
+    'editorIndentGuide.background1': '#3b332d',
+    'editorWidget.background': '#332c27',
+    'editorWidget.border': '#0e0b09',
+    'editorSuggestWidget.background': '#2a2420',
+    'editorSuggestWidget.selectedBackground': '#7a6326',
+    'editorHoverWidget.background': '#2a2420',
+    'scrollbarSlider.background': '#5e524866',
+  },
+});
+
 export function createEditor(container, value) {
   const editor = monaco.editor.create(container, {
     value,
     language: 'javascript',
-    theme: 'vs-dark',
+    theme: 'trazo-light',
+    fontFamily: MONO,
     automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 14,
@@ -84,6 +155,8 @@ export function createEditor(container, value) {
     editContext: !TOUCH,
   });
   useLF(editor.getModel());
+  // la fuente llega después que el editor: que vuelva a medir los caracteres
+  document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
   // táctil: tocar el código no abre el teclado (se abre con su botón)
   if (TOUCH) setTyping(editor, false);
   return editor;
@@ -100,7 +173,7 @@ export function useLF(model) {
 
 /** Tema y tamaño de letra del editor según los ajustes de apariencia. */
 export function setEditorAppearance(editor, { dark, contrast, large }) {
-  monaco.editor.setTheme(contrast ? (dark ? 'hc-black' : 'hc-light') : dark ? 'vs-dark' : 'vs');
+  monaco.editor.setTheme(contrast ? (dark ? 'hc-black' : 'hc-light') : dark ? 'trazo-dark' : 'trazo-light');
   editor.updateOptions({ fontSize: large ? 18 : 14, lineHeight: large ? 27 : 0 });
 }
 

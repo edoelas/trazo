@@ -1,3 +1,6 @@
+// la fuente de la interfaz y del código (monoespaciada)
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/600.css';
 import './style.css';
 import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, useLF, monaco } from './editor.js';
 import { icon } from './icons.js';
