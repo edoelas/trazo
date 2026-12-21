@@ -303,6 +303,25 @@ button:disabled {
 .btn-danger {
   color: var(--error);
 }
+/* enlace: texto azul, subrayado al pasar el ratón. Igual para un <a> que para
+   un botón que lleva a una línea del código. Sin destino, texto gris. */
+.link,
+.pane-body a {
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.link:hover,
+.pane-body a:hover {
+  text-decoration: underline;
+}
+.link:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
 /* campo (texto, número, búsqueda, lista): un borde fino y el fondo algo más
    claro que el panel, sin sombras, y el mismo alto en toda la interfaz. Cada
    sitio solo pone su ancho. Los del editor (Monaco) van a su aire. :where()
@@ -880,11 +899,6 @@ main.no-side > #split-details {
 .log pre {
   margin: 0;
   white-space: pre-wrap;
-}
-.log a {
-  color: var(--muted);
-  cursor: pointer;
-  text-decoration: underline;
 }
 .log.error {
   color: var(--error);
@@ -1830,7 +1844,6 @@ label.insp-row {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
 }
 .insp-sep {
   width: 100%;
@@ -1923,18 +1936,6 @@ label.insp-row {
 .insp-note[data-msg] p {
   color: var(--warn);
 }
-.insp-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.insp-link:hover {
-  text-decoration: underline;
-}
 .insp-origin {
   display: flex;
   flex-wrap: wrap;
@@ -2001,15 +2002,7 @@ label.insp-row {
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--accent);
-  font: inherit;
   font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.insp-sec-link:hover {
-  text-decoration: underline;
 }
 .insp-sec-b {
   padding-top: 6px;

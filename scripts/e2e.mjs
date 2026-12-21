@@ -583,6 +583,12 @@ const dragTo = async (from, to) => {
   const secs = await page.$$eval('#inspector .insp-sec', (ss) => ss.map((s) => `${s.querySelector('.insp-sec-t').textContent.trim()}${s.classList.contains('closed') ? ' (plegado)' : ''}`).join());
   ok(secs === 'Geometría,Estilo,Más información (plegado)', `tres bloques: Geometría, Estilo y, plegado, Más información (${secs})`);
   ok(/^circle\(\) · línea \d+$/.test((await page.textContent('#inspector [data-group="geometry"] .insp-sec-link[data-line]')).trim()), 'la línea que crea la forma está en la cabecera de Geometría');
+  // los enlaces (a una línea del código o a otra página) son el mismo componente
+  const links = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('#inspector button[data-line]:not(.chip), #console a[data-line], .pane-body a')];
+    return { n: els.length, cls: els.every((el) => el.matches('.link, .pane-body a')), colors: [...new Set(els.map((el) => getComputedStyle(el).color))] };
+  });
+  ok(links.n >= 3 && links.cls && links.colors.length === 1, `un solo estilo de enlace (${JSON.stringify(links)})`);
   ok(!!(await page.$('#inspector [data-group="geometry"] [data-geo="m.diam"]')), 'las medidas que se pueden editar (diámetro) van en Geometría');
   ok(
     !(await page.$('#inspector [data-group="geometry"] [data-geo="m.area"], #inspector [data-group="geometry"] [data-geo="m.per"]')) &&

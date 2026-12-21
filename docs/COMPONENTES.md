@@ -317,6 +317,10 @@ pestañas y ventanitas, con icono `--ico-sm`. El cierre de la pestaña (`.dt-clo
 (`.sp-close`) y el candado de Detalles (`.insp-lock`) pasan a usarlo y solo ponen su tamaño o su color; fuera sus
 reglas de fondo y de hover propias. Un solo tamaño de `.icon-btn.small` (se quita la regla de `.pane-actions`).
 
+Enlaces: hecho. `.link` (azul, subrayado al pasar el ratón, gris si no lleva a ningún sitio) para `.insp-sec-link`,
+`.insp-jump`, los saltos de «Más información» (antes `.insp-link`) y los números de línea de la consola, que iban en
+gris y siempre subrayados. Los `<a>` de la ayuda toman el mismo estilo en vez del del navegador.
+
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
 3. `.help-sec h3, .ref-group h3` = tipografía de `.insp-sec-t` (`1032-1040` / `1963-1968`).

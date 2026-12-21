@@ -1099,11 +1099,11 @@ function showConsole(logs, error) {
   const line = (loc) => (loc != null && lastRun ? lastRun.calls.get(loc)?.loc.start.line : null);
   const rows = logs.map((l) => {
     const ln = line(l.loc);
-    return `<div class="log ${l.level}">${ln ? `<a data-line="${ln}">${ln}</a>` : '<span></span>'}<pre>${escapeHtml(l.text)}</pre></div>`;
+    return `<div class="log ${l.level}">${ln ? `<a class="link" data-line="${ln}">${ln}</a>` : '<span></span>'}<pre>${escapeHtml(l.text)}</pre></div>`;
   });
   if (error) {
     rows.push(
-      `<div class="log error">${error.line ? `<a data-line="${error.line}">${error.line}</a>` : '<span></span>'}<pre>${escapeHtml(
+      `<div class="log error">${error.line ? `<a class="link" data-line="${error.line}">${error.line}</a>` : '<span></span>'}<pre>${escapeHtml(
         `${error.name}: ${error.message}`,
       )}</pre></div>`,
     );

@@ -536,7 +536,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   texto y `.btn-danger` pone el texto en rojo. Los de solo icono sin borde
   (cerrar un panel, una pestaña o la ventanita de estilo, el candado de
   Detalles) son `.icon-btn` (`.small` en cabeceras y pestañas): encima, un
-  gris suave. Un `<button>` sin clase no
+  gris suave. Los enlaces (a una línea del código en Detalles y la consola,
+  o a otra página en la ayuda) son `.link`: azul, subrayado al pasar el
+  ratón. Un `<button>` sin clase no
   tiene aspecto: se lo da su componente, para que no se cuele en enlaces,
   candados o flechas. Lo seleccionado en listas, menús y opciones (Escena, variantes,
   Tema, las pestañas del móvil) se marca igual que un botón pulsado: algo

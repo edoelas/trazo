@@ -36,7 +36,7 @@ const DEFAULT_HEX = { fill: '#cccccc', stroke: '#000000' };
 const fmtN = (v) => String(Math.round(v * 100) / 100);
 const objs = (n) => (n === 1 ? '1 objeto' : `${n} objetos`);
 /** Enlace a una línea del código ({ text, line }). */
-const linkHtml = (l) => `<button type="button" class="insp-link" data-line="${l.line}" title="Ir a la línea ${l.line}">${esc(l.text)}</button>`;
+const linkHtml = (l) => `<button type="button" class="link" data-line="${l.line}" title="Ir a la línea ${l.line}">${esc(l.text)}</button>`;
 
 export class Inspector {
   /**
@@ -216,7 +216,7 @@ export class Inspector {
   /** Enlace que lleva a una línea del código. */
   _jump(parent, label, text, line) {
     const row = fieldRow(parent, label);
-    row.lastChild.innerHTML = `<button type="button" class="insp-link insp-jump"${line ? ` data-line="${line}" title="Ir a la línea ${line}"` : ' disabled'}>${esc(text)}</button>`;
+    row.lastChild.innerHTML = `<button type="button" class="link insp-jump"${line ? ` data-line="${line}" title="Ir a la línea ${line}"` : ' disabled'}>${esc(text)}</button>`;
     return row;
   }
 
@@ -291,7 +291,7 @@ export class Inspector {
   }
 
   _lineLink(text, line) {
-    return line ? `<button type="button" class="insp-sec-link" data-line="${line}" title="Ir a la línea ${line}">${esc(text)} · línea ${line}</button>` : '';
+    return line ? `<button type="button" class="link insp-sec-link" data-line="${line}" title="Ir a la línea ${line}">${esc(text)} · línea ${line}</button>` : '';
   }
 
   _build(item, run) {
