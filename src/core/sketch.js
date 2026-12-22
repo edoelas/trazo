@@ -133,7 +133,12 @@ function calculatedMeasure(run, keys) {
     if (!spec) continue;
     const many = g.calc.length > 1;
     const names = g.calc.map((i) => `«${spec.params[i]}»`).join(' y ');
-    const reason = `${many ? 'Las medidas' : 'La medida'} ${names} de ${fn}() (línea ${lineOf(node)}) ${many ? 'se calculan' : 'se calcula'}: el motor solo puede cambiar números escritos`;
+    // una constante (const d = 32) que no es solo medidas de figuras: el motor no la cambia
+    const ids = g.calc.map((i) => node.arguments[i]).filter((a) => a && a.type === 'Identifier' && literalConst(run, a.name));
+    const reason =
+      ids.length === g.calc.length && !many
+        ? `La medida ${names} de ${fn}() (línea ${lineOf(node)}) es la constante ${ids[0].name}, que también se usa para otra cosa: el motor solo cambia las constantes con un número escrito que solo son medidas de figuras`
+        : `${many ? 'Las medidas' : 'La medida'} ${names} de ${fn}() (línea ${lineOf(node)}) ${many ? 'se calculan' : 'se calcula'}: el motor solo puede cambiar números escritos`;
     const hs = (run.hcalls || run.scene?.hcalls || []).filter((h) => h.id === g.loc);
     const h = hs.length === 1 ? hs[0] : null;
     const top = h && !h.stack.length && !(run.trace[h.from]?.iter || []).length;
@@ -145,6 +150,15 @@ function calculatedMeasure(run, keys) {
     return { reason: fix ? `${reason}. «${fix.label}» pone su valor (${vals.map((v) => formatNumber(v)).join(', ')}) en lugar de la cuenta` : reason, fix };
   }
   return null;
+}
+
+/** Si name es una const del nivel principal escrita con un número (const d = 32). */
+function literalConst(run, name) {
+  for (const st of run.ast?.body || []) {
+    if (st.type !== 'VariableDeclaration' || st.kind !== 'const') continue;
+    for (const d of st.declarations) if (d.id.type === 'Identifier' && d.id.name === name) return numericLiteral(d.init) != null;
+  }
+  return false;
 }
 
 /**

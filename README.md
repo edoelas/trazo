@@ -286,6 +286,9 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 - **Libres:** los `point(x, y)` con los dos números escritos. Sus números son
   la posición de partida.
 - **Fijos:** con `{ fixed: true }` no se mueven nunca.
+- **Constantes:** un `point()` que sale solo de números, constantes y
+  cuentas entre ellos (`point(0, alto + 10)`) entra en el motor como fijo:
+  la restricción mueve lo demás.
 - **Calculados:** un punto que sale de otros (`midpoint(a, b)`,
   `point(a.x, 40)`) no se puede restringir. El aviso dice que restrinjas los
   puntos de los que sale.
@@ -295,7 +298,11 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 **Medidas de las figuras.** Las restricciones también pueden cambiar los
 números escritos que llegan tal cual a una medida de una figura: el ancho y el
 alto de `rect(p, 30, 20)`, el radio de `circle(c, 40)` (sea o no de construcción),
-o el `20` de `tarjeta(p, 20)` si llega intacto al `rect` de dentro. Así se
+o el `20` de `tarjeta(p, 20)` si llega intacto al `rect` de dentro. También
+una constante escrita con un número (`const lado = 32`) si todos sus usos son
+medidas de figuras pasadas tal cual (`rect(p, lado, 60)`): el motor la cambia
+en su declaración y cambian todas las figuras que la usan. Si se usa para otra
+cosa (un bucle, un punto, una cuenta), o es un `let`, no cambia. Así se
 acota, por ejemplo, el alto de un rectángulo, o una circunferencia pasa a tocar
 una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
 - El número resuelto se escribe en su sitio, como las posiciones de los puntos.
@@ -312,13 +319,13 @@ una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
   rojo y Detalles explica qué medida se calcula y en qué línea. Si la llamada
   está en el nivel principal, el botón **Escribir el número** cambia la
   cuenta por su valor (`rect(p, 32, h)`) y el motor ya la puede cambiar.
-- Restringir un punto que se calcula (`point(0, h)`, `midpoint(a, b)`) no
+- Restringir un punto que se calcula a partir de otros (`point(a.x, 40)`, `midpoint(a, b)`) no
   para el dibujo: esa restricción sale en rojo, no se usa y dice por qué; las
   demás siguen funcionando. Si es un `point()` con cuentas, **Escribir los
-  números** lo deja como `point(0, 110)`, un punto libre. Una cota de
+  números** lo deja con sus números escritos, un punto libre. Una cota de
   referencia (`measureDistance`) sí lo puede medir.
-- Un número escrito una vez es uno solo: en un bucle, cambia en todas las
-  figuras que lo usan. Al pasar el ratón por su marca, el aviso dice cuántas
+- Un número escrito una vez es uno solo: en un bucle o en una constante,
+  cambia en todas las figuras que lo usan. Al pasar el ratón por su marca, el aviso dice cuántas
   figuras lo usan; para cambiar solo una, hay que darle su propio número.
 - El motor prefiere mover puntos: una medida solo cambia si con los puntos no
   basta.

@@ -5,7 +5,7 @@ import { freePointKey, freePointCall, figurePointKey, constraintKey } from '../s
 import { refKeys } from '../src/core/kinds.js';
 import FONTS from '../src/fonts/metrics.json';
 import { execute } from './session.js';
-import { constraintList } from '../src/core/sketch.js';
+import { constraintList, solvedLiterals, writeBackEdits } from '../src/core/sketch.js';
 import { applyEdits } from '../src/core/edits.js';
 
 function exec(code, pin = []) {
@@ -125,19 +125,19 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(r2.error.message).toMatch(/dale nombre/);
   });
 
-  it('un point() con cuentas: «Escribir los números» lo deja libre', () => {
-    const code = 'const p1 = point(0, 0);\nconst p2 = point(0, 110 + 0);\nkeepDistance(p1, p2, 100);';
+  it('un point() que sale de otro punto: «Escribir los números» lo deja libre', () => {
+    const code = 'const p0 = point(0, 0);\nconst p1 = point(50, 50);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
     const r = execute(code);
     expect(r.error).toBeNull();
     const [c] = constraintList(r);
     expect(c).toMatchObject({ ok: false, blocked: true });
-    expect(c.reason).toBe('p2 (línea 2) se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(0, 110) y pasa a ser un punto libre');
+    expect(c.reason).toBe('p2 (línea 3) se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(0, 110) y pasa a ser un punto libre');
     const fixed = applyEdits(code, c.fix.edits());
     expect(fixed).toContain('const p2 = point(0, 110);');
     const r2 = execute(fixed);
     expect(constraintList(r2)[0].ok).toBe(true);
-    // con una constante: solo cambia la coordenada que se calcula
-    const k = 'const h = 110;\nconst p1 = point(0, 0);\nconst p2 = point(5, h);\nkeepDistance(p1, p2, 100);';
+    // solo cambia la coordenada que se calcula
+    const k = 'const p0 = point(5, 0);\nconst p1 = point(0, 0);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
     expect(applyEdits(k, constraintList(execute(k))[0].fix.edits())).toContain('const p2 = point(5, 110);');
   });
 
@@ -203,5 +203,59 @@ describe('el radio de circle es una incógnita (fase 2)', () => {
     const calc = exec(C + 'const p = point(160, 180, { fixed: true });\nconst s = 15;\nkeepOnCircle(p, circle(c, s * 2));');
     expect(calc.sketch.radii).toEqual([]);
     expect(calc.sketch.constraints[0].ok).toBe(false);
+  });
+});
+
+describe('constantes y puntos constantes en el motor (A2, B2)', () => {
+  const fixAll = (code) => applyEdits(code, writeBackEdits(execute(code)));
+  it('una const con un número que solo es medida: se reescribe en su declaración', () => {
+    const code = 'const p1 = point(40, 40);\nconst d = 32;\nconst r1 = rect(p1, d, 100);\nkeepDistance(p1, r1.points[1], 100);\n';
+    const r = execute(code);
+    expect(constraintList(r)[0]).toMatchObject({ ok: true, blocked: false });
+    expect(fixAll(code)).toContain('const d = 100;');
+    expect(fixAll(code)).toContain('rect(p1, d, 100)');
+  });
+
+  it('si la usan varias figuras cambian todas, con la nota de cuántas', () => {
+    const code = 'const p1 = point(40, 40);\nconst d = 32;\nconst r1 = rect(p1, d, 100);\nrect([200, 40], d, 20);\nkeepDistance(p1, r1.points[1], 100);\n';
+    const [m] = solvedLiterals(execute(code));
+    expect(m).toMatchObject({ text: '100', was: 32, shared: 2 });
+  });
+
+  it('no cuenta si se usa para otra cosa, si es let o si el nombre se repite', () => {
+    const loop = 'const p1 = point(40, 40);\nconst d = 32;\nconst r1 = rect(p1, d, 100);\nfor (let i = 0; i < d; i += 10) circle([i, 0], 2);\nkeepDistance(p1, r1.points[1], 100);\n';
+    const [c] = constraintList(execute(loop));
+    expect(c.ok).toBe(false);
+    expect(c.reason).toMatch(/es la constante d, que también se usa para otra cosa/);
+    expect(applyEdits(loop, c.fix.edits())).toContain('rect(p1, 32, 100)');
+    const asLet = 'const p1 = point(40, 40);\nlet d = 32;\nconst r1 = rect(p1, d, 100);\nkeepDistance(p1, r1.points[1], 100);\n';
+    expect(constraintList(execute(asLet))[0].ok).toBe(false);
+    const shadow = 'const p1 = point(40, 40);\nconst d = 32;\nconst r1 = rect(p1, d, 100);\nfunction f(d) { return d; }\nkeepDistance(p1, r1.points[1], 100);\n';
+    expect(constraintList(execute(shadow))[0].ok).toBe(false);
+    const computed = 'const p1 = point(40, 40);\nconst d = 2 * 16;\nconst r1 = rect(p1, d, 100);\nkeepDistance(p1, r1.points[1], 100);\n';
+    expect(constraintList(execute(computed))[0].ok).toBe(false);
+    // una variable con una cuenta no es «una constante que se usa para otra cosa»
+    expect(constraintList(execute(computed))[0].reason).toMatch(/«ancho» de rect\(\) \(línea 3\) se calcula/);
+    expect(constraintList(execute(asLet))[0].reason).toMatch(/se calcula/);
+  });
+
+  it('un point() con números, constantes y cuentas entra como fijo y mueve lo demás', () => {
+    for (const p2 of ['point(0, 110 + 0)', 'point(0, h)', 'point(0, h * 2 - 110)']) {
+      const code = `const h = 110;\nconst p1 = point(0, 0);\nconst p2 = ${p2};\nkeepDistance(p1, p2, 100);\n`;
+      const r = execute(code);
+      expect(constraintList(r)[0], p2).toMatchObject({ ok: true, blocked: false });
+      const out = fixAll(code);
+      expect(out).toContain('const p1 = point(0, 10);');
+      expect(out).toContain(`const p2 = ${p2};`);
+    }
+  });
+
+  it('una constante usada en un punto no es incógnita: el punto queda fijo', () => {
+    const code = 'const d = 50;\nconst p = point(d, 0);\nconst q = point(0, 0);\nconst r = rect(q, d, 20);\nkeepDistance(p, q, 80);\n';
+    const r = execute(code);
+    expect(constraintList(r)[0].ok).toBe(true);
+    const out = fixAll(code);
+    expect(out).toContain('const d = 50;');
+    expect(out).toContain('const q = point(-30, 0);');
   });
 });

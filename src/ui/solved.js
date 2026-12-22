@@ -12,7 +12,7 @@ import { alpha } from '../palette.js';
 export function solvedHover(m) {
   const head = `**Vale ${m.text}.** ${m.why}`;
   // el mismo número llega a varias figuras: al cambiarlo, cambian todas
-  const shared = m.shared ? `\n\n**Lo usan ${m.shared} figuras** (un bucle o varias llamadas): es un solo número en el código, así que cambian todas. Para cambiar solo una, dale su propio número.` : '';
+  const shared = m.shared ? `\n\n**Lo usan ${m.shared} figuras** (un bucle, varias llamadas o una constante): es un solo número en el código, así que cambian todas. Para cambiar solo una, dale su propio número.` : '';
   if (!m.changed) return `${head}: cambiarlo aquí no tiene efecto; cambia la restricción.${shared}`;
   return `${head}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).${shared}`;
 }

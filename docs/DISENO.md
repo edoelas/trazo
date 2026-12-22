@@ -229,6 +229,25 @@ ver §10).
   `rect`, el radio de `regularPolygon` o de `circle`…), siguiendo los
   parámetros de las funciones del usuario como hacen los tiradores.
   `rect(p, 30, 20)` y `tarjeta(p, 20)` sí; `rect(p, w * 2, h)` no.
+- [Vigente] **Una constante escrita con un número** (`const lado = 32`) es
+  como su número escrito en cada uso, si se cumple todo: es `const` (no
+  `let`), del nivel principal, su valor es un número escrito, su nombre no
+  se declara en ningún otro sitio (otra variable, un parámetro) y **todos
+  sus usos son medidas de figuras pasadas tal cual** (`rect(p, lado, 60)`,
+  también en un bucle). El motor la cambia en su declaración y se mueven a la
+  vez todas las figuras que la usan, como las que comparten un punto; la marca
+  del editor dice cuántas. Lo decide `program.js` antes de ejecutar (tabla
+  numArgs), así que la ejecución no cambia. Si algún uso es otra cosa (un
+  bucle que la cuenta, un punto, una cuenta, un parámetro de una función del
+  usuario), no cambia, y Detalles dice que es una constante que también se
+  usa para otra cosa, con «Escribir el número» en esa llamada.
+- [Vigente] **Un punto constante entra como fijo**: un `point(x, y)` cuyos
+  argumentos son solo números, constantes (que el motor no cambia) y cuentas
+  (`+ - * / % **`) entre ellos (`point(0, alto + 10)`) entra en el motor como
+  las esquinas de las figuras: fijo, y la restricción mueve lo demás. Se
+  comprueba en el código antes de ejecutar (`k` en numArgs). Una constante
+  que también es la coordenada de un punto no es incógnita, así que nunca hay
+  un punto fijo que dependa de algo que el motor cambia.
 - [Vigente] **El radio de una circunferencia** (`circle`, sea o no de construcción) entra
   en las restricciones que lo usan (`keepOnCircle`, `keepTangent`) como un
   punto auxiliar cuya x es el radio (`radiusKey`, `kindRadius`): así se mueve
@@ -266,14 +285,15 @@ ver §10).
   número»: cambia la cuenta de esa llamada por su valor (la variable no se
   toca). Solo en el nivel principal: en un bucle o una función cambiaría
   todas las vueltas o llamadas.
-- [Vigente] **Un punto calculado en una restricción no para el dibujo**
-  (`point(0, 110 + 0)`, `midpoint(a, b)`): la restricción queda bloqueada,
+- [Vigente] **Un punto calculado a partir de otros en una restricción no para el dibujo**
+  (`point(a.x, 110)`, `midpoint(a, b)`): la restricción queda bloqueada,
   en rojo y con el motivo, el motor no la usa y las demás siguen. Si es un
   `point()` del nivel principal, «Escribir los números» lo deja libre. Antes
   era un error que dejaba el dibujo en blanco. Descartado por ahora meterlo en
   el motor como fijo (como las esquinas de las figuras): si sale de otros
   puntos (`point(a.x + 10, 0)`), el motor movería `a` creyéndolo quieto y
-  el dibujo saltaría al volver a ejecutar; ver §11.
+  el dibujo saltaría al volver a ejecutar. Los que salen solo de números y
+  constantes sí entran como fijos (arriba).
 - [Vigente] **Quitar una restricción escribe antes lo resuelto**: en la misma
   edición que borra el `keep…()` (Supr, Detalles o Liberar) van los números
   que el motor había cambiado. Si no, lo que la restricción corregía volvería
@@ -908,14 +928,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 3. **Construcción como propiedad de cualquier figura** (hecha, §4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
 
-[Futuro, sin decidir] **Una constante escrita con un número** (`const d = 32`)
-como incógnita: el motor la cambia y la reescribe en su declaración. Habría que
-aceptarla solo si todos sus usos son medidas de figuras (no un bucle ni un
-texto) y avisar cuando mueve varias a la vez. Y, a la vez, **un punto que
-sale solo de números y constantes** (`point(0, h)`) dentro del motor como
-fijo, comprobándolo en el código antes de ejecutar. Son el paso siguiente a
-«Escribir el número» y al punto bloqueado (§4.3), que siguen haciendo falta
-para lo demás.
+[Hecho] **Una constante escrita con un número** (`const d = 32`) como
+incógnita, y **un punto que sale solo de números y constantes**
+(`point(0, h)`) como fijo (§4.3). Descartado por ahora: que la constante de
+un punto constante también sea incógnita (el punto se movería al cambiar una
+constante que no parece suya).
 
 [Futuro, sin decidir] **Cualquier número del que dependa una figura**, aunque
 haya cuentas por medio: el `10` de `const h = 10; rect(p, 30, h * 2)`, o un

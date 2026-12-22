@@ -624,6 +624,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (opVar.has(v.__op)) return { type: 'p', key: opVar.get(v.__op) };
       const key = `calc:${v.__op}`;
       if (!geomConsts.has(key)) geomConsts.set(key, { key, x: v.x, y: v.y, fixed: true, computed: true, op: v.__op, deps: [] });
+      // point(0, h + 10) solo con números y constantes: un punto fijo (program.js)
+      const made = trace[v.__op];
+      if (made && numArgs && numArgs[made.loc]?.k) return { type: 'p', key };
       if (!blocked || blocked.loc !== currentLoc()) blocked = { loc: currentLoc(), op: v.__op, reason: `${name} se calcula a partir de otros puntos: el motor no lo mueve (los libres son ${FREE})` };
       return { type: 'p', key };
     }

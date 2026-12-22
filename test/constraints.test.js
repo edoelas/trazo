@@ -382,9 +382,16 @@ describe('geometría de las figuras (fase 1)', () => {
   });
 
   it('si la figura no se puede mover, la cota es de referencia', () => {
-    const r = exec('const w = 100;\nconst h = 50;\nrect([0, 0], w, h);');
+    // medidas calculadas: el motor no las puede cambiar
+    const r = exec('const w = 50 * 2;\nconst h = 25 * 2;\nrect([0, 0], w, h);');
     const { code } = applyFirst(r, 'distance', [pick(r, 100, 0), pick(r, 100, 50)]);
     expect(code).toContain('measureDistance(r1.points[1], r1.points[2]);');
+  });
+
+  it('una constante escrita con un número que solo es medida se puede restringir', () => {
+    const r = exec('const w = 100;\nconst h = 50;\nrect([0, 0], w, h);');
+    const { code } = applyFirst(r, 'distance', [pick(r, 100, 0), pick(r, 100, 50)]);
+    expect(code).toContain('keepDistance(r1.points[1], r1.points[2], 50);');
   });
 
   it('un lado de un rect sirve de referencia para un punto libre', () => {

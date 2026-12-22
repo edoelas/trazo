@@ -9,6 +9,7 @@
 import { instrument } from './instrument.js';
 import { STD_SOURCE } from '../std/index.js';
 import { HANDLE_SPECS } from './handles.js';
+import * as walk from 'acorn-walk';
 import { numericLiteral, argSource } from './edits.js';
 
 let std = null;
@@ -34,7 +35,7 @@ export function compile(code) {
     loops: new Map([...lib.loops, ...ins.loops]),
     lib,
     pointVars: pointVarIds(ins.calls),
-    numArgs: numArgTable(ins.calls),
+    numArgs: numArgTable(ins.calls, constants(ins.ast, ins.calls)),
   };
 }
 
@@ -63,17 +64,85 @@ const NUMBER_HANDLES = new Set(['radius', 'dx', 'dy', 'size', 'halfsize', 'along
  * figura (sus tiradores de un número)] } }. Solo las llamadas con algo que
  * seguir. Son datos simples: van al Worker.
  */
-function numArgTable(calls) {
+function numArgTable(calls, consts = { nums: new Map(), fixed: new Set() }) {
   const out = {};
   for (const [id, n] of calls) {
     if (n.__lib) continue;
-    const a = n.arguments.map((x) => argSource(x, n));
-    const spec = HANDLE_SPECS[n.callee.name];
-    const g = spec ? spec.handles.filter((h) => NUMBER_HANDLES.has(h.kind)).flatMap((h) => h.idx) : [];
-    if (!g.length && !a.some(Boolean)) continue;
-    out[id] = { c: n.callee.name, f: n.__fn ? n.__fn.__fname ?? null : null, a, ...(g.length ? { g } : {}) };
+    // una constante que cumple (ver constants) cuenta como su número escrito
+    const a = n.arguments.map((x) => argSource(x, n) ?? (x.type === 'Identifier' && consts.nums.has(x.name) ? { n: consts.nums.get(x.name) } : null));
+    const g = measureArgs(n);
+    const k = consts.fixed.has(id);
+    if (!g.length && !a.some(Boolean) && !k) continue;
+    out[id] = { c: n.callee.name, f: n.__fn ? n.__fn.__fname ?? null : null, a, ...(g.length ? { g } : {}), ...(k ? { k: 1 } : {}) };
   }
   return out;
+}
+
+/** Índices de los argumentos que son medidas de la figura (sus tiradores de un número). */
+function measureArgs(call) {
+  const spec = call.callee.type === 'Identifier' ? HANDLE_SPECS[call.callee.name] : null;
+  return spec ? spec.handles.filter((h) => NUMBER_HANDLES.has(h.kind)).flatMap((h) => h.idx) : [];
+}
+
+const CONST_OPS = new Set(['+', '-', '*', '/', '%', '**']);
+
+/**
+ * Constantes del nivel principal que el motor de restricciones puede usar
+ * (docs/DISENO.md §4.3). { nums: Map nombre → K (su número en la tabla nums)
+ * de las const escritas con un número cuyos usos son todos medidas de
+ * figuras pasadas tal cual (rect(p, d, …)): el motor las cambia y las
+ * reescribe en su declaración; fixed: ids de los point(x, y) que salen solo
+ * de números, constantes así y cuentas entre ellos (point(0, h + 10)): entran
+ * en el motor como puntos fijos }. Un nombre declarado más de una vez (otra
+ * variable, un parámetro) no cuenta: no se sabe a cuál se refiere cada uso.
+ */
+function constants(ast, calls) {
+  const declared = new Map();
+  const top = new Map();
+  for (const st of ast.body) {
+    if (st.type !== 'VariableDeclaration' || st.kind !== 'const') continue;
+    for (const d of st.declarations) if (d.id.type === 'Identifier' && d.init) top.set(d.id.name, d.init);
+  }
+  const uses = new Map(); // nombre → ¿todos sus usos son medidas de figuras?
+  walk.fullAncestor(ast, (node, _st, anc, type) => {
+    if (node.type !== 'Identifier') return;
+    if (type === 'VariablePattern') return void declared.set(node.name, (declared.get(node.name) || 0) + 1);
+    if (type !== 'Identifier' || !top.has(node.name)) return;
+    const parent = anc[anc.length - 2];
+    const i = parent && parent.type === 'CallExpression' && !parent.__lib ? parent.arguments.indexOf(node) : -1;
+    const ok = i >= 0 && measureArgs(parent).includes(i);
+    uses.set(node.name, (uses.get(node.name) ?? true) && ok);
+  });
+  const names = new Map([...top].filter(([name]) => declared.get(name) === 1));
+  const nums = new Map();
+  for (const [name, init] of names) {
+    if (numericLiteral(init) != null && init.__nid != null && uses.get(name)) nums.set(name, init.__nid);
+  }
+  // números, constantes (que no cambia el motor) y cuentas entre ellos
+  const seen = new Set();
+  const constant = (e) => {
+    if (!e) return false;
+    if (e.type === 'Literal') return typeof e.value === 'number';
+    if (e.type === 'UnaryExpression') return (e.operator === '-' || e.operator === '+') && constant(e.argument);
+    if (e.type === 'BinaryExpression') return CONST_OPS.has(e.operator) && constant(e.left) && constant(e.right);
+    if (e.type === 'Identifier') {
+      if (!names.has(e.name) || nums.has(e.name) || seen.has(e.name)) return false;
+      seen.add(e.name);
+      const ok = constant(names.get(e.name));
+      seen.delete(e.name);
+      return ok;
+    }
+    return false;
+  };
+  const fixed = new Set();
+  for (const [id, n] of calls) {
+    if (n.__lib || n.callee.type !== 'Identifier' || n.callee.name !== 'point') continue;
+    const a = n.arguments;
+    if (!(a.length === 2 || (a.length === 3 && a[2].type === 'ObjectExpression'))) continue;
+    if (numericLiteral(a[0]) != null && numericLiteral(a[1]) != null) continue; // es un punto libre
+    if (constant(a[0]) && constant(a[1])) fixed.add(id);
+  }
+  return { nums, fixed };
 }
 
 /**
