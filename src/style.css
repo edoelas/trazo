@@ -1083,6 +1083,28 @@ kbd {
 .help-list dd {
   margin: 2px 0 0;
 }
+/* atajos (salen de la tabla de ui/keys.js): la tecla a la izquierda, lo que hace a la derecha */
+.keys-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-top: 4px;
+}
+.keys-list dt {
+  margin: 0;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.keys-list dd {
+  margin: 0;
+}
+.help-sub {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
 
 /* referencia */
 .ref-part > h2 {

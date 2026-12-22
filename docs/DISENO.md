@@ -672,7 +672,23 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   y tamaño grande.
 - **Móvil**: pestañas abajo (Código, Dibujo, Detalles), gestos táctiles, sin
   teclado salvo que se pida.
-- Todo gesto tiene atajo de teclado, y la ayuda rápida (`?`) los lista.
+- **Atajos de teclado**: todo gesto tiene atajo. Una sola tabla
+  (`src/ui/keys.js`) decide qué hace cada tecla según dónde está el foco, y de
+  ella salen los tooltips y la lista de la ayuda rápida (`?`), que así no se
+  desfasan. Un test (e2e) comprueba que no hay dos atajos con la misma tecla.
+  Las reglas:
+  1. **Letras solas** (V, P, R…): solo fuera del código y de los campos de
+     texto, para poder escribir.
+  2. **Con Ctrl/⌘**: en todas partes, salvo los que ya usa el editor (Ctrl+Z,
+     Ctrl+A, Ctrl+F…), que con el foco en el código son suyos.
+  3. **Esc** cierra de dentro hacia fuera: el menú, el panel flotante, los
+     puntos que se están eligiendo, la herramienta (vuelve a Seleccionar) y,
+     por último, la selección.
+  4. Las pestañas y los menús usan sus propias teclas (flechas, Intro, Supr
+     cierra la pestaña, F2 la renombra); el árbol solo las flechas e Intro, y
+     ahí siguen los demás atajos.
+  5. **Ctrl+Mayús+D** lleva del código al dibujo (y vuelta) sin ratón, para
+     usar las letras.
 - **Documentación para asistentes de IA**: `llms.txt` y `llms-full.txt` en la
   raíz de la web (propuesta llmstxt.org, lo más parecido a un estándar). Se
   generan al compilar con `src/llms.js` a partir de la referencia, de las

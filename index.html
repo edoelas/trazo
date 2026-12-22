@@ -104,19 +104,13 @@
                 <dd>Color, grosor, discontinua (en veces el grosor: <code>3, 2</code> es 3 dibujado y 2 vacío), extremos, esquinas y si la línea va sobre el borde, por dentro o por fuera. Con selección se escribe en el objeto; sin ella, en el código donde está el cursor.</dd>
                 <dt><kbd>Supr</kbd></dt>
                 <dd>Borra lo seleccionado. Si lo dibujó una función tuya, borra la llamada; la función se conserva.</dd>
-                <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>Z</kbd></dt>
-                <dd>Deshacer y rehacer, también lo hecho desde el visor.</dd>
                 <dt>Cursor en el código</dt>
                 <dd>Resalta en naranja lo que genera esa línea.</dd>
-                <dt><kbd>Ctrl</kbd>+<kbd>Intro</kbd></dt>
-                <dd>Ejecutar.</dd>
               </dl>
             </section>
             <section class="help-sec">
               <h3 class="sec-title">Dibujar</h3>
               <dl class="help-list">
-                <dt><kbd>V</kbd> <kbd>P</kbd> <kbd>L</kbd> <kbd>M</kbd> <kbd>G</kbd> <kbd>B</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>C</kbd></dt>
-                <dd>Seleccionar · Punto · Línea · Varias líneas · Polígono · Rectángulo · Círculo · Texto · Construcción.</dd>
                 <dt>Flecha junto a un botón</dt>
                 <dd>Otras formas de dibujar lo mismo: rectángulo desde el centro o redondeado, círculo por tres puntos o por el diámetro, elipse, estrella, caja de texto… El botón recuerda la última. En los iconos, los puntos azules son los clics que hay que dar. <kbd>N</kbd> abre el menú Insertar.</dd>
                 <dt>Línea</dt>
@@ -129,10 +123,6 @@
                 <dd>Invierte «Ajustar a rejilla» mientras lo pulsas.</dd>
                 <dt>Reglas</dt>
                 <dd>Arrastra desde una regla para crear una línea guía (<code>guideX(x)</code> / <code>guideY(y)</code>): es geometría de construcción, así que se mueve arrastrándola, se borra con <kbd>Supr</kbd> y sirve para las restricciones. <kbd>Mayús</kbd>+<kbd>R</kbd> oculta las reglas.</dd>
-                <dt><kbd>H</kbd></dt>
-                <dd>Muestra la geometría oculta: puntos y guías de construcción (paralelas, cortes…).</dd>
-                <dt><kbd>Esc</kbd></dt>
-                <dd>Cancela la herramienta o deselecciona.</dd>
               </dl>
             </section>
             <section class="help-sec">
@@ -163,8 +153,6 @@
                 <dd>Los objetos agrupados por función, bucle y vuelta. Clic: seleccionar (un grupo resalta sus objetos) · doble clic o <kbd>Intro</kbd>: ir al código · flechas para moverse.</dd>
                 <dt>Botones</dt>
                 <dd>Pasa el ratón por encima para ver su nombre y su atajo.</dd>
-                <dt><kbd>F2</kbd></dt>
-                <dd>Referencia de la API: todas las funciones, con buscador.</dd>
               </dl>
             </section>
             <section class="help-sec">
@@ -176,6 +164,8 @@
                 <dd>En la ventana, lo abre en una pestaña nueva.</dd>
               </dl>
             </section>
+            <!-- los atajos salen de la tabla de src/ui/keys.js (main.js la rellena) -->
+            <div id="quick-keys"></div>
           </div>
         </section>
         <section id="help-ref" class="side-pane" aria-labelledby="ref-title" hidden>

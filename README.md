@@ -780,7 +780,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   una fila «por qué» con el motivo, y el valor sigue a la vista. La carpeta *Calculado* recoge la caja y
   los `translate`/`rotate`/`scale` que afectan al objeto (clic para ir a su
   línea).
-- **Ayuda rápida** con los gestos y atajos, por temas (botón o tecla `?`), y
+- **Ayuda rápida** con los gestos por temas y la lista de atajos, que sale de
+  la misma tabla que los atajos (botón o tecla `?`), y
   **referencia de la API** con buscador (F2): todas las funciones del núcleo
   (también las restricciones) y de la biblioteca, generadas de sus
   declaraciones y su JSDoc. Las dos son paneles del lateral, como los
@@ -853,20 +854,27 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
     Todo es redimensionable y se recuerda (la ayuda y los ajustes empiezan
     cerrados). En el móvil, la ayuda y los ajustes se ven en Detalles.
 
-| Atajo | Acción | Atajo | Acción |
+Los atajos salen de una sola tabla (`src/ui/keys.js`), la misma que da los
+tooltips y la ayuda rápida. Las letras solas funcionan fuera del código y de
+los campos de texto; con Ctrl (⌘ en el Mac), en todas partes salvo los que ya
+usa el editor (Ctrl+Z, Ctrl+A…, que con el cursor en el código son del editor).
+
+| En todas partes | | Fuera del código | |
 |---|---|---|---|
-| Ctrl+Intro | Ejecutar | Mayús+A | Ejecutar al escribir |
-| V / P / L / M / G | Seleccionar / Punto / Línea / Varias líneas / Polígono | F | Encuadrar |
-| Supr | Eliminar la selección | Intro | Terminar varias líneas o polígono |
-| R | Rejilla | S | Ajustar a la rejilla (Alt invierte) |
-| H | Geometría oculta | Mayús+E | Exportar PNG |
-| Mayús+R | Reglas | K | Restricción (elegir después) |
-| Ctrl+J | Consola | I | Detalles |
-| E | Escena (árbol) | Mayús+F | Maximizar / restaurar el dibujo |
-| N | Insertar un componente | ? | Ayuda rápida |
-| F2 | Referencia de la API | D | Restricciones en el dibujo |
-| Ctrl+, | Ajustes | Esc | Cancelar / deseleccionar |
-| Mayús+P | Previsualizar (como se exporta) | | |
+| Ctrl+Intro | Ejecutar | V / P / L / M / G | Seleccionar / Punto / Línea / Varias líneas / Polígono |
+| Ctrl+J | Consola | B / O / T | Rectángulo / Círculo / Texto |
+| Ctrl+, | Ajustes | C | Construcción |
+| Ctrl+Mayús+D | Ir del código al dibujo y vuelta (para usar las letras) | N | Insertar un componente |
+| | | Supr / Retroceso | Eliminar la selección (dibujando, quita el último punto) |
+| **Fuera del código** | | Intro | Terminar varias líneas o polígono; aplicar la restricción propuesta |
+| Ctrl+A | Seleccionar todas las figuras | Esc | Cerrar el panel flotante, cancelar el dibujo, volver a Seleccionar o deseleccionar |
+| Ctrl+Z / Ctrl+Mayús+Z | Deshacer / rehacer (también lo hecho en el dibujo) | F | Encuadrar |
+| Mayús+A | Ejecutar al escribir | R / Mayús+R | Rejilla / reglas |
+| Mayús+E | Exportar PNG | S / Mayús+S | Ajustar a la rejilla (Alt invierte) / imán a la geometría |
+| Mayús+O | Nuevo dibujo | D | Restricciones en el dibujo |
+| Mayús+F | Solo el dibujo / código y dibujo | H | Geometría oculta |
+| ? | Ayuda rápida | Mayús+P | Previsualizar (como se exporta) |
+| F2 | Referencia de la API | E / I | Escena / Detalles |
 
 ## Arquitectura
 
@@ -909,6 +917,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
 | `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. `main.js` conecta las piezas; las partes de la interfaz van en `src/ui/`. |
 | `src/ui/draw-code.js` | Formas dibujadas con clics: la vista previa mientras se dibujan y el código que escriben (funciones puras). |
+| `src/ui/keys.js` | Atajos de teclado: leer las teclas, la zona del foco (código, campo de texto, dibujo…), el manejador único y la ayuda que se genera de la tabla. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
@@ -941,7 +950,7 @@ flowchart TB
     edits["<b>Ediciones</b><br/>core/edits.js · core/constraints.js<br/>core/guidelines.js"]
   end
 
-  main["<b>main.js</b><br/>orquesta: estado, barra, atajos, pestañas (docs.js)"]
+  main["<b>main.js</b><br/>orquesta: estado, barra, pestañas (docs.js)<br/>atajos: ui/keys.js"]
 
   subgraph UI["Interfaz"]
     direction LR

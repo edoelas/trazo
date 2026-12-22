@@ -439,15 +439,7 @@ export class Viewer {
         spaceDown = true;
         e.preventDefault();
       }
-      if (document.activeElement !== c) return;
-      if (e.key === 'Escape') {
-        if (this.tool === 'select') this.cb.select(null);
-        this.cancelTool();
-      }
-      if (e.key === 'Enter' && MULTI[this.tool]) {
-        e.preventDefault();
-        this._finishMulti();
-      }
+      // Esc e Intro: en la tabla de atajos (ui/keys.js)
     });
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') spaceDown = false;

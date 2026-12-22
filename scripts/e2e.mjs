@@ -278,6 +278,24 @@ await page.click('#toggle-quick');
 ok(await page.isVisible('#quick-help'), 'la ayuda rápida se abre');
 ok((await page.$$('#quick-help .help-sec h3')).length >= 4, 'la ayuda rápida va por temas');
 {
+  // los atajos salen de una sola tabla: la ayuda los lista y no hay dos con la misma tecla
+  const keysText = await page.textContent('#quick-keys');
+  ok(/Atajos en todas partes/.test(keysText) && /Atajos fuera del código/.test(keysText) && /Previsualizar/.test(keysText) && /Ir del código al dibujo/.test(keysText), 'la ayuda rápida lista los atajos, generados de la tabla');
+  ok((await page.evaluate(() => window.__trazo.keyConflicts())).length === 0, 'no hay dos atajos con la misma tecla');
+  await page.click('#quick-close');
+  // Ctrl+Mayús+D: del código al dibujo, donde las letras son atajos; Esc vuelve a Seleccionar
+  await page.click('.monaco-editor .view-lines');
+  await page.keyboard.press('Control+Shift+D');
+  ok(await page.evaluate(() => document.activeElement === window.__trazo.viewer.canvas), 'Ctrl+Mayús+D lleva el foco del código al dibujo');
+  await page.keyboard.press('b');
+  const t1 = await page.evaluate(() => window.__trazo.tool);
+  await page.keyboard.press('Escape');
+  ok(t1 === 'rect' && (await page.evaluate(() => window.__trazo.tool)) === 'select', `allí B elige el rectángulo y Esc vuelve a Seleccionar (${t1})`);
+  await page.keyboard.press('Control+Shift+D');
+  ok(await page.evaluate(() => !!document.activeElement?.closest('.monaco-editor')), 'y otra vez Ctrl+Mayús+D vuelve al código');
+  await page.click('#toggle-quick');
+}
+{
   const [win] = await Promise.all([page.waitForEvent('popup'), page.click('#quick-popout')]);
   await win.waitForLoadState();
   ok((await win.title()) === 'Ayuda rápida · Trazo' && (await win.$$('.help-sec h3')).length >= 4, 'la ayuda rápida se abre en una ventana nueva');

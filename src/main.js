@@ -29,6 +29,7 @@ import { DocStore, fileName, ago } from './docs.js';
 import { shareUrl, readShareHash } from './share.js';
 import { readPalette, viewerTheme, alpha } from './palette.js';
 import { drawCode, shapePreview, CONS } from './ui/draw-code.js';
+import { installKeys, keyLabel, keysHelpHtml, conflicts } from './ui/keys.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -1152,8 +1153,6 @@ function applyViewOptions() {
 
 // ---- barra de herramientas ----------------------------------------------------------------------
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const MOD = isMac ? '⌘' : 'Ctrl';
 
 const TOOL_HINTS = {
   select: '',
@@ -1319,13 +1318,12 @@ function chooseVariant(slot, v) {
 // muestra en el tooltip, `match` comprueba la tecla pulsada.
 const TOOLBAR = [
   { id: 'run', title: 'Ejecutar', items: [
-    { id: 'run', icon: 'play', label: 'Ejecutar', key: `${MOD}+Intro`, run: () => requestRun(true) },
+    { id: 'run', icon: 'play', label: 'Ejecutar', key: 'Ctrl+Intro', zone: 'all', run: () => requestRun(true) },
     {
       id: 'auto',
       icon: 'lightning',
       label: 'Ejecutar al escribir',
       key: 'Mayús+A',
-      match: (e) => e.shiftKey && e.code === 'KeyA',
       pressed: () => autoRun,
       run: () => {
         autoRun = !autoRun;
@@ -1341,7 +1339,7 @@ const TOOLBAR = [
       icon: 'trash',
       label: 'Eliminar la selección',
       key: 'Supr',
-      match: (e) => (e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey,
+      also: ['Retroceso'],
       run: () => {
         if (!viewer.undoToolPoint()) deleteSelection(); // dibujando, quita el último punto
       },
@@ -1358,6 +1356,7 @@ const TOOLBAR = [
       get icon() { return slotVariant(slot).icon; },
       get label() { return slotVariant(slot).label; },
       get key() { return slotVariant(slot).key || ''; },
+      dispatch: false,
       variants: slot.variants,
       pressed: () => slot.variants.some((v) => v.tool === currentTool),
       run: () => slotVariant(slot).run(),
@@ -1404,21 +1403,21 @@ const TOOLBAR = [
     { id: 'fit', icon: 'fit', label: 'Encuadrar el documento', key: 'F', run: () => viewer.fit() },
     { id: 'opt-grid', icon: 'grid', label: 'Mostrar rejilla', key: 'R', pressed: () => settings.grid, run: toggleSetting('grid') },
     { id: 'opt-snap', icon: 'snap', label: 'Ajustar a la rejilla (Alt lo invierte)', key: 'S', pressed: () => settings.snap, run: toggleSetting('snap') },
-    { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; sobre un punto con nombre se usa su variable (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
-    { id: 'opt-rulers', icon: 'ruler', label: 'Mostrar reglas (arrastra desde ellas para crear líneas guía)', key: 'Mayús+R', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyR', pressed: () => settings.rulers, run: toggleSetting('rulers') },
+    { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; sobre un punto con nombre se usa su variable (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
+    { id: 'opt-rulers', icon: 'ruler', label: 'Mostrar reglas (arrastra desde ellas para crear líneas guía)', key: 'Mayús+R', pressed: () => settings.rulers, run: toggleSetting('rulers') },
     { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar las restricciones en el dibujo: marcas y cotas (clic en una para ver a qué se aplica; en el valor de una cota, para cambiarlo)', short: 'Restricciones en el dibujo', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
     { id: 'opt-hidden', icon: 'eye', label: 'Mostrar geometría oculta (puntos sueltos y construcción)', key: 'H', pressed: () => settings.showHidden, run: toggleSetting('showHidden') },
     { id: 'opt-construction', icon: 'construction', label: 'Ver la geometría de construcción (líneas discontinuas que no se pintan)', short: 'Ver construcción', pressed: () => settings.showConstruction, run: toggleSetting('showConstruction') },
-    { id: 'opt-preview', icon: 'preview', label: 'Previsualizar: el dibujo exactamente como se exporta, sin rejilla, reglas, cotas del visor ni construcción (otra vez: vuelve a la vista de antes)', short: 'Previsualizar', key: 'Mayús+P', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP', pressed: () => previewOn, run: () => setPreview(!previewOn) },
+    { id: 'opt-preview', icon: 'preview', label: 'Previsualizar: el dibujo exactamente como se exporta, sin rejilla, reglas, cotas del visor ni construcción (otra vez: vuelve a la vista de antes)', short: 'Previsualizar', key: 'Mayús+P', pressed: () => previewOn, run: () => setPreview(!previewOn) },
   ] },
-  { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', match: (e) => e.shiftKey && e.code === 'KeyE', run: () => exportImage() }] },
+  { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', run: () => exportImage() }] },
   'spacer',
   // solo en el móvil, que no tiene barra de actividad: en el escritorio están en
   // ella. Siempre visibles (desde Ajustes se vuelve a configurar la barra)
   { id: 'help', title: 'Ayuda y ajustes', mobile: true, items: [
-    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', match: () => false, pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
-    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', match: () => false, pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
-    { id: 'settings', icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: () => false, pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
+    { id: 'quick', icon: 'help', label: 'Ayuda rápida', key: '?', dispatch: false, pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+    { id: 'help', icon: 'book', label: 'Referencia de la API', key: 'F2', dispatch: false, pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+    { id: 'settings', icon: 'gear', label: 'Ajustes', key: 'Ctrl+,', dispatch: false, pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
   ] },
 ];
 // Barra de actividad (borde derecho): paneles y disposición
@@ -1436,14 +1435,14 @@ const ACTIVITY = [
     id: 'toggle-console',
     icon: 'console',
     label: 'Consola',
-    key: `${MOD}+J`,
-    match: (e) => (e.ctrlKey || e.metaKey) && e.code === 'KeyJ',
+    key: 'Ctrl+J',
+    zone: 'all',
     pressed: () => settings.console,
     run: () => setPanel('console', !settings.console),
   },
-  { id: 'toggle-quick', help: true, icon: 'help', label: 'Ayuda rápida', key: '?', match: (e) => e.key === '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
-  { id: 'toggle-ref', help: true, icon: 'book', label: 'Referencia de la API', key: 'F2', match: (e) => e.key === 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
-  { id: 'toggle-prefs', help: true, icon: 'gear', label: 'Ajustes', key: `${MOD}+,`, match: (e) => (e.ctrlKey || e.metaKey) && e.key === ',', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
+  { id: 'toggle-quick', help: true, icon: 'help', label: 'Ayuda rápida', key: '?', pressed: () => extraOpen.quick, run: () => togglePanel('quick') },
+  { id: 'toggle-ref', help: true, icon: 'book', label: 'Referencia de la API', key: 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
+  { id: 'toggle-prefs', help: true, icon: 'gear', label: 'Ajustes', key: 'Ctrl+,', zone: 'all', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
 ];
 // la barra de arriba, si no cabe, se desplaza en horizontal; la rueda también la mueve
 $('#toolbar').addEventListener(
@@ -1457,18 +1456,18 @@ $('#toolbar').addEventListener(
   { passive: false },
 );
 // dos bloques, como los de la barra: los paneles del lateral y la ayuda
-const actBtn = (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`;
+const actBtn = (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${keyLabel(a.key || '')}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`;
 $('#activity').innerHTML = [ACTIVITY.filter((a) => !a.help), ACTIVITY.filter((a) => a.help)].map((g) => `<div class="tb-group">${g.map(actBtn).join('')}</div>`).join('');
 
 // Atajos sin botón propio en las barras: maximizar el dibujo (también en su
 // cabecera) y el «+» de las pestañas del código
 const EXTRA_ACTIONS = [
-  { id: 'work-view', label: 'Solo el dibujo (otra vez: código y dibujo)', key: 'Mayús+F', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyF', run: () => setWork(settings.work === 'view' ? 'both' : 'view') },
-  { id: 'doc-new', label: 'Nuevo dibujo: vacío o a partir de un ejemplo', key: 'Mayús+O', match: (e) => e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyO', run: () => toggleNewMenu() },
+  { id: 'work-view', group: 'Paneles', label: 'Solo el dibujo (otra vez: código y dibujo)', key: 'Mayús+F', run: () => setWork(settings.work === 'view' ? 'both' : 'view') },
+  { id: 'doc-new', group: 'Dibujos', label: 'Nuevo dibujo: vacío o a partir de un ejemplo', key: 'Mayús+O', run: () => toggleNewMenu() },
 ];
 const ACTIONS = [
-  ...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a]))),
-  ...ACTIVITY,
+  ...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a])).map((a) => ((a.group ??= g.title), a))),
+  ...ACTIVITY.map((a) => ((a.group ??= 'Paneles'), a)),
   ...EXTRA_ACTIONS,
 ];
 
@@ -1488,7 +1487,7 @@ function renderToolbar(sync = true) {
         return (
           `<div class="tb-group${g.mobile ? ' tb-mobile' : ''}" role="group" aria-label="${g.title}" data-group="${g.id}">${g.items
             .map((a) => {
-              const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${a.key || ''}" ${
+              const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${keyLabel(a.key || '')}" ${
                 a.pressed ? 'aria-pressed="false"' : ''
               }>${icon(a.icon)}</button>`;
               if (!a.variants) return btn;
@@ -1579,53 +1578,51 @@ function syncToolbar() {
   for (const a of ACTIONS) if (a.pressed) document.getElementById(a.id)?.setAttribute('aria-pressed', String(!!a.pressed()));
 }
 
-// Atajos de teclado: fuera de campos de texto y del editor (salvo los que
-// llevan Ctrl/⌘, que funcionan en todas partes).
-document.addEventListener(
-  'keydown',
-  (e) => {
-    const t = e.target;
-    // las pestañas y sus menús tienen sus propias teclas (Supr cierra la pestaña, no borra la figura)
-    const typing = t.closest?.('.monaco-editor, input, textarea, select, [contenteditable], #doc-tabs, #new-menu, #tab-menu');
-    const mod = e.ctrlKey || e.metaKey;
-    // Esc dentro de un panel flotante (también desde su buscador) lo cierra
-    const panel = SIDE_PANES.find((p) => isExtra(p.key) && p.el.contains(t));
-    if (panel && e.key === 'Escape' && !mod) {
-      e.preventDefault();
-      e.stopPropagation();
-      togglePanel(panel.key, false);
-      return;
+// Atajos de teclado: la tabla (ui/keys.js) junta los de los botones y los que
+// no tienen botón. Las letras solas, fuera del código y de los campos de texto;
+// con Ctrl/⌘, en todas partes salvo los que el editor ya usa (docs/DISENO.md §7).
+const floatingPanel = () => SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key] && p.el.contains(document.activeElement));
+const KEYS_EXTRA = [
+  { id: 'select-all', group: 'Seleccionar y editar', key: 'Ctrl+A', label: 'Seleccionar todas las figuras', run: () => {
+    const ids = (lastRun?.scene?.items || []).filter((it) => !it.guide && it.kind !== 'background' && it.kind !== 'point').map((it) => it.id);
+    if (ids.length) selectMany(ids);
+  } },
+  // deshacer y rehacer también fuera del editor (tras arrastrar en el visor…); en él, los suyos
+  { id: 'undo', group: 'Seleccionar y editar', key: 'Ctrl+Z', label: 'Deshacer, también lo hecho desde el dibujo', run: () => editor.trigger('trazo', 'undo', null) },
+  { id: 'redo', group: 'Seleccionar y editar', key: 'Ctrl+Mayús+Z', also: ['Ctrl+Y'], label: 'Rehacer', run: () => editor.trigger('trazo', 'redo', null) },
+  // Intro: aplica la restricción propuesta o termina varias líneas / polígono
+  { id: 'enter', group: 'Seleccionar y editar', key: 'Intro', label: 'Terminar la figura de varios puntos, o aplicar la restricción propuesta', when: () => (currentTool === 'constrain' && !!cons.pending) || viewer.toolPts.length > 0, run: () => {
+    if (currentTool === 'constrain') consChoose(cons.pending);
+    else viewer.finishTool();
+  } },
+  // Esc cierra de dentro hacia fuera: menús y ventanitas, el panel flotante, los puntos elegidos, la herramienta, la selección
+  { id: 'close-panel', key: 'Esc', zone: 'all', when: () => !!floatingPanel(), run: () => togglePanel(floatingPanel().key, false) },
+  { id: 'escape', group: 'Seleccionar y editar', key: 'Esc', label: 'Cerrar la ventanita o el panel flotante, cancelar lo que se está dibujando, volver a Seleccionar o deseleccionar', run: () => {
+    const open = SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key]);
+    if (stylePop.open) stylePop.close();
+    else if (!insertMenu.hidden) toggleInsert(false);
+    else if (!variantMenu.hidden) closeVariantMenu();
+    else if (open) togglePanel(open.key, false);
+    else if (currentTool === 'constrain' && cons.picks.length) consReset();
+    else if (viewer.toolPts.length) viewer.cancelTool();
+    else if (currentTool !== 'select') setTool('select');
+    else select(null);
+  } },
+  // del código al dibujo (y vuelta) sin ratón, para usar las letras
+  { id: 'focus-swap', group: 'Paneles', key: 'Ctrl+Mayús+D', zone: 'all', label: 'Ir del código al dibujo, y del dibujo al código', run: () => {
+    if (document.activeElement?.closest?.('.monaco-editor')) {
+      if (isMobile()) setPane('view');
+      viewer.canvas.focus();
+      hint('El foco está en el dibujo: ya funcionan las letras (V, P, R…) · Ctrl+Mayús+D vuelve al código');
+    } else {
+      if (isMobile()) setPane('code');
+      editor.focus();
     }
-    if (typing && !mod) return;
-    if (document.querySelector('dialog[open]') && !mod) return;
-    // Ctrl+A fuera del editor: todas las figuras
-    if (mod && !typing && !e.altKey && !e.shiftKey && e.code === 'KeyA') {
-      e.preventDefault();
-      const ids = (lastRun?.scene?.items || []).filter((it) => !it.guide && it.kind !== 'background' && it.kind !== 'point').map((it) => it.id);
-      if (ids.length) selectMany(ids);
-      return;
-    }
-    // deshacer y rehacer también fuera del editor (tras arrastrar en el visor…)
-    if (mod && !typing && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY')) {
-      e.preventDefault();
-      editor.trigger('trazo', e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo', null);
-      return;
-    }
-    // herramienta Restricción: Intro aplica, Tab cambia de opción, Esc vacía
-    if (currentTool === 'constrain' && !mod && consKey(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    const a = ACTIONS.find((x) => (x.match ? x.match(e) : !mod && !e.altKey && !e.shiftKey && x.key && e.key.toUpperCase() === x.key));
-    if (!a || a.id === 'run') return; // Ctrl+Intro lo gestiona Monaco
-    e.preventDefault();
-    e.stopPropagation();
-    a.run();
-  },
-  true,
-);
-editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => requestRun(true));
+  } },
+];
+const KEYMAP = [...ACTIONS.filter((a) => a.key && a.dispatch !== false).map((a) => ({ ...a, label: a.short || a.label })), ...KEYS_EXTRA];
+installKeys(() => KEYMAP);
+$('#quick-keys').innerHTML = keysHelpHtml(KEYMAP);
 
 // Tooltip con nombre y atajo (ratón y teclado)
 const tip = $('#tip');
@@ -2682,18 +2679,6 @@ function sameEdge(p, q) {
   return (eq(p.e.a, q.e.a) && eq(p.e.b, q.e.b)) || (eq(p.e.a, q.e.b) && eq(p.e.b, q.e.a));
 }
 
-function consKey(e) {
-  if (e.key === 'Enter' && cons.pending) {
-    consChoose(cons.pending);
-    return true;
-  }
-  if (e.key === 'Escape' && cons.picks.length) {
-    consReset();
-    return true;
-  }
-  return false;
-}
-
 function renderCons() {
   const bar = $('#cons-bar');
   if (!bar) return;
@@ -2734,6 +2719,6 @@ $('#cons-bar').addEventListener('click', (e) => {
 });
 
 // Para depurar y para los tests de extremo a extremo
-window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return kbdWanted; }, get cons() { return cons; } };
+window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return kbdWanted; }, get cons() { return cons; }, keyConflicts: () => conflicts(KEYMAP), get tool() { return currentTool; } };
 
 requestRun(true);
