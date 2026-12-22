@@ -5,7 +5,7 @@ import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
 import { attachHandles, anchorEdits, handleEdits } from '../src/core/handles.js';
 import { applyEdits, mergeInserts } from '../src/core/edits.js';
-import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep } from '../src/core/constraints.js';
+import { candidates, pickAt, availableConstraints, planConstraint, deleteConstraintEdits, constraintToolStep, pickLabel } from '../src/core/constraints.js';
 import { constraintDims } from '../src/core/params.js';
 import { constraintList, writeBackEdits, solvedLiterals } from '../src/core/sketch.js';
 
@@ -619,5 +619,43 @@ describe('números compartidos y radios (marcas del editor)', () => {
     const marks = solvedLiterals(exec(code));
     expect(marks.map((m) => [m.was, m.value, m.determined, m.why])).toEqual([[30, 100, true, 'Lo fija keepOnCircle() de la línea 3']]);
     expect(applyEdits(code, writeBackEdits(exec(code)))).toContain('circle(c, 100)');
+  });
+});
+
+describe('cómo se llama lo elegido', () => {
+  const label = (code, x, y) => {
+    const r = exec(code);
+    expect(r.error).toBeNull();
+    return pickLabel(pick(r, x, y), r);
+  };
+  it('puntos: por su nombre, como punto de una figura o con sus números', () => {
+    expect(label('const a = point(0, 0);\nconst b = point(100, 0);\nline(a, b);', 0, 0)).toBe('punto a');
+    expect(label('const r = rect([0, 0], 100, 50);', 100, 50)).toBe('punto r.points[2]');
+    expect(label('rect([0, 0], 100, 50);', 100, 50)).toBe('punto 3 de rect()'); // sin «punto punto»
+    expect(label('polygon([[0, 0], [100, 0], [50, 80]]);', 100, 0)).toBe('punto [100, 0] (línea 1)');
+  });
+  it('lados: line(a, b), lado de una figura con nombre o sin él, y trazo', () => {
+    expect(label('const a = point(0, 0);\nconst b = point(100, 0);\nline(a, b);', 50, 0)).toBe('line(a, b)');
+    expect(label('const r = rect([0, 0], 100, 50);', 50, 0)).toBe('lado r.sides[0]');
+    expect(label('polygon([[0, 0], [100, 0], [50, 80]]);', 50, 0)).toBe('lado 1 de polygon()');
+    expect(label('begin([0, 0]);\nlineTo([100, 0]);\nend();', 50, 0)).toBe('lado del trazo');
+  });
+  it('circunferencias: por su nombre o por su centro', () => {
+    const r = exec('const o = point(0, 0);\nconst k = circle(o, 50);\ncircle([200, 0], 30);');
+    expect(candidates(r).circles.map((c) => pickLabel({ type: 'circle', c }, r))).toEqual(['circunferencia k', 'circunferencia de centro [200, 0] (línea 3)']);
+  });
+});
+
+describe('fijar un punto que no se escribe con números', () => {
+  const plan = (code, x, y) => {
+    const r = exec(code);
+    expect(r.error).toBeNull();
+    return () => planConstraint('fixed', [pick(r, x, y)], r);
+  };
+  it('si depende de otros puntos, lo dice', () => {
+    expect(plan('const a = point(0, 0);\nconst b = point(100, 0);\nconst c = pointOn(lineThrough(a, b), 50);\npolygon([a, c, [50, 80]]);', 50, 0)).toThrow(/c ya depende de otros puntos/);
+  });
+  it('si se calcula dentro de un bucle, también', () => {
+    expect(plan('for (let i = 0; i < 1; i++) polygon([[0, 0], [100, 0], [50, 80]]);', 100, 0)).toThrow(/se calcula: no se puede fijar/);
   });
 });

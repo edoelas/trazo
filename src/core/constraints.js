@@ -370,7 +370,11 @@ const sameMatrix = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 1e-9);
 
 /** Cómo se llama lo elegido: «punto a», «lado de polygon()». */
 export function pickLabel(pick, run) {
-  if (pick.type === 'point') return `punto ${pointLabel(pick.p)}`;
+  if (pick.type === 'point') {
+    // «punto 3 de rect()» ya lo dice: sin «punto punto…»
+    const name = pointLabel(pick.p);
+    return name.startsWith('punto ') ? name : `punto ${name}`;
+  }
   if (pick.type === 'circle') return pick.c.entity ? `circunferencia ${pick.c.entity}` : `circunferencia de centro ${pointLabel(pick.c.c)}`;
   const it = pick.e.item;
   const hc = it.handleCall != null ? run.scene.hcalls[it.handleCall] : null;
