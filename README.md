@@ -920,6 +920,9 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/ui/keys.js` | Atajos de teclado: leer las teclas, la zona del foco (código, campo de texto, dibujo…), el manejador único y la ayuda que se genera de la tabla. |
 | `src/ui/doc-tabs.js` | Pestañas de dibujos: abrir, crear, cerrar y recuperar, renombrar, duplicar, abrir y descargar `.js`, soltar un archivo y los enlaces para compartir. |
 | `src/ui/constraint-tool.js` | Herramienta Restricción: elegir en el dibujo lo que admite cada relación, su barra y escribir la línea `keep…()`. |
+| `src/ui/solved.js` | Números que manda el motor: tachados en el editor con el valor calculado y la acción rápida que lo escribe. |
+| `src/ui/status.js` | Barra de estado (avisos breves, resultado de la ejecución) y consola. |
+| `src/ui/settings.js` | Ajustes que se recuerdan entre visitas: los de partida, leer los guardados (también los de versiones anteriores) y guardarlos. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 

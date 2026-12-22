@@ -5,7 +5,7 @@ import './style.css';
 import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, monaco } from './editor.js';
 import { icon } from './icons.js';
 import { escapeHtml } from './html.js';
-import { siblings, DEFAULT_MARGIN, apply, contentBounds } from './core/scene.js';
+import { siblings, apply, contentBounds } from './core/scene.js';
 import { previewInfo } from './core/preview.js';
 import { resolveOptions, unsetOptions, optionsEdits } from './core/options.js';
 import { Runner } from './runner.js';
@@ -19,17 +19,20 @@ import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, mov
 import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
-import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
+import { writeBackEdits, constraintList, constraintMarks } from './core/sketch.js';
 import { EXAMPLE } from './example.js';
 import { SceneTree } from './tree-view.js';
 import { StylePop } from './style-pop.js';
 import { snapTargets } from './core/snap.js';
 import { DocStore } from './docs.js';
-import { readPalette, viewerTheme, alpha } from './palette.js';
+import { readPalette, viewerTheme } from './palette.js';
 import { drawCode, shapePreview, CONS } from './ui/draw-code.js';
 import { installKeys, keyLabel, keysHelpHtml, conflicts } from './ui/keys.js';
 import { initDocTabs } from './ui/doc-tabs.js';
 import { initConstraintTool } from './ui/constraint-tool.js';
+import { initSolved } from './ui/solved.js';
+import { initStatus } from './ui/status.js';
+import { loadSettings, saveSettingsTo } from './ui/settings.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -116,6 +119,9 @@ const app = {
   get settings() {
     return settings;
   },
+  get palette() {
+    return palette;
+  },
   hint: (text, action) => hint(text, action),
   saveFile: (blob, name) => saveFile(blob, name),
   requestRun: (immediate) => requestRun(immediate),
@@ -148,94 +154,18 @@ const app = {
   syncToolbar: () => syncToolbar(),
   insertOffset: () => insertOffset(),
   applyEdits: (edits, opts) => applyEdits(edits, opts),
+  revealLine: (line) => revealLine(line),
 };
+
+// barra de estado y consola (ui/status.js)
+const { hint, internalError, setStatus, setRunning, showConsole } = initStatus(app);
 
 // herramienta Restricción (ui/constraint-tool.js)
 const consTool = initConstraintTool(app);
 const cons = consTool.state;
 
-// ---- números que ha cambiado el motor -------------------------------------------
-// Si las restricciones mandan sobre un número escrito (el ancho de un rect, la x
-// de un point) porque lo cambian o lo fijan del todo, el editor lo tacha, pone
-// detrás el valor calculado y dice qué restricción manda: cambiarlo ahí no
-// tendría efecto (docs/DISENO.md §4.3). Se escribe con la acción rápida (Ctrl+.) o con
-// «Escribir los valores resueltos» del menú del editor.
-let solvedIds = []; // decoraciones del modelo, en el mismo orden que solvedMarks
-let solvedMarks = [];
-
-function markSolved(run) {
-  if (run.version !== model.getVersionId()) return; // el código ya cambió: la próxima ejecución las pone
-  solvedMarks = solvedLiterals(run);
-  solvedIds = model.deltaDecorations(
-    solvedIds,
-    solvedMarks.map((m) => {
-      const a = model.getPositionAt(m.start);
-      const b = model.getPositionAt(m.end);
-      const range = new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column);
-      const common = { hoverMessage: { value: solvedHover(m) }, stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges };
-      // ya dice lo que vale (p. ej. tras arrastrar, el motor lo reescribió): solo el recuadro azul
-      if (!m.changed) return { range, options: { ...common, inlineClassName: 'solved-same' } };
-      return {
-        range,
-        options: {
-          ...common,
-          inlineClassName: 'solved-literal',
-          after: { content: `→ ${m.text}`, inlineClassName: 'solved-after' },
-          // también en la barra de desplazamiento, para verlas en un código largo
-          overviewRuler: { color: alpha(palette.error, 0.8), position: monaco.editor.OverviewRulerLane.Right },
-        },
-      };
-    }),
-  );
-}
-
-function solvedHover(m) {
-  const head = `**Vale ${m.text}.** ${m.why}`;
-  // el mismo número llega a varias figuras: al cambiarlo, cambian todas
-  const shared = m.shared ? `\n\n**Lo usan ${m.shared} figuras** (un bucle o varias llamadas): es un solo número en el código, así que cambian todas. Para cambiar solo una, dale su propio número.` : '';
-  if (!m.changed) return `${head}: cambiarlo aquí no tiene efecto; cambia la restricción.${shared}`;
-  return `${head}; el código aún dice ${m.was}. Escríbelo con la acción rápida (Ctrl+.).${shared}`;
-}
-
-/** Ediciones que escriben los valores calculados que no coinciden, donde están ahora las marcas (i: solo esa). */
-function solvedEdits(i = null) {
-  const out = [];
-  solvedIds.forEach((id, k) => {
-    const r = model.getDecorationRange(id);
-    if (!r || !solvedMarks[k].changed || (i != null && k !== i)) return;
-    out.push({ start: model.getOffsetAt(r.getStartPosition()), end: model.getOffsetAt(r.getEndPosition()), text: solvedMarks[k].text });
-  });
-  return out;
-}
-
-function writeSolved(i = null) {
-  const edits = solvedEdits(i);
-  if (!edits.length) return;
-  editor.pushUndoStop();
-  applyEdits(edits, { writing: true });
-  editor.pushUndoStop();
-}
-
-monaco.languages.registerCodeActionProvider('javascript', {
-  provideCodeActions(m, range) {
-    const actions = [];
-    if (m !== model) return { actions, dispose() {} };
-    const cmd = (title, args) => ({ title, kind: 'quickfix', isPreferred: args.length === 1, command: { id: writeSolvedCmd, title, arguments: args } });
-    solvedIds.forEach((id, k) => {
-      const r = model.getDecorationRange(id);
-      if (r && solvedMarks[k].changed && monaco.Range.areIntersectingOrTouching(r, range)) actions.push(cmd(`Escribir el valor resuelto (${solvedMarks[k].text})`, [k]));
-    });
-    if (actions.length && solvedMarks.filter((x) => x.changed).length > 1) actions.push(cmd('Escribir todos los valores resueltos', []));
-    return { actions, dispose() {} };
-  },
-});
-const writeSolvedCmd = editor.addCommand(0, (_ctx, k) => writeSolved(k ?? null));
-editor.addAction({
-  id: 'trazo.writeSolved',
-  label: 'Escribir los valores resueltos por las restricciones',
-  contextMenuGroupId: '1_modification',
-  run: () => writeSolved(),
-});
+// ---- números que ha cambiado el motor (ui/solved.js) -------------------------------------
+const solved = initSolved(app);
 
 const runner = new Runner(onResult, { margin: () => settings.margin, dimScale: () => settings.dimScale / 100 });
 
@@ -560,7 +490,7 @@ function onResult(run) {
   viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
   viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
   if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
-  markSolved(run);
+  solved.mark(run);
   if (fitNext && run.scene && !run.error) {
     fitNext = false;
     viewer.fit();
@@ -941,136 +871,10 @@ function revealLine(line) {
   editor.focus();
 }
 
-// ---- consola y estado ----------------------------------------------------------------------
-
-let hintTimer = null;
-/** Aviso breve en la barra de estado; `action` ({ label, run }) añade un botón (p. ej. «Recuperar»). */
-function hint(text, action) {
-  const el = $('#hint');
-  // el texto va aparte: si no cabe se recorta (completo al pasar el ratón) y el botón sigue a la vista
-  el.textContent = '';
-  el.title = text || '';
-  if (text) {
-    const t = document.createElement('span');
-    t.className = 'hint-text';
-    t.textContent = text;
-    el.append(t);
-  }
-  if (text && action) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn btn-sm hint-act';
-    b.textContent = action.label;
-    b.addEventListener('click', () => {
-      hint('');
-      action.run();
-    });
-    el.append(b);
-  }
-  clearTimeout(hintTimer);
-  if (text) hintTimer = setTimeout(() => ((el.textContent = ''), (el.title = '')), action ? 10000 : 6000);
-}
-
-// Un fallo del programa (no del dibujo ni una edición imposible): se avisa en
-// la interfaz, no solo en la consola del navegador.
-function internalError(e, what) {
-  console.error(e);
-  hint(`Error interno al ${what}: ${e?.message || e}`, { label: 'Entendido', run: () => {} });
-}
-
-function setStatus(text, error = false) {
-  const el = $('#status');
-  el.textContent = text;
-  el.classList.toggle('error', error);
-}
-
-function setRunning(on) {
-  $('#status').classList.toggle('running', on);
-}
-
-function showConsole(logs, error) {
-  const el = $('#console');
-  const line = (loc) => (loc != null && lastRun ? lastRun.calls.get(loc)?.loc.start.line : null);
-  const rows = logs.map((l) => {
-    const ln = line(l.loc);
-    return `<div class="log ${l.level}">${ln ? `<a class="link" data-line="${ln}">${ln}</a>` : '<span></span>'}<pre>${escapeHtml(l.text)}</pre></div>`;
-  });
-  if (error) {
-    rows.push(
-      `<div class="log error">${error.line ? `<a class="link" data-line="${error.line}">${error.line}</a>` : '<span></span>'}<pre>${escapeHtml(
-        `${error.name}: ${error.message}`,
-      )}</pre></div>`,
-    );
-  }
-  $('#sidebar').classList.toggle('has-logs', rows.length > 0);
-  const nWarn = logs.filter((l) => l.level === 'warn').length;
-  const nErr = logs.filter((l) => l.level === 'error').length + (error ? 1 : 0);
-  const nMsg = logs.length - nWarn - logs.filter((l) => l.level === 'error').length;
-  const plural = (n, one, many) => n && `${n} ${n === 1 ? one : many}`;
-  const parts = [plural(nErr, 'error', 'errores'), plural(nWarn, 'aviso', 'avisos'), plural(nMsg, 'mensaje', 'mensajes')].filter(Boolean);
-  const info = $('#console-info');
-  info.textContent = parts.join(' · ');
-  info.classList.toggle('has-error', nErr > 0);
-  info.classList.toggle('has-warn', !nErr && nWarn > 0);
-  el.innerHTML = rows.join('') || '<div class="log muted"><span></span><pre>Consola vacía · escribe aquí con console.log(...)</pre></div>';
-  el.scrollTop = el.scrollHeight;
-}
-$('#console').addEventListener('click', (e) => {
-  const a = e.target.closest('[data-line]');
-  if (a) revealLine(Number(a.dataset.line));
-});
-
 // ---- ajustes (se recuerdan entre visitas) ------------------------------------------------------
 
-const SETTINGS_KEY = 'trazo.settings';
-function safeJSON(t) {
-  try {
-    return JSON.parse(t || '{}') || {};
-  } catch {
-    return {};
-  }
-}
-const settings = {
-  theme: 'system', // dark | light | system
-  themeChosen: false, // el tema se eligió a mano en Ajustes (si no, sigue al sistema)
-  contrast: false,
-  large: false,
-  margin: DEFAULT_MARGIN,
-  dimScale: 100, // tamaño de las cotas imprimibles, en % del automático (crecen con el dibujo)
-  gridSize: 10,
-  scale: 2,
-  grid: true,
-  snap: true,
-  snapGeom: true,
-  showHidden: false,
-  showConstruction: true,
-  construction: false,
-  dims: true, // cotas de las restricciones en el visor
-  rulers: true,
-  console: true,
-  details: true,
-  leftPct: 44,
-  detailsW: 320,
-  tree: true, // panel Escena abierto
-  paneW: {}, // peso de cada panel del lateral en el alto (lo cambian los separadores)
-  work: 'both', // qué se ve en el centro: 'code' | 'both' (código y dibujo) | 'view'
-  tbHidden: ['insert'], // grupos y botones ocultos de la barra (el menú Insertar sobra con las herramientas)
-  variants: {}, // forma elegida en cada botón con desplegable (círculo: centro, tres puntos…)
-  ...safeJSON(store.get('trazo.view')), // versión anterior
-  ...safeJSON(store.get(SETTINGS_KEY)),
-};
-// antes el tema por defecto era «oscuro» y se guardaba con cualquier ajuste: si no se eligió, sigue al sistema
-if (!settings.themeChosen) settings.theme = 'system';
-// antes cada zona se plegaba o maximizaba por separado: ahora, un solo modo
-if ('max' in settings || 'minCode' in settings || 'minView' in settings) {
-  if (settings.max === 'view' || settings.minCode) settings.work = 'view';
-  else if (settings.max === 'code' || settings.minView) settings.work = 'code';
-  delete settings.max;
-  delete settings.minCode;
-  delete settings.minView;
-}
-if (!['code', 'both', 'view'].includes(settings.work)) settings.work = 'both';
-const saveSettings = () => store.set(SETTINGS_KEY, JSON.stringify(settings));
+const settings = loadSettings(store);
+const saveSettings = () => saveSettingsTo(store, settings);
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 function applyAppearance() {
