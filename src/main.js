@@ -12,7 +12,7 @@ import { Runner } from './runner.js';
 import { Viewer } from './viewer.js';
 import { Inspector } from './inspector.js';
 import { exporters, download } from './export/index.js';
-import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
+import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote, booleanMoveParts } from './core/handles.js';
@@ -26,13 +26,17 @@ import { StylePop } from './style-pop.js';
 import { snapTargets } from './core/snap.js';
 import { DocStore } from './docs.js';
 import { readPalette, viewerTheme } from './palette.js';
-import { drawCode, shapePreview, CONS } from './ui/draw-code.js';
-import { installKeys, keyLabel, keysHelpHtml, conflicts } from './ui/keys.js';
+import { drawCode, shapePreview } from './ui/draw-code.js';
+import { installKeys, keysHelpHtml, conflicts } from './ui/keys.js';
 import { initDocTabs } from './ui/doc-tabs.js';
 import { initConstraintTool } from './ui/constraint-tool.js';
 import { initSolved } from './ui/solved.js';
 import { initStatus } from './ui/status.js';
 import { initToolbar } from './ui/toolbar.js';
+import { initInsertMenu } from './ui/insert-menu.js';
+import { initPrefs } from './ui/prefs.js';
+import { openHelpWindow } from './ui/help-window.js';
+import { TOOL_HINTS, TOUCH_HINTS, DRAW_SLOTS } from './ui/tools.js';
 import { loadSettings, saveSettingsTo } from './ui/settings.js';
 const $ = (sel) => document.querySelector(sel);
 
@@ -157,6 +161,12 @@ const app = {
   applyEdits: (edits, opts) => applyEdits(edits, opts),
   revealLine: (line) => revealLine(line),
   saveSettings: () => saveSettings(),
+  insertAtCursor: (stmt) => insertAtCursor(stmt),
+  isMobile: () => isMobile(),
+  setPane: (p) => setPane(p),
+  applyAppearance: () => applyAppearance(),
+  applyViewOptions: () => applyViewOptions(),
+  renderToolbarSettings: () => toolbar.renderSettings(),
 };
 
 // barra de estado y consola (ui/status.js)
@@ -1012,21 +1022,6 @@ function applyViewOptions() {
 // ---- barra de herramientas ----------------------------------------------------------------------
 
 
-const TOOL_HINTS = {
-  select: '',
-  point: 'Clic en el visor: añade const pN = point(x, y) después de la línea del cursor',
-  line: 'Dos clics: añade begin([x1, y1]); lineTo([x2, y2]); end();',
-  polyline: 'Clics para los puntos; Intro o doble clic para terminar (pone end()) · Retroceso quita el último · Esc cancela',
-  polygon: 'Clics para los vértices; Intro o doble clic para terminar (pone close(), no hace falta volver al primero) · Retroceso quita el último · Esc cancela',
-  constrain: 'Elige uno o dos elementos (puntos o lados) y la relación · se escribe una línea keep…() y el motor la cumple · Esc vacía la selección',
-};
-const TOUCH_HINTS = {
-  point: 'Toca el dibujo para añadir un punto · arrastra para mover la vista',
-  line: 'Dos toques: begin … lineTo … end()',
-  polyline: 'Un toque por punto; «Terminar» o doble toque ponen end()',
-  polygon: 'Un toque por vértice; «Terminar» o doble toque ponen close()',
-  constrain: 'Toca uno o dos elementos y elige la relación: se escribe una línea keep…()',
-};
 let currentTool = 'select';
 function setTool(tool) {
   if (tool !== 'select' && previewOn) setPreview(false); // dibujar vuelve a la vista de trabajo
@@ -1107,50 +1102,7 @@ const toggleSetting = (key) => () => {
 };
 
 
-// Componentes de la biblioteca para el grupo «Insertar» de la barra y su menú.
-const INSERTS = [
-  { id: 'rect', icon: 'toolRect', label: 'Rectángulo', code: ([x, y]) => `rect([${x - 60}, ${y - 40}], 120, 80);` },
-  { id: 'roundRect', icon: 'toolRoundRect', label: 'Rectángulo redondeado', code: ([x, y]) => `roundRect([${x - 60}, ${y - 40}], 120, 80, 16);` },
-  { id: 'circle', icon: 'toolCircle', label: 'Círculo', code: ([x, y]) => `circle([${x}, ${y}], 50);` },
-  { id: 'ellipse', icon: 'toolEllipse', label: 'Elipse', code: ([x, y]) => `ellipse([${x}, ${y}], 70, 40);` },
-  { id: 'line', icon: 'toolLine', menuOnly: true, label: 'Línea', code: ([x, y]) => `line([${x - 60}, ${y}], [${x + 60}, ${y}]);` },
-  { id: 'polygon', icon: 'toolPolygon', menuOnly: true, label: 'Polígono', code: ([x, y]) => `polygon([[${x - 50}, ${y + 40}], [${x}, ${y - 45}], [${x + 50}, ${y + 40}]]);` },
-  { id: 'regularPolygon', icon: 'toolRegularPolygon', label: 'Polígono regular', code: ([x, y]) => `regularPolygon([${x}, ${y}], 6, 50);` },
-  { id: 'star', icon: 'toolStar', label: 'Estrella', code: ([x, y]) => `star([${x}, ${y}], 5, 50, 22);` },
-  { id: 'text', icon: 'toolText', label: 'Texto', code: ([x, y]) => `text([${x - 60}, ${y}], "Texto", { size: 24 });` },
-  { id: 'textBox', icon: 'toolTextBox', label: 'Caja de texto', code: ([x, y]) => `textBox([${x - 80}, ${y - 30}, 160, 60], "Texto en una caja", { size: 18, align: "center", valign: "middle" });` },
-  { id: 'point', icon: 'toolPoint', menuOnly: true, label: 'Punto', code: ([x, y], code) => `const ${nextName(code, 'p')} = point(${x}, ${y});` },
-];
-
-// Herramientas de dibujo con varias formas de hacer lo mismo (desplegable junto
-// al botón). clicks: cuántos clics la terminan (sin él, la herramienta decide:
-// polilínea y polígono terminan con doble clic o Intro).
-const DRAW_SLOTS = [
-  { id: 'line', title: 'Líneas', variants: [
-    { id: 'tool-line', tool: 'line', icon: 'toolLine', label: 'Línea', help: 'Dos clics: los extremos', key: 'L' },
-    { id: 'tool-polyline', tool: 'polyline', icon: 'toolPolyline', label: 'Varias líneas', help: 'Un clic por punto; doble clic o Intro para terminar', key: 'M' },
-    { id: 'tool-polygon', tool: 'polygon', icon: 'toolPolygon', label: 'Polígono', help: 'Un clic por vértice; clic en el primero o Intro para cerrar', key: 'G' },
-  ] },
-  { id: 'rect', title: 'Rectángulos', variants: [
-    { id: 'tool-rect', tool: 'rect', clicks: 2, icon: 'toolRect', label: 'Rectángulo', help: 'Dos esquinas opuestas · rect()', key: 'B' },
-    { id: 'tool-rectCenter', tool: 'rectCenter', clicks: 2, icon: 'toolRectCenter', label: 'Rectángulo desde el centro', help: 'El centro y una esquina · rectCenter()' },
-    { id: 'tool-roundRect', tool: 'roundRect', clicks: 2, icon: 'toolRoundRect', label: 'Rectángulo redondeado', help: 'Dos esquinas opuestas · roundRect()' },
-  ] },
-  { id: 'circle', title: 'Círculos', variants: [
-    { id: 'tool-circle', tool: 'circle', clicks: 2, icon: 'toolCircle', label: 'Círculo desde el centro', help: 'El centro y un punto del borde · circle()', key: 'O' },
-    { id: 'tool-circle3', tool: 'circle3', clicks: 3, icon: 'toolCircle3', label: 'Círculo por tres puntos', help: 'Tres puntos del borde · circleThrough()' },
-    { id: 'tool-circleDiam', tool: 'circleDiam', clicks: 2, icon: 'toolCircleDiam', label: 'Círculo por el diámetro', help: 'Los dos extremos de un diámetro' },
-    { id: 'tool-ellipse', tool: 'ellipse', clicks: 2, icon: 'toolEllipse', label: 'Elipse', help: 'El centro y una esquina de su caja · ellipse()' },
-  ] },
-  { id: 'regular', title: 'Polígonos regulares', variants: [
-    { id: 'tool-regularPolygon', tool: 'regularPolygon', clicks: 2, icon: 'toolRegularPolygon', label: 'Polígono regular', help: 'El centro y un vértice · regularPolygon()' },
-    { id: 'tool-star', tool: 'star', clicks: 2, icon: 'toolStar', label: 'Estrella', help: 'El centro y una punta · star()' },
-  ] },
-  { id: 'text', title: 'Textos', variants: [
-    { id: 'tool-text', tool: 'text', clicks: 1, icon: 'toolText', label: 'Texto', help: 'Un clic donde empieza la línea · text()', key: 'T' },
-    { id: 'tool-textBox', tool: 'textBox', clicks: 2, icon: 'toolTextBox', label: 'Caja de texto', help: 'Dos esquinas de la caja · textBox()' },
-  ] },
-];
+// las variantes de cada botón con desplegable (ui/tools.js), listas para la barra
 for (const slot of DRAW_SLOTS) {
   for (const v of slot.variants) {
     v.slot = slot;
@@ -1226,7 +1178,7 @@ const TOOLBAR = [
       syncToolbar();
       hint(settings.construction ? 'Construcción: lo que dibujes será geometría de apoyo (discontinua, no se pinta)' : 'Construcción desactivada: se dibujan trazos normales');
     } },
-    { id: 'insert', icon: 'insert', label: 'Menú Insertar: un componente de la biblioteca en el centro de la vista', short: 'Menú Insertar', key: 'N', pressed: () => !insertMenu.hidden, run: () => toggleInsert() },
+    { id: 'insert', icon: 'insert', label: 'Menú Insertar: un componente de la biblioteca en el centro de la vista', short: 'Menú Insertar', key: 'N', pressed: () => insertMenu.open, run: () => insertMenu.toggle() },
   ] },
   // Estilo: ventanitas para elegir relleno y línea (discontinuas, extremos, esquinas, posición)
   { id: 'style', title: 'Estilo', items: [
@@ -1337,7 +1289,7 @@ const KEYS_EXTRA = [
   { id: 'escape', group: 'Seleccionar y editar', key: 'Esc', label: 'Cerrar la ventanita o el panel flotante, cancelar lo que se está dibujando, volver a Seleccionar o deseleccionar', run: () => {
     const open = SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key]);
     if (stylePop.open) stylePop.close();
-    else if (!insertMenu.hidden) toggleInsert(false);
+    else if (insertMenu.open) insertMenu.toggle(false);
     else if (toolbar.variantOpen) toolbar.closeVariantMenu();
     else if (open) togglePanel(open.key, false);
     else if (currentTool === 'constrain' && cons.picks.length) consTool.reset();
@@ -1380,67 +1332,8 @@ $('#work-mode').addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-// Menú «Insertar»: componentes de la biblioteca listos para usar. Se insertan
-// detrás de la línea del cursor, centrados en lo que se ve del dibujo, y quedan
-// seleccionados para ajustarlos en el visor o en Detalles.
-const insertMenu = $('#insert-menu');
-insertMenu.innerHTML = INSERTS.map(
-  (it) => `<button type="button" class="menu-item" role="menuitem" data-insert="${it.id}">${icon(it.icon)}<b>${it.label}</b><span>${it.id === 'point' ? 'point' : it.id}()</span></button>`,
-).join('');
-function toggleInsert(show = insertMenu.hidden) {
-  insertMenu.hidden = !show;
-  if (show) {
-    const btn = document.getElementById('insert') || $('#toolbar');
-    const r = btn.getBoundingClientRect();
-    insertMenu.style.left = Math.max(8, Math.min(window.innerWidth - insertMenu.offsetWidth - 8, r.left)) + 'px';
-    insertMenu.style.top = r.bottom + 6 + 'px';
-    insertMenu.querySelector('button').focus();
-  }
-  syncToolbar();
-}
-/** Centro de lo que se ve del dibujo, redondeado a 10 (o el del documento). */
-function visibleCenter() {
-  const c = viewer.canvas.getBoundingClientRect();
-  const v = viewer.view;
-  if (c.width > 0 && c.height > 0 && v.s > 0) {
-    const r10 = (n) => Math.round(n / 10) * 10;
-    return [r10((c.width / 2 - v.ox) / v.s), r10((c.height / 2 - v.oy) / v.s)];
-  }
-  return [200, 200];
-}
-function insertComponent(id) {
-  const it = INSERTS.find((x) => x.id === id);
-  if (!it) return;
-  toggleInsert(false);
-  setTool('select');
-  let stmt = it.code(visibleCenter(), model.getValue());
-  // en modo Construcción, las figuras se insertan como geometría de apoyo (los textos siempre se pintan)
-  if (settings.construction && !['text', 'textBox', 'point'].includes(id)) stmt = stmt.replace(/\);$/, `, ${CONS});`);
-  insertAtCursor(stmt);
-  if (isMobile()) setPane('view');
-  hint(`${it.label} insertado · arrástralo en el visor o cambia sus valores en Detalles`);
-}
-insertMenu.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-insert]');
-  if (b) insertComponent(b.dataset.insert);
-});
-insertMenu.addEventListener('keydown', (e) => {
-  const items = [...insertMenu.querySelectorAll('button')];
-  const k = items.indexOf(document.activeElement);
-  const cols = 2;
-  const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
-  if (e.key === 'Escape') {
-    toggleInsert(false);
-    document.getElementById('insert')?.focus();
-  } else if (move) {
-    e.preventDefault();
-    items[(k + move + items.length) % items.length].focus();
-  }
-  e.stopPropagation();
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!insertMenu.hidden && !e.target.closest('#insert-menu, #insert')) toggleInsert(false);
-});
+// menú Insertar (ui/insert-menu.js)
+const insertMenu = initInsertMenu(app);
 
 // ---- Dibujos: una pestaña por dibujo (ui/doc-tabs.js) ----------------------------------------
 let fitNext = false;
@@ -1448,105 +1341,18 @@ const tabs = initDocTabs(app, startDoc);
 const docName = () => tabs.docName();
 $('#quick-close').addEventListener('click', () => togglePanel('quick', false));
 $('#ref-close').addEventListener('click', () => togglePanel('ref', false));
-$('#quick-popout').addEventListener('click', () => openHelpWindow($('#quick-help'), 'Ayuda rápida'));
-$('#ref-popout').addEventListener('click', () => openHelpWindow($('#help-ref'), 'Referencia de la API'));
+// «Abrir en una ventana nueva» (ui/help-window.js)
+const popout = (pane, title) => openHelpWindow(pane, title) || hint('El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página');
+$('#quick-popout').addEventListener('click', () => popout($('#quick-help'), 'Ayuda rápida'));
+$('#ref-popout').addEventListener('click', () => popout($('#help-ref'), 'Referencia de la API'));
 
-/**
- * Abre una copia de un panel de ayuda en una ventana aparte (para tenerla al
- * lado mientras se dibuja). Es una copia estática: con los mismos estilos y
- * tema, sin la búsqueda; la referencia va entera aunque se esté filtrando.
- */
-function openHelpWindow(pane, title) {
-  const w = window.open('', '_blank', 'popup,width=620,height=800');
-  if (!w) {
-    hint('El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página');
-    return null;
-  }
-  const body = pane.querySelector('.pane-body').cloneNode(true);
-  for (const el of body.querySelectorAll('.ref-fn, .ref-group, .ref-part')) el.hidden = false;
-  body.querySelector('#ref-empty')?.remove();
-  for (const el of body.querySelectorAll('[id]')) el.removeAttribute('id');
-  body.querySelector('.filtered')?.classList.remove('filtered');
-  // estilos: los <style> (desarrollo) y las hojas enlazadas, con su dirección completa
-  const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')]
-    .map((n) => (n.tagName === 'LINK' ? `<link rel="stylesheet" href="${escapeHtml(n.href)}">` : n.outerHTML))
-    .join('');
-  const attrs = [...document.documentElement.attributes].map((a) => ` ${a.name}="${escapeHtml(a.value)}"`).join('');
-  w.document.open();
-  w.document.write(
-    `<!DOCTYPE html><html${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · Trazo</title>${styles}</head>` +
-      `<body class="help-window"><h1 class="help-window-title">${escapeHtml(title)}</h1>${body.outerHTML}</body></html>`,
-  );
-  w.document.close();
-  return w;
-}
 $('#prefs-close').addEventListener('click', () => togglePanel('prefs', false));
 
-// Ajustes
-const prefsPane = $('#prefs-pane');
-/** Pone en el panel de Ajustes los valores actuales. */
+// panel de Ajustes (ui/prefs.js)
+const prefs = initPrefs(app);
 function syncSettingsPane() {
-  prefsPane.querySelectorAll('[name="theme"]').forEach((r) => r.setAttribute('aria-checked', String(r.value === settings.theme)));
-  $('#set-contrast').checked = settings.contrast;
-  $('#set-large').checked = settings.large;
-  $('#set-margin').value = settings.margin;
-  $('#set-dims').value = settings.dimScale;
-  $('#set-grid-size').value = String(settings.gridSize);
-  $('#set-scale').value = String(settings.scale);
-  toolbar.renderSettings();
+  prefs.sync();
 }
-
-prefsPane.querySelectorAll('[name="theme"]').forEach((r) =>
-  r.addEventListener('click', () => {
-    settings.theme = r.value;
-    settings.themeChosen = true;
-    syncSettingsPane();
-    applyAppearance();
-  }),
-);
-$('#set-contrast').addEventListener('change', (e) => {
-  settings.contrast = e.target.checked;
-  saveSettings();
-  applyAppearance();
-});
-$('#set-large').addEventListener('change', (e) => {
-  settings.large = e.target.checked;
-  saveSettings();
-  applyAppearance();
-});
-$('#set-margin').addEventListener('input', (e) => {
-  const m = Number(e.target.value);
-  if (!Number.isFinite(m) || m < 0) return;
-  settings.margin = m;
-  saveSettings();
-  // la escena se construye siempre igual (runner): se vuelve a ejecutar con el margen nuevo
-  requestRun();
-});
-$('#set-dims').addEventListener('input', (e) => {
-  const v = Number(e.target.value);
-  if (!Number.isFinite(v) || v <= 0) return;
-  settings.dimScale = v;
-  saveSettings();
-  requestRun();
-});
-$('#set-grid-size').addEventListener('change', (e) => {
-  settings.gridSize = Number(e.target.value);
-  saveSettings();
-  applyViewOptions();
-});
-for (const [id, key] of [
-]) {
-  $(id).addEventListener('change', (e) => {
-    settings[key] = e.target.checked;
-    saveSettings();
-    applyViewOptions();
-  });
-}
-$('#set-scale').addEventListener('change', (e) => {
-  settings.scale = Number(e.target.value);
-  saveSettings();
-  updatePreviewBar();
-});
 
 // Exportar
 async function exportImage() {

@@ -924,6 +924,9 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/ui/status.js` | Barra de estado (avisos breves, resultado de la ejecución) y consola. |
 | `src/ui/settings.js` | Ajustes que se recuerdan entre visitas: los de partida, leer los guardados (también los de versiones anteriores) y guardarlos. |
 | `src/ui/toolbar.js` | Barra de herramientas y barra de actividad: pintar los botones según los ajustes, los desplegables de formas, los tooltips con el atajo y la sección de Ajustes que elige qué botones se ven. Qué hace cada botón lo dice `main.js`. |
+| `src/ui/tools.js` | Catálogo de las herramientas de dibujo (con sus variantes y atajos) y de los componentes del menú Insertar: solo datos. |
+| `src/ui/insert-menu.js` | Menú Insertar: el componente, centrado en lo que se ve del dibujo (de construcción en modo Construcción). |
+| `src/ui/prefs.js`, `src/ui/help-window.js` | Panel de Ajustes; copia de un panel de ayuda en una ventana aparte. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
