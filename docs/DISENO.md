@@ -106,7 +106,7 @@ ninguno de los dos en el futuro.
 
 6. **Determinismo.** [Vigente] La misma entrada da siempre el mismo dibujo:
    `Math.random()` con semilla y métricas de las fuentes propias (no las del
-   navegador). El visor, el PNG y los tests ven exactamente lo mismo.
+   navegador). El visor, lo exportado y los tests ven exactamente lo mismo.
 
 7. **Código asequible.** [Vigente] La app debe poder mantenerla una persona.
    Se prefiere un mecanismo general y sencillo a muchos casos particulares. Las
@@ -463,6 +463,18 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   Su franja solo lleva datos útiles para exportar (no el peso del archivo, que
   depende del formato). El PNG siempre lleva fondo, así que no hay casillas de
   transparencia.
+- **Exportar: una lista de dibujo para todos los formatos.** La escena se
+  convierte en órdenes sencillas (rellenar o trazar un trazado, con su matriz
+  y su recorte; `src/render/display.js`) y el lienzo (visor y PNG), el SVG y
+  el PDF las escriben cada uno a su manera, así no se separan. El SVG y el PDF
+  se escriben a mano, sin bibliotecas (unas 100 líneas cada uno). Unidades: en
+  el SVG 1 px = 1 px; en el PDF 1 px = 0,75 pt (96 ppp, como en CSS). Las
+  letras van como contornos: se ven igual en todas partes y no hay que
+  incrustar fuentes, a cambio de que el texto no se pueda seleccionar.
+  Descartado incrustar las fuentes (el PDF y el SVG pesan más y dependen de
+  cómo cada programa las trate). El botón recuerda el último formato, como
+  los de dibujo; descartado un diálogo de exportación (un paso más para lo
+  habitual).
 - **Cotas imprimibles: una opción de la propia cota**
   (`keepDistance(a, b, 200, { print: true })`), no una orden global: cada
   dibujo elige qué medidas enseña, y el código dice cuáles. Son parte del

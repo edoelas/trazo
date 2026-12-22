@@ -586,8 +586,8 @@ textBox([20, titulo.bounds.y + titulo.bounds.h + 8, 280, 120], reglas, { fit: "s
 **Cómo se mide.** Las fuentes van incluidas (licencia SIL OFL, paquetes
 `@fontsource`). `scripts/build-fonts.mjs` extrae de ellas avances,
 interletraje y contornos a `src/fonts/`. El maquetador mide con esas tablas,
-no con el navegador, así el resultado es el mismo en el visor, el PNG y los
-tests, y cada letra se dibuja como un trazo de Bézier. De momento cubren
+no con el navegador, así el resultado es el mismo en el visor, en lo
+exportado y en los tests, y cada letra se dibuja como un trazo de Bézier. De momento cubren
 latín básico y Latín-1 (todo el español) y la tipografía habitual («»
 “” — … €); un carácter que falte se dibuja como «?» y se avisa. Sin
 ligaduras.
@@ -798,7 +798,13 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Cursor → visor**: al poner el cursor en una llamada se resaltan los objetos
   que genera (también si es una llamada a una función tuya, como `montana(...)`).
 - **Selector de color** en cualquier cadena de color del código.
-- **Exportar a PNG** (1×, 2×, 4×, en Ajustes, o la de `options({ pngScale })`).
+- **Exportar a PNG, SVG o PDF.** El botón exporta en el último formato
+  elegido (la flecha abre los tres; Mayús+E repite). El PNG va a la escala de
+  Ajustes (1×, 2×, 4×) o a la de `options({ pngScale })`. El SVG y el PDF son
+  vectoriales: en el SVG 1 px del dibujo es 1 px, y en el PDF 0,75 pt (96 ppp,
+  como en CSS; un dibujo de 600 × 400 sale de 15,9 × 10,6 cm). Las letras van
+  como contornos, así se ven igual en cualquier programa sin incrustar fuentes
+  (a cambio, no se pueden seleccionar ni editar como texto).
 - **El mismo código, la misma imagen.** Lo que cambia la imagen y no es del
   dibujo (margen, tamaño de las cotas imprimibles, escala del PNG) se puede
   fijar en el código con `options({ margin: 10, dimScale: 1.5, pngScale: 2 })`;
@@ -870,7 +876,7 @@ usa el editor (Ctrl+Z, Ctrl+A…, que con el cursor en el código son del editor
 | Ctrl+A | Seleccionar todas las figuras | Esc | Cerrar el panel flotante, cancelar el dibujo, volver a Seleccionar o deseleccionar |
 | Ctrl+Z / Ctrl+Mayús+Z | Deshacer / rehacer (también lo hecho en el dibujo) | F | Encuadrar |
 | Mayús+A | Ejecutar al escribir | R / Mayús+R | Rejilla / reglas |
-| Mayús+E | Exportar PNG | S / Mayús+S | Ajustar a la rejilla (Alt invierte) / imán a la geometría |
+| Mayús+E | Exportar (en el último formato) | S / Mayús+S | Ajustar a la rejilla (Alt invierte) / imán a la geometría |
 | Mayús+O | Nuevo dibujo | D | Restricciones en el dibujo |
 | Mayús+F | Solo el dibujo / código y dibujo | H | Geometría oculta |
 | ? | Ayuda rápida | Mayús+P | Previsualizar (como se exporta) |
@@ -883,7 +889,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
   ▲                         (+ tabla de nodos)                (repr. intermedia)          │
   │                                                                                       ├─▶ visor (Canvas 2D)
   └──────────── edits.js: cambios mínimos de texto ◀── viewer / inspector ◀───────────────┤
-                                                                                          └─▶ exportadores (PNG, …)
+                                                                                          └─▶ exportadores (PNG, SVG, PDF)
 ```
 
 | Módulo | Papel |
@@ -907,7 +913,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/render/canvas.js` | Pinta la lista de dibujo con Canvas 2D: el visor y el PNG. |
 | `src/core/preview.js` | Datos de la previsualización: tamaño del lienzo y del PNG, de dónde sale el tamaño y qué se sale. |
 | `src/core/printdims.js` | Geometría de las cotas imprimibles (`{ print: true }`) y su sitio en el tamaño automático. |
-| `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
+| `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. PNG (`png.js`, con el lienzo), SVG (`svg.js`) y PDF (`pdf.js`, escrito a mano, sin bibliotecas); los tres a partir de la lista de dibujo. |
 | `src/worker.js`, `src/worker-source.js`, `src/runner.js` | Ejecución aislada (Worker de módulo, o montado desde blob con la lista de módulos de `worker-source.js`), límite de tiempo, solo la última petición. |
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
 | `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
@@ -977,8 +983,10 @@ flowchart TB
     display["render/display.js<br/>lista de dibujo"]
     canvas["render/canvas.js"]
     png["export/png.js"]
+    vec["export/svg.js · pdf.js"]
     canvas --> display
     png --> canvas
+    vec --> display
   end
 
   editor -->|"1 · código cambiado"| runner
@@ -993,6 +1001,7 @@ flowchart TB
   edits -->|"7 · cambio de texto, lo aplica main.js"| editor
   viewer --> canvas
   main -->|"exportar"| png
+  main -->|"exportar"| vec
 ```
 
 Los números siguen una vuelta: escribir o arrastrar (5) acaba en un cambio de

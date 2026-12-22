@@ -1027,6 +1027,25 @@ for (const slot of DRAW_SLOTS) {
 }
 const DRAW_TOOLS = Object.fromEntries(DRAW_SLOTS.flatMap((s) => s.variants.map((v) => [v.tool, v])));
 const slotVariant = (slot) => slot.variants.find((v) => v.id === settings.variants?.[slot.id]) || slot.variants[0];
+// Exportar: el botón exporta en el último formato elegido (como los de dibujo)
+const EXPORT_SLOT = { id: 'export', title: 'Exportar', more: 'Exportar: otros formatos', variants: [
+  { id: 'export-png', format: 'png', icon: 'download', label: 'PNG', help: 'Imagen, a la escala de Ajustes o de options({ pngScale })' },
+  { id: 'export-svg', format: 'svg', icon: 'download', label: 'SVG', help: 'Vectorial, 1 px = 1 px; las letras como contornos' },
+  { id: 'export-pdf', format: 'pdf', icon: 'download', label: 'PDF', help: 'Vectorial, 1 px = 0,75 pt (96 ppp); las letras como contornos' },
+] };
+for (const v of EXPORT_SLOT.variants) {
+  v.slot = EXPORT_SLOT;
+  v.short = v.label;
+  v.label = `Exportar ${v.label}: ${v.help}`;
+  v.run = () => {
+    if (slotVariant(EXPORT_SLOT) !== v) {
+      settings.variants = { ...settings.variants, export: v.id };
+      saveSettings();
+      toolbar.render();
+    }
+    exportImage(v.format);
+  };
+}
 function chooseVariant(slot, v) {
   if (slotVariant(slot) !== v) {
     settings.variants = { ...settings.variants, [slot.id]: v.id };
@@ -1132,7 +1151,16 @@ const TOOLBAR = [
     { id: 'opt-construction', icon: 'construction', label: 'Ver la geometría de construcción (líneas discontinuas que no se pintan)', short: 'Ver construcción', pressed: () => settings.showConstruction, run: toggleSetting('showConstruction') },
     { id: 'opt-preview', icon: 'preview', label: 'Previsualizar: el dibujo exactamente como se exporta, sin rejilla, reglas, cotas del visor ni construcción (otra vez: vuelve a la vista de antes)', short: 'Previsualizar', key: 'Mayús+P', pressed: () => previewOn, run: () => setPreview(!previewOn) },
   ] },
-  { id: 'export', title: 'Exportar', items: [{ id: 'export', icon: 'download', label: 'Exportar PNG', key: 'Mayús+E', run: () => exportImage() }] },
+  { id: 'export', title: 'Exportar', items: [{
+    id: 'export',
+    slot: EXPORT_SLOT,
+    short: 'Exportar',
+    icon: 'download',
+    get label() { return `Exportar ${slotVariant(EXPORT_SLOT).short}`; },
+    key: 'Mayús+E',
+    variants: EXPORT_SLOT.variants,
+    run: () => exportImage(slotVariant(EXPORT_SLOT).format),
+  }] },
   'spacer',
   // solo en el móvil, que no tiene barra de actividad: en el escritorio están en
   // ella. Siempre visibles (desde Ajustes se vuelve a configurar la barra)
@@ -1246,10 +1274,11 @@ function syncSettingsPane() {
 }
 
 // Exportar
-async function exportImage() {
-  const exporter = exporters[0]; // de momento solo PNG
+async function exportImage(format = 'png') {
+  const exporter = exporters.find((e) => e.id === format) || exporters[0];
   if (!lastRun?.scene) return;
   try {
+    // la escala solo es del PNG; el SVG y el PDF son vectoriales
     const blob = await exporter.export(lastRun.scene, { scale: resolveOptions(lastRun.scene, settings).pngScale.value });
     await saveFile(blob, `trazo.${exporter.extension}`);
   } catch (e) {

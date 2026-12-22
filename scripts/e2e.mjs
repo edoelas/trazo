@@ -513,6 +513,23 @@ const w = buf.readUInt32BE(16);
 const h = buf.readUInt32BE(20);
 ok(buf.slice(1, 4).toString() === 'PNG' && w === 600 && h === 400, `PNG exportado a 2×: ${w}×${h}`);
 
+// SVG y PDF desde el desplegable; el botón (y Mayús+E) repite el último formato
+async function exportFrom(variant) {
+  await page.click('[data-more="export"]');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.click(`[data-variant="${variant}"]`)]);
+  return { name: d.suggestedFilename(), text: readFileSync(await d.path(), 'latin1') };
+}
+const svgFile = await exportFrom('export-svg');
+ok(svgFile.name === 'trazo.svg' && svgFile.text.includes('width="300" height="200" viewBox="0 0 300 200"') && svgFile.text.includes('fill="#ffd700"'), `SVG exportado: ${svgFile.name}, 300×200, con su relleno`);
+ok((await page.getAttribute('#export', 'aria-label')) === 'Exportar SVG', 'el botón exporta ahora en SVG');
+const pdfFile = await exportFrom('export-pdf');
+ok(pdfFile.name === 'trazo.pdf' && pdfFile.text.startsWith('%PDF-1.4') && pdfFile.text.includes('/MediaBox [0 0 225 150]') && pdfFile.text.trimEnd().endsWith('%%EOF'), `PDF exportado: ${pdfFile.name}, 225×150 pt`);
+await page.evaluate(() => window.__trazo.viewer.canvas.focus());
+const [again] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Shift+E')]);
+ok(again.suggestedFilename() === 'trazo.pdf', `Mayús+E repite el último formato: ${again.suggestedFilename()}`);
+const pngAgain = await exportFrom('export-png');
+ok(pngAgain.name === 'trazo.png' && (await page.getAttribute('#export', 'aria-label')) === 'Exportar PNG', 'y se vuelve a PNG desde el desplegable');
+
 // 11) tamaño automático: contenido + margen
 await page.evaluate(() => {
   const ed = window.__trazo.editor;

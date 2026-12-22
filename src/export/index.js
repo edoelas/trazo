@@ -7,8 +7,10 @@
 //   { id, label, extension, options?, export(scene, options) => Promise<Blob> }
 
 import { pngExporter } from './png.js';
+import { svgExporter } from './svg.js';
+import { pdfExporter } from './pdf.js';
 
-export const exporters = [pngExporter];
+export const exporters = [pngExporter, svgExporter, pdfExporter];
 
 export function download(blob, filename) {
   const url = URL.createObjectURL(blob);

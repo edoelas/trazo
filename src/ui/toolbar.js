@@ -51,7 +51,7 @@ export function initToolbar(app, { groups, activity, extra = [], slotVariant }) 
             .map((a) => {
               const btn = button(a);
               if (!a.variants) return btn;
-              return `<div class="tb-split">${btn}<button type="button" class="tb-more" data-more="${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Otras formas: ${a.short}" data-tip="${a.short}: otras formas de dibujar">${icon('caret')}</button></div>`;
+              return `<div class="tb-split">${btn}<button type="button" class="tb-more" data-more="${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${a.slot?.more || `Otras formas: ${a.short}`}" data-tip="${a.slot?.more || `${a.short}: otras formas de dibujar`}">${icon('caret')}</button></div>`;
             })
             .join('');
           return `<div class="tb-group${g.mobile ? ' tb-mobile' : ''}" role="group" aria-label="${g.title}" data-group="${g.id}">${items}</div>`;
