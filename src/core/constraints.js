@@ -889,6 +889,82 @@ class KeepWriter {
 }
 
 
+// ---- dibujar pegado a la geometría ---------------------------------------------------
+
+/**
+ * Lo que se dibuja con clics pegados por el imán a la geometría (docs/DISENO.md
+ * §4.6): un clic en un punto que ya existe usa ese punto (p, r1.points[1]…,
+ * dando nombre a lo que haga falta) y uno sobre un lado o una circunferencia
+ * crea un punto con nombre y la restricción que lo deja ahí (keepOnLine,
+ * keepOnCircle). Si algo no se puede escribir así, el clic se queda en sus
+ * números, como sin imán.
+ * - name(base): nombre libre (lo usa también drawCode, para no repetir);
+ * - point(p, { only: 'curve' }): la expresión del clic p (con p.snap), o null;
+ * - empty: si no hay que escribir nada más que lo dibujado, en el cursor;
+ * - finish(code): las ediciones, con lo dibujado (code) entre las
+ *   declaraciones de los puntos nuevos y sus restricciones; stmt es la
+ *   sentencia insertada y keeps, las restricciones creadas.
+ */
+export function drawBinder(run, at) {
+  const w = new KeepWriter(run, at);
+  const decls = [];
+  const keeps = [];
+  const done = new Map();
+  const r1 = (v) => formatNumber(Math.round(v * 10) / 10);
+  // si falla a medias, el escritor vuelve a como estaba
+  const attempt = (f) => {
+    const saved = { edits: w.edits.length, decls: w.decls.length, taken: w.taken, after: w.after, named: w.named && new Map(w.named) };
+    try {
+      return f();
+    } catch (e) {
+      if (!(e instanceof EditNotPossible)) throw e;
+      w.edits.length = saved.edits;
+      w.decls.length = saved.decls;
+      Object.assign(w, { taken: saved.taken, after: saved.after, named: saved.named });
+      return null;
+    }
+  };
+  const name = (base) => {
+    const n = nextName(run.code + w.taken, base);
+    w.taken += ` ${n}`;
+    return n;
+  };
+  const bind = (p, only) => {
+    const s = p.snap;
+    if (!s) return null;
+    if (s.curve) {
+      const c = s.curve;
+      const expr = attempt(() => (c.circle ? w.circle(c.circle) : w.side(c.edge)));
+      if (!expr) return null;
+      const n = name('p');
+      decls.push(`const ${n} = point(${r1(p.x)}, ${r1(p.y)});`);
+      keeps.push(`${c.circle ? 'keepOnCircle' : 'keepOnLine'}(${n}, ${expr});`);
+      return n;
+    }
+    if (only || !s.cand) return null;
+    return attempt(() => w.ref(s.cand));
+  };
+  return {
+    name,
+    point(p, { only = null } = {}) {
+      const k = `${only}|${p.x},${p.y}`;
+      if (!done.has(k)) done.set(k, bind(p, only));
+      return done.get(k);
+    },
+    get keeps() {
+      return keeps;
+    },
+    get empty() {
+      return !decls.length && !keeps.length && !w.edits.length && !w.decls.length && w.after <= (at ?? 0);
+    },
+    finish(code) {
+      const text = [...decls, code, ...keeps].filter(Boolean).join('\n');
+      const edits = w.finish(text);
+      return { edits, stmt: w.stmtEdit, movedAfter: w.movedAfter };
+    },
+  };
+}
+
 // ---- operaciones booleanas desde el visor ------------------------------------------
 
 /** Las cuatro operaciones: su nombre en la API y cómo se nombra en la interfaz. */

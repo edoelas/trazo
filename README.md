@@ -676,10 +676,17 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Imán a la geometría.** Al dibujar o arrastrar un punto, el cursor se pega
   a vértices, centros, puntos medios e intersecciones (segmento–segmento,
   segmento–círculo, círculo–círculo) de lo ya dibujado, con una marca naranja
-  que dice a qué se ha pegado. Si el destino es un punto con nombre se escribe
-  el nombre (`line(a, b)`, `midpoint(a, b)`) en vez de números, así lo nuevo
-  queda unido a lo anterior. Alt lo suspende mientras se pulsa; Mayús+S lo
-  apaga. Tiene prioridad sobre la rejilla.
+  que dice a qué se ha pegado. Al dibujar, lo nuevo queda unido a lo anterior:
+  - en un punto que ya existe se usa ese punto: su nombre (`line(a, b)`,
+    `midpoint(a, b)`) o el de la figura (`r1.points[1]`, dándole nombre si
+    hace falta), en vez de números;
+  - sobre un lado o una circunferencia (marca en rombo) se crea un punto con
+    nombre y la restricción que lo deja ahí: `keepOnLine(p1, r.sides[2])` o
+    `keepOnCircle(p1, k)`. La barra de abajo lo dice y Ctrl+Z lo deshace
+    todo de una vez.
+
+  Alt lo suspende mientras se pulsa (dibuja con números, sin restricciones);
+  Mayús+S lo apaga. Tiene prioridad sobre la rejilla.
 - **Mover la forma entera.** Arrastrar el cuerpo de una forma (no un tirador)
   la desplaza: se reescriben todos sus puntos en el código, como un único paso
   de deshacer. Si algún punto es calculado, se avisa de por qué no se puede.
@@ -978,7 +985,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. PNG (`png.js`, con el lienzo), SVG (`svg.js`) y PDF (`pdf.js`, escrito a mano, sin bibliotecas); los tres a partir de la lista de dibujo. |
 | `src/worker.js`, `src/worker-source.js`, `src/runner.js` | Ejecución aislada (Worker de módulo, o montado desde blob con la lista de módulos de `worker-source.js`), límite de tiempo, solo la última petición. |
 | `src/core/params.js` | Parámetros geométricos de un objeto para el panel: valor, tipo de forma, medidas y, para cada uno, si se puede editar (y cómo) o por qué no. |
-| `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, y el más cercano al cursor. |
+| `src/core/snap.js` | Imán a la geometría: vértices, centros, puntos medios e intersecciones de lo dibujado, lados y circunferencias, y el más cercano al cursor. |
 | `src/docs.js` | Los dibujos de las pestañas: varios documentos en `localStorage` (sin DOM, se prueba con un almacén en memoria). |
 | `src/share.js` | Enlaces para compartir: el código comprimido tras el # de la dirección, y su lectura al abrir la página. |
 | `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |

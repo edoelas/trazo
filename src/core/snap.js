@@ -17,6 +17,8 @@ export const SNAP_KINDS = {
   midpoint: 'punto medio',
   intersection: 'corte',
   line: 'sobre la recta',
+  side: 'sobre el lado',
+  circle: 'sobre la circunferencia',
 };
 
 const MAX_SEGMENTS = 400; // con más lados no se buscan cortes (sería lento)
@@ -44,7 +46,7 @@ export function snapTargets(run, { guides = false } = {}) {
     const prev = seen.get(k);
     if (prev) {
       // el mismo sitio: gana el que tiene nombre, y el tipo más concreto
-      if (!prev.name && nm) Object.assign(prev, nm);
+      if (!prev.name && nm?.name) Object.assign(prev, nm);
       if (prev.kind === 'vertex' && (kind === 'point' || kind === 'center')) prev.kind = kind;
       return;
     }
@@ -56,7 +58,8 @@ export function snapTargets(run, { guides = false } = {}) {
   const { points, edges, circles } = candidates(run, { guides });
   const centers = new Set(circles.map((c) => c.c));
   // 1. puntos con nombre o de las figuras (centros, esquinas que son tiradores…)
-  for (const p of points) add(p.doc, p.item.kind === 'point' ? 'point' : centers.has(p) ? 'center' : 'vertex', p.item.id, nameOf(p, run));
+  // (cand: el punto, para escribirlo si se dibuja encima: r1.points[1]…)
+  for (const p of points) add(p.doc, p.item.kind === 'point' ? 'point' : centers.has(p) ? 'center' : 'vertex', p.item.id, { ...nameOf(p, run), cand: p });
 
   // 2. vértices de todos los trazos (también los de la biblioteca: esquinas de un rect, puntas de una estrella…)
   const segs = [];
@@ -103,6 +106,74 @@ export function snapTargets(run, { guides = false } = {}) {
     for (let i = 0; i < circs.length; i++) for (let j = i + 1; j < circs.length; j++) for (const q of circleCircle(circs[i], circs[j])) add(q, 'intersection', circs[i].itemId);
   }
   return (run[key] = out);
+}
+
+/**
+ * Lados y circunferencias que se pueden restringir (los de la herramienta
+ * Restringir), para que un punto dibujado encima quede sobre ellos:
+ * { a, b, shape, edge } o { c, r, circle }, en coordenadas del documento.
+ */
+export function snapCurves(run, { guides = false } = {}) {
+  const key = guides ? '__curvesG' : '__curves';
+  if (run[key]) return run[key];
+  if (!run.scene) return (run[key] = []);
+  const { edges, circles } = candidates(run, { guides });
+  const out = [];
+  for (const e of edges) if (!e.guide) out.push({ a: e.a.doc, b: e.b.doc, shape: e.shape, edge: e, itemId: e.item.id });
+  for (const c of circles) out.push({ c: c.c.doc, r: c.rDoc, circle: c, itemId: c.item.id });
+  return (run[key] = out);
+}
+
+/**
+ * El punto de un lado o una circunferencia más cercano a doc, a menos de
+ * radius: { x, y, curve, kind: 'side' | 'circle' }, o null.
+ */
+export function nearestCurve(curves, doc, radius) {
+  let best = null;
+  let bd = radius;
+  for (const cv of curves) {
+    let q;
+    if (cv.circle) {
+      const d = Math.hypot(doc.x - cv.c.x, doc.y - cv.c.y);
+      if (d < 1e-9) continue;
+      q = { x: cv.c.x + ((doc.x - cv.c.x) * cv.r) / d, y: cv.c.y + ((doc.y - cv.c.y) * cv.r) / d };
+    } else {
+      const dx = cv.b.x - cv.a.x;
+      const dy = cv.b.y - cv.a.y;
+      const n2 = dx * dx + dy * dy;
+      if (n2 < 1e-12) continue;
+      let t = ((doc.x - cv.a.x) * dx + (doc.y - cv.a.y) * dy) / n2;
+      if (cv.shape === 'segment') t = Math.max(0, Math.min(1, t));
+      else if (cv.shape === 'ray') t = Math.max(0, t);
+      q = { x: cv.a.x + t * dx, y: cv.a.y + t * dy };
+    }
+    const d = Math.hypot(doc.x - q.x, doc.y - q.y);
+    if (d <= bd) {
+      bd = d;
+      best = { x: q.x, y: q.y, curve: cv, kind: cv.circle ? 'circle' : 'side' };
+    }
+  }
+  return best;
+}
+
+/**
+ * Lo que da el imán al dibujar: el punto de atracción t si lo hay (un vértice
+ * que no se puede escribir como punto, como los de una circunferencia, vale
+ * como «sobre» la curva en la que está) o el punto más cercano de un lado o
+ * una circunferencia. { x, y, snap } o null.
+ */
+export function drawSnap(t, curves, doc, radius) {
+  if (t) {
+    if (t.kind === 'vertex' && !t.cand && !t.name) {
+      const c = nearestCurve(curves, t, 1e-6);
+      if (c) return { x: t.x, y: t.y, snap: { ...t, curve: c.curve } };
+    }
+    return { x: t.x, y: t.y, snap: t };
+  }
+  const c = nearestCurve(curves, doc, radius);
+  if (!c) return null;
+  const k = (v) => Math.round(v * 100) / 100;
+  return { x: k(c.x), y: k(c.y), snap: { ...c, x: k(c.x), y: k(c.y) } };
 }
 
 // t dentro del tramo según el tipo: segmento [0, 1], semirrecta [0, ∞), recta todo

@@ -15,14 +15,14 @@ import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, de
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote, booleanMoveParts } from './core/handles.js';
-import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS, nameFigureEdits } from './core/constraints.js';
+import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS, nameFigureEdits, drawBinder } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, constraintList, constraintMarks } from './core/sketch.js';
 import { EXAMPLE } from './example.js';
 import { SceneTree } from './tree-view.js';
 import { StylePop } from './style-pop.js';
-import { snapTargets } from './core/snap.js';
+import { snapTargets, snapCurves } from './core/snap.js';
 import { DocStore } from './docs.js';
 import { readPalette, viewerTheme } from './palette.js';
 import { drawCode, shapePreview } from './ui/draw-code.js';
@@ -338,9 +338,17 @@ const viewer = new Viewer($('#viewer'), {
   },
   tool(kind, pts) {
     const at = insertOffset();
-    const r = drawCode(kind, pts, { code: model.getValue(), construction: settings.construction, nameOf: (p) => ptName(p, at) });
-    if (r.error) hint(r.error);
-    else if (r.code) insertAtCursor(r.code);
+    // clics pegados a la geometría: el mismo punto, o uno nuevo con su keepOnLine (Alt: nada)
+    const run = !editBlocked && lastRun?.scene && lastRun.version === model.getVersionId() ? lastRun : null;
+    const bind = run ? drawBinder(run, at) : null;
+    const nameOf = (p, o = {}) => (!o.only && ptName(p, at)) || (bind ? bind.point(p, o) : null);
+    const r = drawCode(kind, pts, { code: model.getValue(), construction: settings.construction, nameOf, name: bind ? bind.name : null });
+    if (r.error) return hint(r.error);
+    if (!bind || bind.empty) {
+      if (r.code) insertAtCursor(r.code);
+      return;
+    }
+    writeDrawn(bind, r.code);
   },
   status: (t) => hint(t),
   toolPreview: (kind, pts) => shapePreview(kind, pts),
@@ -545,7 +553,8 @@ function onResult(run) {
   viewer.setDims(run.scene && !run.error ? constraintDims(run) : []);
   viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
   if (currentTool === 'shapes') shapeTool.render(); // las regiones, con las figuras de esta ejecución
-  viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
+  const guides = settings.showHidden || settings.showConstruction;
+  viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides }) : [], run.scene && run.trace?.length ? snapCurves(run, { guides }) : []);
   if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
   solved.mark(run);
   if (fitNext && run.scene && !run.error) {
@@ -774,6 +783,24 @@ function selectionOrder() {
  * detrás y el resultado seleccionado. Devuelve lo que dice la barra de estado
  * si se ha escrito; si no, null (y la barra dice por qué).
  */
+/** Lo dibujado con puntos pegados a la geometría (drawBinder): un solo paso de deshacer. */
+function writeDrawn(bind, code) {
+  let res = null;
+  const r = guideOp(() => (res = bind.finish(code)).edits);
+  if (!r.ok) return hint(r.reason);
+  const s = res.stmt;
+  let d = 0;
+  for (const e of res.edits) if (e !== s && e.start <= s.start) d += e.text.length - (e.end - e.start);
+  pendingSelect = { start: s.start + d, end: s.start + d + s.text.length, version: model.getVersionId() };
+  const end = model.getPositionAt(s.start + d + s.text.length);
+  editor.setPosition(end);
+  editor.revealLineInCenterIfOutsideViewport(end.lineNumber);
+  const keeps = bind.keeps.map((k) => k.replace(/;$/, ''));
+  const where = res.movedAfter ? ` · va en la línea ${res.movedAfter + 1}, detrás de lo que usa` : '';
+  if (keeps.length) hint(`+ ${keeps.join(' · ')}${where} · Alt al dibujar no la crea · Ctrl+Z para deshacer`);
+  else if (where) hint(`Unido a los puntos del dibujo${where}`);
+}
+
 function writeBoolean(make, label) {
   let res = null;
   const r = guideOp((run) => {
@@ -1220,7 +1247,7 @@ const TOOLBAR = [
     { id: 'fit', icon: 'fit', label: 'Encuadrar el documento', key: 'F', run: () => viewer.fit() },
     { id: 'opt-grid', icon: 'grid', label: 'Mostrar rejilla', key: 'R', pressed: () => settings.grid, run: toggleSetting('grid') },
     { id: 'opt-snap', icon: 'snap', label: 'Ajustar a la rejilla (Alt lo invierte)', key: 'S', pressed: () => settings.snap, run: toggleSetting('snap') },
-    { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; sobre un punto con nombre se usa su variable (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
+    { id: 'opt-snapgeom', icon: 'snapGeom', label: 'Imán a la geometría: vértices, centros, puntos medios y cortes atraen al dibujar y al arrastrar; al dibujar, sobre un punto se usa ese punto y sobre un lado o una circunferencia se crea keepOnLine o keepOnCircle (Alt lo desactiva mientras lo pulsas)', short: 'Imán a la geometría', key: 'Mayús+S', pressed: () => settings.snapGeom, run: toggleSetting('snapGeom') },
     { id: 'opt-rulers', icon: 'ruler', label: 'Mostrar reglas (arrastra desde ellas para crear líneas guía)', key: 'Mayús+R', pressed: () => settings.rulers, run: toggleSetting('rulers') },
     { id: 'opt-dims', icon: 'consDistance', label: 'Mostrar las restricciones en el dibujo: marcas y cotas (clic en una para ver a qué se aplica; en el valor de una cota, para cambiarlo)', short: 'Restricciones en el dibujo', key: 'D', pressed: () => settings.dims, run: toggleSetting('dims') },
     { id: 'opt-hidden', icon: 'eye', label: 'Mostrar geometría oculta (puntos sueltos y construcción)', key: 'H', pressed: () => settings.showHidden, run: toggleSetting('showHidden') },

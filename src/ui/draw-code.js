@@ -74,18 +74,23 @@ const TOO_SMALL = 'La forma es demasiado pequeña: arrastra más lejos el segund
  * Código de lo dibujado con la herramienta `kind` y los clics `pts`.
  * - code: el código actual (para elegir nombres de variable libres);
  * - construction: modo Construcción (geometría de apoyo: puntos con nombre y segmentos);
- * - nameOf(p): el nombre de la variable a la que el imán pegó el clic, o null.
+ * - nameOf(p, { only: 'curve' }): la expresión con que se escribe el clic (la
+ *   variable a la que lo pegó el imán, r1.points[1]…), o null para sus números;
+ *   con only, solo si cae sobre un lado o una circunferencia;
+ * - name(base): de dónde salen los nombres nuevos (si no, se eligen aquí).
  * Devuelve { code } o { error } (por qué no se escribe nada).
  */
-export function drawCode(kind, pts, { code = '', construction = false, nameOf = () => null } = {}) {
+export function drawCode(kind, pts, { code = '', construction = false, nameOf = () => null, name: namer = null } = {}) {
   const [p, q, r] = pts;
   const E = (v) => nameOf(v) || `[${rnd(v.x)}, ${rnd(v.y)}]`;
   let taken = '';
-  const name = (base) => {
-    const n = nextName(code + taken, base);
-    taken += ` ${n}`;
-    return n;
-  };
+  const name =
+    namer ||
+    ((base) => {
+      const n = nextName(code + taken, base);
+      taken += ` ${n}`;
+      return n;
+    });
   const ok = (c) => ({ code: c });
   const tooSmall = () => ({ error: TOO_SMALL });
   // puntos con nombre: los que el imán pegó a una variable la reutilizan; los demás, nuevos
@@ -115,7 +120,9 @@ export function drawCode(kind, pts, { code = '', construction = false, nameOf = 
   const dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
   switch (kind) {
     case 'point':
-      return ok(`const ${nextName(code, 'p')} = point(${rnd(p.x)}, ${rnd(p.y)});`);
+      // sobre un lado o una circunferencia, lo escribe quien da los nombres (con su restricción)
+      if (nameOf(p, { only: 'curve' })) return ok('');
+      return ok(`const ${name('p')} = point(${rnd(p.x)}, ${rnd(p.y)});`);
     case 'line':
     case 'polyline':
     case 'polygon': {

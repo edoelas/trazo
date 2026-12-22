@@ -8,7 +8,7 @@
 
 import { renderScene, hitPath, isFillable, setMatrix } from './render/canvas.js';
 import { apply, invert, multiply } from './core/scene.js';
-import { nearestTarget, SNAP_KINDS } from './core/snap.js';
+import { nearestTarget, drawSnap, SNAP_KINDS } from './core/snap.js';
 import { readPalette, viewerTheme } from './palette.js';
 import { HIT_R, MULTI } from './viewer-util.js';
 import { inputMethods } from './viewer-input.js';
@@ -65,6 +65,7 @@ export class Viewer {
     this.editCache = new Map();
     this.labels = () => null;
     this.snapTargets = [];
+    this.snapCurves = [];
     this.opts = { grid: true, snap: true, snapGeom: true, gridSize: 10, showHidden: false, showConstruction: true, rulers: true, dims: true };
     this.preview = false; // previsualización: solo lo que se exporta, sin editar
     this.dims = []; // cotas de las restricciones (constraintDims)
@@ -194,7 +195,11 @@ export class Viewer {
     // con lo que es (vértice, centro…) y, si lo tiene, el nombre de su variable
     if (geometry && this.opts.snapGeom && !(ev && ev.altKey)) {
       const t = this._geomSnap(doc);
-      if (t) return { x: t.x, y: t.y, snap: t };
+      // al dibujar (no al arrastrar), también sobre un lado o una circunferencia
+      if (!this.drag && this.tool !== 'select') {
+        const s = drawSnap(t, this.snapCurves, doc, (GEOM_SNAP * this.theme.ui * (this.touch ? 2 : 1)) / this.view.s);
+        if (s) return s;
+      } else if (t) return { x: t.x, y: t.y, snap: t };
     }
     const on = this.opts.snap !== !!(ev && ev.altKey);
     const g = this.opts.gridSize;
@@ -248,8 +253,9 @@ export class Viewer {
   }
 
   /** Puntos de atracción del dibujo (los calcula la aplicación en cada ejecución). */
-  setSnapTargets(list) {
+  setSnapTargets(list, curves = []) {
     this.snapTargets = list || [];
+    this.snapCurves = curves || [];
   }
 
   _geomSnap(doc) {
@@ -678,6 +684,14 @@ export class Viewer {
     ctx.lineWidth = 2 * d;
     ctx.beginPath();
     if (t.kind === 'center') ctx.arc(q.x, q.y, r, 0, Math.PI * 2);
+    else if (t.kind === 'side' || t.kind === 'circle') {
+      // sobre un lado o una circunferencia: un rombo
+      ctx.moveTo(q.x, q.y - r);
+      ctx.lineTo(q.x + r, q.y);
+      ctx.lineTo(q.x, q.y + r);
+      ctx.lineTo(q.x - r, q.y);
+      ctx.closePath();
+    }
     else if (t.kind === 'midpoint') {
       ctx.moveTo(q.x, q.y - r);
       ctx.lineTo(q.x + r, q.y + r * 0.8);

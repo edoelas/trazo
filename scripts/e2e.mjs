@@ -1663,6 +1663,42 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// Dibujar sobre la geometría: un clic sobre un lado crea el punto con keepOnLine; Alt lo evita
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst p = point(50, 50);\nconst r = rect(p, 200, 100);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 4, column: 1 }));
+  await chooseTool('tool-line');
+  for (const [x, y] of [[120, 152], [120, 260]]) {
+    const s = await toScreen(x, y);
+    await page.mouse.click(s.x, s.y);
+  }
+  await settle();
+  const c = await code();
+  ok(c.includes('const p1 = point(120, 150);') && c.includes('begin(p1);') && c.includes('keepOnLine(p1, r.sides[2]);'), `la línea empieza sobre el lado con keepOnLine: ${c.split('\n').slice(3).join(' ')}`);
+  ok(/\+ keepOnLine\(p1, r\.sides\[2\]\)/.test(await page.textContent('#hint')), `la barra dice qué restricción ha creado: ${await page.textContent('#hint')}`);
+  ok(await page.evaluate(() => window.__trazo.run.sketch.constraints.every((k) => k.ok)), 'la restricción se cumple');
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok(!(await code()).includes('keepOnLine'), 'Ctrl+Z quita la línea y su restricción de una vez');
+  // con Alt, sin imán: sus números
+  await page.evaluate(() => window.__trazo.editor.setPosition({ lineNumber: 4, column: 1 }));
+  await page.keyboard.down('Alt');
+  for (const [x, y] of [[120, 152], [120, 260]]) {
+    const s = await toScreen(x, y);
+    await page.mouse.click(s.x, s.y);
+  }
+  await page.keyboard.up('Alt');
+  await settle();
+  ok(!(await code()).includes('keepOnLine') && (await code()).includes('begin(['), `con Alt no se pega ni crea restricciones: ${(await code()).split('\n').slice(3).join(' ')}`);
+  await page.keyboard.press('Escape');
+  await page.click('#tool-select');
+}
+
 // Botones de booleanas (Combinar): escriben const uN = op(a, b) con lo seleccionado
 {
   await page.keyboard.press('Escape');
@@ -1883,7 +1919,9 @@ await page.waitForTimeout(100);
   s = await toScreen(300, 60);
   await page.mouse.click(s.x - 2, s.y + 1);
   await settle();
-  ok((await code()).includes('circle([200, 200], distance([200, 200], b));'), 'un círculo hasta un punto con nombre pasa por él');
+  // el centro es el del círculo que ya había: se reutiliza (los dos usan p1)
+  const cc = await code();
+  ok(cc.includes('const p1 = point(200, 200);\ncircle(p1, 60);') && cc.includes('circle(p1, distance(p1, b));'), `un círculo con el centro de otro y hasta un punto con nombre comparte el centro y pasa por él: ${cc.split('\n').slice(4).join(' ')}`);
   // con Alt no atrae
   await chooseTool('tool-point');
   s = await toScreen(60, 60);

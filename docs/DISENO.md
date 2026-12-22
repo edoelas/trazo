@@ -505,6 +505,35 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   habría que rehacerlas; martinez, además, no admite figuras que se cortan a sí
   mismas).
 
+### 4.6 Dibujar sobre la geometría (restricciones automáticas)
+
+- [Vigente] **Lo que se dibuja encima de lo que ya hay queda unido de verdad**,
+  sin pedirlo, con lo que da el imán al dibujar (no al arrastrar):
+  - **Un clic en un punto que ya existe usa ese punto**, no una copia con una
+    restricción de coincidencia: `p` si tiene nombre; `r1.points[1]` si es
+    de una figura (dándole nombre si no lo tiene); un `[x, y]` escrito en otra
+    llamada pasa a ser `const p1 = point(x, y)` y lo usan las dos. Así no hay
+    dos puntos que mantener iguales.
+  - **Un clic sobre un lado o una circunferencia** crea un punto con nombre y
+    la restricción que lo deja ahí: `keepOnLine(p1, r.sides[2])` o
+    `keepOnCircle(p1, k)`. Son los lados y circunferencias que se pueden
+    restringir con la herramienta Restringir; un vértice del trazo que no es
+    un punto (los de una circunferencia) cuenta como «sobre» ella. Las guías
+    pegan como siempre, sin restricción.
+  - **Alt** mientras se dibuja lo evita (suspende el imán), y Ctrl+Z quita lo
+    dibujado y lo creado de una vez. La barra de estado dice qué restricción
+    se ha creado.
+  - Va en una sola edición: las declaraciones de los puntos nuevos, lo
+    dibujado y las restricciones, en el cursor o detrás de lo último que
+    usan. Si algo no se puede escribir así (una figura en un bucle o una
+    función, un punto calculado), el clic se queda en sus números, como sin
+    imán.
+  - Lo hace `drawBinder` (`src/core/constraints.js`) con el mismo
+    escritor que la herramienta Restringir.
+  - Descartado por ahora: horizontal y vertical automáticas al dibujar una
+    línea casi recta (molesta cuando no se quiere) y un paso de confirmación
+    con Intro (uno más en el caso habitual; con Alt y Ctrl+Z basta).
+
 ---
 
 ## 5. Restricciones
@@ -620,9 +649,9 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   que genera `src/stroke-options.js` para los dos sitios.
 - **Lo que no se puede editar se explica** (gris, candado y «por qué»), nunca
   se esconde sin más.
-- **Imán**: a vértices, centros, puntos medios y cortes. Si el destino es un
-  punto con nombre, se escribe el nombre y no los números, para que lo nuevo
-  quede unido a lo anterior.
+- **Imán**: a vértices, centros, puntos medios y cortes y, al dibujar, a los
+  lados y las circunferencias. Lo nuevo queda unido a lo anterior: usa el
+  punto que ya existe o crea `keepOnLine` / `keepOnCircle` (§4.6).
 - **El árbol de la escena dice de qué está hecha cada cosa, no solo dónde se
   dibujó.** Los objetos se agrupan por el código que los dibujó (funciones,
   bucles), y cada objeto se despliega en sus partes: un **enlace** a cada
