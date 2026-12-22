@@ -48,7 +48,9 @@ const RULES = `## Reglas para escribir un dibujo
   para cumplirlas todas, estén donde estén en el programa. \`point(x, y, { fixed: true })\`
   no se mueve. Una \`const lado = 32\` usada solo como medida de figuras
   (\`rect(p, lado, 60)\`) también la cambia el motor; un \`point()\` con solo
-  números y constantes (\`point(0, alto + 10)\`) queda fijo. \`measureDistance\` / \`measureAngle\` solo miden. En \`keepAngle\`
+  números y constantes (\`point(0, alto + 10)\`) queda fijo. Los puntos que calcula
+  la biblioteca (\`midpoint\`, \`intersectionPoint\`…) también se restringen: el motor
+  mueve aquello de lo que salen; un \`point(a.x + 10, 0)\` escrito a mano, no. \`measureDistance\` / \`measureAngle\` solo miden. En \`keepAngle\`
   y \`measureAngle\`, el orden de los puntos de cada lado (\`[p, q]\`, de p hacia q)
   elige el sector del cruce que se acota. Las cotas con
   \`{ print: true }\` salen en la imagen, con un tamaño que crece con el dibujo.

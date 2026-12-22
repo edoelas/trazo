@@ -289,9 +289,13 @@ hasta cuatro veces y, si no se estabiliza, se avisa.
 - **Constantes:** un `point()` que sale solo de números, constantes y
   cuentas entre ellos (`point(0, alto + 10)`) entra en el motor como fijo:
   la restricción mueve lo demás.
-- **Calculados:** un punto que sale de otros (`midpoint(a, b)`,
-  `point(a.x, 40)`) no se puede restringir. El aviso dice que restrinjas los
-  puntos de los que sale.
+- **Calculados por la biblioteca:** `midpoint(a, b)`,
+  `intersectionPoint(r.sides[1], k)`, `project`, `mirror`… se restringen
+  como cualquier punto: el motor mueve los puntos libres y los números de las
+  figuras de los que salen.
+- **Calculados a mano:** un `point(a.x, 40)` escrito con cuentas sobre otros
+  puntos no se puede restringir (sus argumentos ya son números y no se sabe de
+  qué salen). El aviso dice que restrinjas los puntos de los que sale.
 - **Literales sueltos:** un `[x, y]` escrito en una llamada tampoco. La
   herramienta del visor le da nombre (`const p1 = point(x, y)`).
 
@@ -319,7 +323,7 @@ una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
   rojo y Detalles explica qué medida se calcula y en qué línea. Si la llamada
   está en el nivel principal, el botón **Escribir el número** cambia la
   cuenta por su valor (`rect(p, 32, h)`) y el motor ya la puede cambiar.
-- Restringir un punto que se calcula a partir de otros (`point(a.x, 40)`, `midpoint(a, b)`) no
+- Restringir un punto escrito con cuentas sobre otros (`point(a.x, 40)`) no
   para el dibujo: esa restricción sale en rojo, no se usa y dice por qué; las
   demás siguen funcionando. Si es un `point()` con cuentas, **Escribir los
   números** lo deja con sus números escritos, un punto libre. Una cota de

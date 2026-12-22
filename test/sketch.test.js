@@ -110,11 +110,12 @@ keepPerpendicular([a, b], [f, g]);`);
   });
 
   it('un punto calculado no para el dibujo: la restricción no se usa y dice qué hacer', () => {
-    const r = execute('const a = point(0, 0);\nconst m = midpoint(a, point(10, 0));\nkeepDistance(a, m, 5);\nconst b = point(50, 50);\nkeepHorizontal(a, b);');
+    // un point() con cuentas dentro de una función: no se sabe de qué sale
+    const r = execute('function f(q) { return point(q.x + 5, 0); }\nconst a = point(0, 0);\nconst m = f(a);\nkeepDistance(a, m, 3);\nconst b = point(50, 50);\nkeepHorizontal(a, b);');
     expect(r.error).toBeNull();
     const [d, h] = constraintList(r);
     expect(d).toMatchObject({ ok: false, blocked: true, fix: null });
-    expect(d.reason).toBe('m se calcula a partir de otros puntos: el motor no lo mueve. Restringe los puntos de los que sale (los libres son un point(x, y) con números escritos)');
+    expect(d.reason).toMatch(/se calcula a partir de otros puntos: el motor no lo mueve\. Restringe los puntos de los que sale/);
     expect(h.ok).toBe(true); // las demás siguen funcionando
     const [va, vb] = [r.sketch.vars.find((v) => v.x0 === 0 && v.y0 === 0), r.sketch.vars.find((v) => v.x0 === 50)];
     expect(va.y).toBeCloseTo(vb.y); // a y b, a la misma altura
@@ -123,6 +124,23 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(constraintList(m2)[0]).toMatchObject({ ok: true, blocked: false, value: 5 });
     const r2 = execute('const a = point(0, 0);\nkeepDistance(a, [10, 0], 5);');
     expect(r2.error.message).toMatch(/dale nombre/);
+  });
+
+  it('un punto que calcula la biblioteca se mueve con los puntos y números de los que sale', () => {
+    // midpoint: el motor mueve a y b
+    const m = execute('const a = point(0, 0);\nconst b = point(100, 0);\nconst m = midpoint(a, b);\nconst q = point(50, 100, { fixed: true });\nkeepDistance(m, q, 50);');
+    expect(constraintList(m)[0]).toMatchObject({ ok: true, blocked: false });
+    // si a es fijo, solo b
+    const f = execute('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0);\nconst m = midpoint(a, b);\nconst q = point(50, 100, { fixed: true });\nkeepDistance(m, q, 50);');
+    expect(constraintList(f)[0].ok).toBe(true);
+    expect(f.sketch.vars.find((v) => v.x0 === 100)).toMatchObject({ x: expect.closeTo(100, 1), y: expect.closeTo(100, 1) });
+    // el cruce de un lado y una circunferencia: mueve el centro
+    const k = execute('const c = point(100, 30);\nconst r1 = rect([0, 0], 100, 60);\nconst k1 = circle(c, 40);\nconst x = intersectionPoint(r1.sides[0], k1);\nconst q = point(50, 0, { fixed: true });\nkeepCoincident(x, q);');
+    expect(constraintList(k)[0]).toMatchObject({ ok: true, blocked: false });
+    // el cruce de dos lados: el ancho escrito del primer rect
+    const w = execute('const r1 = rect([0, 0], 100, 60);\nconst r2 = rect([50, 30], 100, 60);\nconst x = intersectionPoint(r1.sides[1], r2.sides[0]);\nconst q = point(120, 30, { fixed: true });\nkeepCoincident(x, q);');
+    expect(constraintList(w)[0].ok).toBe(true);
+    expect(w.sketch.numbers?.length).toBeGreaterThan(0);
   });
 
   it('un point() que sale de otro punto: «Escribir los números» lo deja libre', () => {

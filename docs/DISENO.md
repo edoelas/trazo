@@ -285,15 +285,25 @@ ver §10).
   número»: cambia la cuenta de esa llamada por su valor (la variable no se
   toca). Solo en el nivel principal: en un bucle o una función cambiaría
   todas las vueltas o llamadas.
-- [Vigente] **Un punto calculado a partir de otros en una restricción no para el dibujo**
-  (`point(a.x, 110)`, `midpoint(a, b)`): la restricción queda bloqueada,
-  en rojo y con el motivo, el motor no la usa y las demás siguen. Si es un
-  `point()` del nivel principal, «Escribir los números» lo deja libre. Antes
-  era un error que dejaba el dibujo en blanco. Descartado por ahora meterlo en
-  el motor como fijo (como las esquinas de las figuras): si sale de otros
-  puntos (`point(a.x + 10, 0)`), el motor movería `a` creyéndolo quieto y
-  el dibujo saltaría al volver a ejecutar. Los que salen solo de números y
-  constantes sí entran como fijos (arriba).
+- [Vigente] **Un punto que calcula la biblioteca se restringe** (`midpoint(a,
+  b)`, `intersectionPoint(r.sides[1], k)`, `project`, `mirror`…): entra
+  en el motor como las esquinas de las figuras, que se mueven con lo que las
+  mueve. De qué depende sale de los argumentos de la llamada del usuario que
+  lo creó (`calcDeps` en runtime.js): sus puntos libres, los puntos de
+  figuras (con sus puntos libres y sus números escritos), los radios y otros
+  puntos calculados así. Cuánto lo mueve cada uno se mide volviendo a
+  ejecutar, como con las figuras. Si un argumento es una cuenta escrita a mano
+  (`midpoint([a.x + 10, 0], b)`), esa parte no se ve; la comprobación tras
+  resolver lo marca como no cumplida si hace falta.
+- [Vigente] **Un punto escrito a mano con cuentas sobre otros no para el
+  dibujo** (`point(a.x + 10, 0)`): sus argumentos ya son números y no se sabe
+  de qué salen, así que la restricción queda bloqueada, en rojo y con el
+  motivo; el motor no la usa y las demás siguen. Si es un `point()` del nivel
+  principal, «Escribir los números» lo deja libre. Antes era un error que
+  dejaba el dibujo en blanco. Descartado meterlo en el motor como fijo: el
+  motor movería `a` creyéndolo quieto y el dibujo saltaría al volver a
+  ejecutar. Los que salen solo de números y constantes sí entran como fijos
+  (arriba).
 - [Vigente] **Quitar una restricción escribe antes lo resuelto**: en la misma
   edición que borra el `keep…()` (Supr, Detalles o Liberar) van los números
   que el motor había cambiado. Si no, lo que la restricción corregía volvería

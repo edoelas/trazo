@@ -118,6 +118,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   const hcalls = []; // llamadas del usuario a funciones con tiradores
   const libArgs = []; // argumentos de las llamadas a funciones con tiradores en curso
   const hStack = []; // y sus entradas en hcalls
+  // argumentos de las llamadas escritas por el usuario en curso (la más interna,
+  // la última): de ellos sale un punto que calcula la biblioteca (midpoint(a, b))
+  const userArgs = [];
   // puntos calculados de las figuras que usan las restricciones: { key, x, y, fixed, op, i, loc, deps }
   const geomConsts = new Map();
   // radios que el motor puede cambiar (circle(c, 40)): { key, x: el radio, y: 0, fixed, loc, nums, calc, deps }
@@ -609,6 +612,49 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     return [...out];
   }
 
+  /**
+   * De qué depende un punto que calcula la biblioteca (midpoint(a, b),
+   * intersectionPoint(r.sides[1], k)…): los puntos libres y los números
+   * escritos de las figuras que llegan a los argumentos de la llamada del
+   * usuario que lo creó. { deps: [claves], nums: [{ k, v }] }, o null si no
+   * lo creó la biblioteca (un point(a.x + 10, 0) escrito a mano: sus
+   * argumentos ya son números y no se sabe de qué salen).
+   */
+  function calcDeps(v, seen = new Set()) {
+    if (!v.__from) return null;
+    const deps = new Set();
+    const nums = new Map();
+    const addNums = (list) => {
+      for (const n of list || []) if (!nums.has(n.k)) nums.set(n.k, n);
+    };
+    const visit = (x, depth) => {
+      if (!x || typeof x !== 'object' || seen.has(x)) return;
+      seen.add(x);
+      if (x instanceof SketchPoint) {
+        if (opVar.has(x.__op)) deps.add(opVar.get(x.__op));
+        else {
+          const d = calcDeps(x, seen);
+          if (d) {
+            d.deps.forEach((k) => deps.add(k));
+            addNums(d.nums);
+          }
+        }
+        return;
+      }
+      if (x instanceof GeomPoint) {
+        if (x.__fig) {
+          x.__fig.deps.forEach((k) => deps.add(k));
+          addNums(x.__fig.nums);
+        }
+        return;
+      }
+      if (x.__rad) addNums(x.__rad.nums); // el radio de una circunferencia
+      if (depth < 4) for (const y of Array.isArray(x) ? x : Object.values(x)) visit(y, depth + 1);
+    };
+    v.__from.forEach((a) => visit(a, 0));
+    return { deps: [...deps], nums: [...nums.values()] };
+  }
+
   const FREE = 'un point(x, y) con números escritos';
   // un punto calculado en una restricción no para el dibujo: la restricción
   // queda bloqueada (en rojo, con el motivo) y el motor no la usa
@@ -627,6 +673,15 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       // point(0, h + 10) solo con números y constantes: un punto fijo (program.js)
       const made = trace[v.__op];
       if (made && numArgs && numArgs[made.loc]?.k) return { type: 'p', key };
+      // lo calcula la biblioteca: entra en el motor como las esquinas de las
+      // figuras, que se mueven con los puntos y los números de los que salen
+      const d = calcDeps(v);
+      if (d) {
+        const g = geomConsts.get(key);
+        g.deps = d.deps;
+        g.nums = d.nums;
+        return { type: 'p', key };
+      }
       if (!blocked || blocked.loc !== currentLoc()) blocked = { loc: currentLoc(), op: v.__op, reason: `${name} se calcula a partir de otros puntos: el motor no lo mueve (los libres son ${FREE})` };
       return { type: 'p', key };
     }
@@ -922,7 +977,11 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         sketchVars.push({ key, id, n, x0: x, y0: y, x: X, y: Y, fixed: !!(opts && opts.fixed), op: e.i });
         opVar.set(e.i, key);
       }
-      return new SketchPoint(X, Y, e.i);
+      const sp = new SketchPoint(X, Y, e.i);
+      // un punto que calcula la biblioteca: la llamada del usuario de la que sale
+      // (para saber de qué depende si se restringe: calcDeps)
+      if (!key && userArgs.length && userArgs[userArgs.length - 1].id !== id) Object.defineProperty(sp, '__from', { value: userArgs[userArgs.length - 1].args, enumerable: false });
+      return sp;
     },
 
     // Trazos: la única figura. begin(p) … lineTo / curveTo … end() (abierto)
@@ -1027,6 +1086,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           libArgs.push(args);
           hStack.push(h);
         }
+        const mine = id >= userStart;
+        if (mine) userArgs.push({ id, args });
         callStack.push(id);
         try {
           const r = f.apply(this, args);
@@ -1047,6 +1108,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           throw e;
         } finally {
           callStack.pop();
+          if (mine) userArgs.pop();
           if (h) {
             libArgs.pop();
             hStack.pop();
