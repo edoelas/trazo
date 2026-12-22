@@ -466,8 +466,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Cotas imprimibles: una opción de la propia cota**
   (`keepDistance(a, b, 200, { print: true })`), no una orden global: cada
   dibujo elige qué medidas enseña, y el código dice cuáles. Son parte del
-  dibujo (se pintan en `renderScene`, así el visor y el PNG coinciden) con un
-  estilo técnico, y cuentan para el tamaño automático. Su tamaño crece con el
+  dibujo (van en la lista de dibujo, así el visor y lo exportado coinciden) con un
+  estilo técnico, y cuentan para el tamaño automático. El número se mide con
+  las métricas de Inter y se dibuja con sus contornos, como el texto: sale
+  igual en el visor, en el PNG y en cualquier otro formato (con la fuente del
+  sistema cambiaba de un equipo a otro). Su tamaño crece con el
   dibujo (el lado mayor del `size()` o de lo dibujado, sin las cotas, entre
   400), para que ocupen siempre la misma parte de la imagen; con un tamaño
   fijo salían diminutas en un dibujo grande y enormes en uno pequeño. En

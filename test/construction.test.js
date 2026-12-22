@@ -22,7 +22,7 @@ const paths = (r) => r.scene.items.filter((i) => i.kind === 'path');
 function painted(scene) {
   const calls = [];
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => calls.push(k)), set: (t, k, v) => ((t[k] = v), true) });
-  renderScene(ctx, scene);
+  renderScene(ctx, { ...scene, background: null }); // el fondo del documento no cuenta
   return calls.filter((k) => k === 'fill' || k === 'stroke').length;
 }
 

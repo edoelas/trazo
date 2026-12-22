@@ -903,7 +903,8 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/text.js` | Maquetación de texto (saltos, `fit`, `overflow`, alineación) con las métricas precalculadas. Sin imports: se incrusta en el Worker. |
 | `src/core/glyphs.js`, `src/fonts.js`, `src/fonts/` | Contornos de las letras (cargados bajo demanda por cara) y métricas que se envían al Worker. Se generan con `scripts/build-fonts.mjs`. |
 | `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
-| `src/render/canvas.js` | Pintado común al visor y al PNG (el texto, con los contornos de las letras, y las cotas imprimibles). |
+| `src/render/display.js` | Lista de dibujo: la escena como órdenes de rellenar o trazar un trazado (con su matriz y su recorte), la misma para todos los formatos. El texto y el número de las cotas imprimibles van como contornos de las letras. |
+| `src/render/canvas.js` | Pinta la lista de dibujo con Canvas 2D: el visor y el PNG. |
 | `src/core/preview.js` | Datos de la previsualización: tamaño del lienzo y del PNG, de dónde sale el tamaño y qué se sale. |
 | `src/core/printdims.js` | Geometría de las cotas imprimibles (`{ print: true }`) y su sitio en el tamaño automático. |
 | `src/export/` | Registro de exportadores: `export(scene, opciones) → Blob`. |
@@ -973,8 +974,10 @@ flowchart TB
 
   subgraph OUT["Pintado y exportación"]
     direction LR
+    display["render/display.js<br/>lista de dibujo"]
     canvas["render/canvas.js"]
     png["export/png.js"]
+    canvas --> display
     png --> canvas
   end
 

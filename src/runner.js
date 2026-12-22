@@ -13,7 +13,7 @@ import { SketchSyntaxError } from './core/instrument.js';
 import { compile, userError } from './core/program.js';
 import { buildScene } from './core/scene.js';
 import { attachHandles } from './core/handles.js';
-import { attachPrintDims } from './core/printdims.js';
+import { attachPrintDims, PRINT_DIM_FACE } from './core/printdims.js';
 import { createRuntime } from './core/runtime.js';
 import { blobWorkerSource } from './worker-source.js';
 import EvalWorker from './worker.js?worker';
@@ -115,6 +115,8 @@ export class Runner {
       // las letras se dibujan con los contornos de la fuente: cargar los que falten
       if (scene) {
         const faces = new Set(scene.items.filter((it) => it.kind === 'text').flatMap((it) => (it.styles || []).map((st) => st.face).concat(it.face)));
+        // el número de las cotas imprimibles también son letras (Inter)
+        if ((sketch?.constraints || []).some((c) => c.print)) faces.add(PRINT_DIM_FACE);
         if (faces.size) {
           try {
             await loadOutlines([...faces]);
@@ -130,7 +132,7 @@ export class Runner {
       const run = { ...base, trace, logs, error, scene, hcalls, scopes, sketch, pointVars: ins.pointVars, pin: req.pin };
       // las cotas imprimibles son parte del dibujo (y del tamaño automático)
       try {
-        attachPrintDims(run, this.margin(), this.dimScale());
+        attachPrintDims(run, this.margin(), this.dimScale(), workerFonts());
       } catch (e) {
         console.error(e);
       }

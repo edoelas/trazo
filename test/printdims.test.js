@@ -6,8 +6,13 @@ import { buildScene } from '../src/core/scene.js';
 import { attachHandles } from '../src/core/handles.js';
 import { applyEdits } from '../src/core/edits.js';
 import { constraintList, sketchDims } from '../src/core/sketch.js';
-import { attachPrintDims, printDimLayout, printDimScale, PRINT_DIM, PRINT_DIM_REF } from '../src/core/printdims.js';
+import { attachPrintDims, printDimLayout, printDimScale, labelGlyphs, PRINT_DIM, PRINT_DIM_REF, PRINT_DIM_FACE } from '../src/core/printdims.js';
 import { drawPrintDims } from '../src/render/canvas.js';
+import { printDimOps } from '../src/render/display.js';
+import { registerOutlines } from '../src/core/glyphs.js';
+import INTER from '../src/fonts/outlines/sans-400-normal.json';
+
+registerOutlines(PRINT_DIM_FACE, INTER);
 
 function exec(code, margin = 20, factor = 1) {
   const ins = compile(code);
@@ -15,7 +20,7 @@ function exec(code, margin = 20, factor = 1) {
   const error = userError(res.error, ins.lib);
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids, margin }), res.hcalls);
   const run = { ...ins, code, trace: res.trace, logs: res.logs, error, scene, hcalls: res.hcalls, sketch: res.sketch };
-  attachPrintDims(run, margin, factor);
+  attachPrintDims(run, margin, factor, FONTS);
   return run;
 }
 
@@ -143,10 +148,40 @@ describe('cotas imprimibles: parte del dibujo', () => {
     });
     const r = exec(AB + 'keepDistance(a, b, 120, { print: true });');
     drawPrintDims(ctx, r.scene.printDims);
-    expect(calls.filter((c) => c[0] === 'fillText').map((c) => c[1])).toEqual(['120']);
-    expect(calls.filter((c) => c[0] === 'fill')).toHaveLength(2); // dos flechas
-    expect(calls.filter((c) => c[0] === 'stroke')).toHaveLength(3); // dos de referencia y la de cota
+    expect(calls.filter((c) => c[0] === 'fillText')).toEqual([]); // el número son letras dibujadas
+    // las líneas (dos de referencia y la de cota) y luego las flechas y el número
+    expect(calls.filter((c) => c[0] === 'stroke')).toHaveLength(1);
+    expect(calls.filter((c) => c[0] === 'fill')).toHaveLength(2);
+    expect(calls.filter((c) => c[0] === 'moveTo').length).toBeGreaterThan(3 + 2 + 3); // líneas, flechas, «1», «2», «0» (con su hueco)
     expect(ctx.strokeStyle).toBe(PRINT_DIM.color);
+  });
+
+  it('el número va con los contornos de Inter, medido con sus avances y centrado en at', () => {
+    const r = exec(AB + 'keepDistance(a, b, 120, { print: true });');
+    const [d] = r.scene.printDims;
+    const F = PRINT_DIM.font * d.k;
+    expect(d.label.size).toBeCloseTo(F);
+    expect(d.label.glyphs.map((g) => g.ch)).toEqual(['1', '2', '0']);
+    const { w } = labelGlyphs('120', F, FONTS);
+    expect(d.label.x).toBeCloseTo(-w / 2);
+    expect(d.label.glyphs[0].x).toBe(0);
+    expect(d.label.glyphs[2].x).toBeGreaterThan(d.label.glyphs[1].x);
+    const ops = printDimOps([d]);
+    const label = ops[ops.length - 1];
+    expect(label.type).toBe('fill');
+    expect(label.matrix.slice(4)).toEqual([d.at.x, d.at.y]);
+    // centrado: las letras ocupan a los dos lados de x = 0 y de y = 0 (la mitad de las mayúsculas)
+    const xs = label.cmds.filter((c) => c[0] !== 'Z').map((c) => c[c.length - 2]);
+    const ys = label.cmds.filter((c) => c[0] !== 'Z').map((c) => c[c.length - 1]);
+    expect(Math.min(...xs) + Math.max(...xs)).toBeCloseTo(0, 0);
+    expect(Math.abs(Math.min(...ys) + Math.max(...ys))).toBeLessThan(F * 0.1);
+  });
+
+  it('sin las medidas de las fuentes, un ancho aproximado y sin letras', () => {
+    expect(labelGlyphs('120', 10, null)).toEqual({ w: 18, glyphs: null });
+    const d = printDimLayout({ kind: 'linear', a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, side: 1, text: '100' });
+    expect(d.label).toBeUndefined();
+    expect(printDimOps([d]).every((o) => o.matrix[4] === 0)).toBe(true);
   });
 });
 
@@ -179,16 +214,15 @@ describe('cotas imprimibles: su tamaño crece con el dibujo', () => {
   });
 
   it('se pinta a su escala: letra, grosor y flechas', () => {
-    const font = [];
     const widths = [];
     const ctx = new Proxy({}, {
       get: (t, k) => (k in t ? t[k] : () => {}),
-      set: (t, k, v) => ((t[k] = v), k === 'font' && font.push(v), k === 'lineWidth' && widths.push(v), true),
+      set: (t, k, v) => ((t[k] = v), k === 'lineWidth' && widths.push(v), true),
     });
     const dims = exec(big(800)).scene.printDims;
     expect(dims[0].k).toBeCloseTo(2, 2);
     drawPrintDims(ctx, dims);
-    expect(font).toEqual([`${PRINT_DIM.font * dims[0].k}px system-ui, sans-serif`]);
+    expect(dims[0].label.size).toBeCloseTo(PRINT_DIM.font * dims[0].k);
     expect(widths).toContain(PRINT_DIM.width * dims[0].k);
   });
 });
@@ -200,10 +234,10 @@ describe('cotas imprimibles: solo al exportar', () => {
     const texts = (opts) => {
       const calls = [];
       const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...args) => calls.push([k, ...args])), set: (t, k, v) => ((t[k] = v), true) });
-      renderScene(ctx, { ...r.scene, items: [] }, opts);
-      return calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+      renderScene(ctx, { ...r.scene, items: [], background: null }, opts);
+      return calls.filter((c) => c[0] === 'fill').length;
     };
-    expect(texts({})).toEqual(['120']);
-    expect(texts({ printDims: false })).toEqual([]);
+    expect(texts({})).toBe(2); // flechas y número
+    expect(texts({ printDims: false })).toBe(0);
   });
 });

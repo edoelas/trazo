@@ -3,7 +3,7 @@
 // flechas y el número), en unidades del documento, así salen igual en el
 // visor y en el PNG. Su tamaño crece con el dibujo (printDimScale), para que
 // ocupen siempre la misma parte de la imagen. Aquí solo se calcula su
-// geometría; las pinta render/canvas.js.
+// geometría; las convierte en órdenes de dibujo render/display.js.
 
 import { sketchDims } from './sketch.js';
 import { contentBounds, documentBounds } from './scene.js';
@@ -25,8 +25,38 @@ export function printDimScale(scene, factor = 1) {
   return (side > 1e-9 ? side / PRINT_DIM_REF : 1) * f;
 }
 
-// ancho aproximado del número (sin lienzo para medirlo: en el Worker y en los tests)
-const textWidth = (t, F) => t.length * F * 0.6;
+/** Cara del número de las cotas (Inter normal): se dibuja con sus contornos en todos los formatos. */
+export const PRINT_DIM_FACE = 'sans-400-normal';
+/** Altura de las mayúsculas de Inter en em: el número se centra en ella. */
+const CAP = 0.727;
+
+/**
+ * Letras del número, con las medidas de la fuente (fonts: las de workerFonts):
+ * { w, glyphs: [{ ch, x }] }, x desde el principio del número, en px de tamaño F.
+ * Sin medidas (algunos tests), un ancho aproximado y sin letras.
+ */
+export function labelGlyphs(text, F, fonts) {
+  const f = fonts?.faces?.[PRINT_DIM_FACE];
+  if (!f) return { w: text.length * F * 0.6, glyphs: null };
+  const index = new Map();
+  for (let i = 0; i < fonts.chars.length; i++) index.set(fonts.chars[i], i);
+  const kern = new Map();
+  for (let i = 0; i < f.kern.length; i += 3) kern.set(f.kern[i] * 1024 + f.kern[i + 1], f.kern[i + 2]);
+  const u = F / f.upm;
+  const glyphs = [];
+  let x = 0;
+  let prev = -1;
+  for (const ch of text) {
+    let i = index.get(ch);
+    const draw = i === undefined ? '?' : ch;
+    if (i === undefined) i = index.get('?');
+    if (prev >= 0) x += (kern.get(prev * 1024 + i) || 0) * u;
+    glyphs.push({ ch: draw, x });
+    x += f.adv[i] * u;
+    prev = i;
+  }
+  return { w: x, glyphs };
+}
 
 /**
  * Geometría de una cota imprimible (de sketchDims), en coordenadas del documento:
@@ -35,13 +65,14 @@ const textWidth = (t, F) => t.length * F * 0.6;
  * `at` es el centro del número y `angle` su giro (siempre legible). `k` es la
  * escala de las medidas de PRINT_DIM (printDimScale).
  */
-export function printDimLayout(dm, k = 1) {
+export function printDimLayout(dm, k = 1, fonts = null) {
   const OFF = PRINT_DIM.off * k;
   const L = PRINT_DIM.arrow * k;
   const F = PRINT_DIM.font * k;
   const gap = PRINT_DIM.gap * k;
   const over = PRINT_DIM.over * k;
-  const tw = textWidth(dm.text, F) + 4 * k;
+  const label = labelGlyphs(dm.text, F, fonts);
+  const tw = label.w + 4 * k;
   const pts = [];
   let out = null;
   if (dm.kind === 'linear') {
@@ -111,6 +142,8 @@ export function printDimLayout(dm, k = 1) {
   out.box = { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
   out.text = dm.text;
   out.k = k;
+  // letras centradas en at (en el sistema girado del número), base en la mitad de las mayúsculas
+  if (label.glyphs) out.label = { size: F, x: -label.w / 2, y: (F * CAP) / 2, glyphs: label.glyphs };
   return out;
 }
 
@@ -118,9 +151,10 @@ export function printDimLayout(dm, k = 1) {
  * Pone en run.scene.printDims las cotas imprimibles y, si el documento es de
  * tamaño automático, lo agranda para que quepan (con el mismo margen). margin y
  * factor (el tamaño sobre el automático, 1 = 100 %) son los de Ajustes: si el
- * código llamó a options(), mandan los suyos.
+ * código llamó a options(), mandan los suyos. fonts: medidas de las fuentes
+ * (workerFonts), para medir y colocar las letras del número.
  */
-export function attachPrintDims(run, margin, factor = 1) {
+export function attachPrintDims(run, margin, factor = 1, fonts = null) {
   const scene = run.scene;
   if (!scene) return;
   margin = scene.options?.margin ?? margin;
@@ -130,7 +164,7 @@ export function attachPrintDims(run, margin, factor = 1) {
   const k = printDimScale(scene, factor);
   scene.printDims = sketchDims(run)
     .filter((d) => d.print)
-    .map((d) => printDimLayout(d, k))
+    .map((d) => printDimLayout(d, k, fonts))
     .filter(Boolean);
   if (!scene.autoSize || !scene.printDims.length) return;
   const boxes = scene.printDims.map((d) => d.box);
