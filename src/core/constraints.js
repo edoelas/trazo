@@ -306,8 +306,88 @@ export function candidates(run, { guides = false } = {}) {
       if (!s.curve) edge(item, P[s.a], P[s.b], 'segment', entity, item.lib && !LINE_FNS[hc.fn] ? callNode : null, item.lib ? i : null);
     });
   }
+  points.push(...crossings(run, points, edges, circles));
   run[key] = { points, edges, circles };
   return run[key];
+}
+
+const tIn = (t, shape) => (shape === 'segment' ? t >= -1e-9 && t <= 1 + 1e-9 : shape === 'ray' ? t >= -1e-9 : true);
+
+/**
+ * Cruces entre las entradas de cada booleana (fase 4b, docs/DISENO.md §4.5):
+ * lado con lado, lado con circunferencia y circunferencia con circunferencia.
+ * Se escriben intersectionPoint(e1, e2, i), con i contado como lo cuenta la
+ * biblioteca (sobre la recta y la circunferencia enteras: siempre el mismo
+ * corte). Los que caen en un punto que ya se puede elegir (una esquina) no se
+ * repiten.
+ */
+function crossings(run, points, edges, circles) {
+  const groups = new Map();
+  for (const it of run.scene.items) if (it.consumedBy != null) groups.set(it.consumedBy, [...(groups.get(it.consumedBy) || []), it]);
+  if (!groups.size) return [];
+  const out = [];
+  const taken = (q) => [...points, ...out].some((p) => Math.abs(p.doc.x - q.x) < 1e-6 && Math.abs(p.doc.y - q.y) < 1e-6);
+  const L = (e) => ({ a: e.a, dx: e.b.x - e.a.x, dy: e.b.y - e.a.y, shape: e.shape });
+  const C = (c) => ({ c: c.c, r: c.r });
+  const add = (e1, e2, i, q, item) => {
+    const doc = apply(item.matrix, q);
+    if (taken(doc)) return;
+    out.push({ ...pointDesc(item, q, { type: 'crossing', e1, e2, i }, null), kind: 'intersection' });
+  };
+  for (const items of groups.values()) {
+    const ids = new Set(items.map((it) => it.id));
+    const es = edges.filter((e) => ids.has(e.item.id));
+    const cs = circles.filter((c) => ids.has(c.item.id));
+    const ents = [...es.map((e) => ({ e, item: e.item })), ...cs.map((c) => ({ c, item: c.item }))];
+    for (let m = 0; m < ents.length; m++) {
+      for (let n = m + 1; n < ents.length; n++) {
+        const A = ents[m];
+        const B = ents[n];
+        if (A.item.id === B.item.id || !sameMatrix(A.item.matrix, B.item.matrix)) continue;
+        const e1 = A.e || A.c;
+        const e2 = B.e || B.c;
+        if (A.e && B.e) {
+          const a = L(A.e);
+          const b = L(B.e);
+          const den = a.dx * b.dy - a.dy * b.dx;
+          if (Math.abs(den) < 1e-12) continue;
+          const wx = b.a.x - a.a.x;
+          const wy = b.a.y - a.a.y;
+          const t = (wx * b.dy - wy * b.dx) / den;
+          const u = (wx * a.dy - wy * a.dx) / den;
+          if (tIn(t, a.shape) && tIn(u, b.shape)) add(e1, e2, null, { x: a.a.x + t * a.dx, y: a.a.y + t * a.dy }, A.item);
+        } else if (A.c && B.c) {
+          const P = C(A.c);
+          const Q = C(B.c);
+          const dx = Q.c.x - P.c.x;
+          const dy = Q.c.y - P.c.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 1e-12 || d > P.r + Q.r + 1e-9 || d < Math.abs(P.r - Q.r) - 1e-9) continue;
+          const k = (P.r * P.r - Q.r * Q.r + d * d) / (2 * d);
+          const h = Math.sqrt(Math.max(0, P.r * P.r - k * k));
+          const mx = P.c.x + (k * dx) / d;
+          const my = P.c.y + (k * dy) / d;
+          add(e1, e2, 0, { x: mx - (h * dy) / d, y: my + (h * dx) / d }, A.item);
+          if (h >= 1e-9) add(e1, e2, 1, { x: mx + (h * dy) / d, y: my - (h * dx) / d }, A.item);
+        } else {
+          const l = L(A.e || B.e);
+          const c = C(A.c || B.c);
+          const fx = l.a.x - c.c.x;
+          const fy = l.a.y - c.c.y;
+          const qa = l.dx * l.dx + l.dy * l.dy;
+          const qb = 2 * (fx * l.dx + fy * l.dy);
+          const qc = fx * fx + fy * fy - c.r * c.r;
+          const disc = qb * qb - 4 * qa * qc;
+          if (disc < -1e-9 || qa < 1e-12) continue;
+          const s = Math.sqrt(Math.max(0, disc));
+          [(-qb - s) / (2 * qa), (-qb + s) / (2 * qa)].forEach((t, i) => {
+            if (tIn(t, l.shape) && (i === 0 || s >= 1e-12)) add(e1, e2, i, { x: l.a.x + t * l.dx, y: l.a.y + t * l.dy }, A.item);
+          });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function distToEdge(e, p) {
@@ -390,6 +470,10 @@ export function pickLabel(pick, run) {
 /** Cómo se llama un punto para el usuario. */
 function pointLabel(p) {
   if (p.src.type === 'name') return p.src.name;
+  if (p.src.type === 'crossing') {
+    const lab = (e) => (e.c ? e.entity || 'una circunferencia' : e.entity || (e.node && e.node.__name && e.side != null ? `${e.node.__name}.sides[${e.side}]` : 'un lado'));
+    return `cruce de ${lab(p.src.e1)} y ${lab(p.src.e2)}`;
+  }
   if (p.src.type === 'geom') {
     const name = p.src.call && p.src.call.__name;
     return name ? `${name}.points[${p.src.index}]` : `punto ${p.src.index + 1} de ${p.src.fn}()`;
@@ -766,6 +850,11 @@ class KeepWriter {
     const s = p.src;
     const run = this.run;
     if (s.type === 'geom') return `${this.figure(s.call, s.fn)}.points[${s.index}]`;
+    if (s.type === 'crossing') {
+      // un cruce de las entradas de una booleana: intersectionPoint(e1, e2, i)
+      const w = (e) => (e.c ? this.circle(e) : this.side(e));
+      return `intersectionPoint(${w(s.e1)}, ${w(s.e2)}${s.i != null ? `, ${s.i}` : ''})`;
+    }
     if (s.type === 'name') {
       const init = s.decl.init;
       if (!isLiteralPointCall(init) && !isFixedCall(init)) throw new EditNotPossible(`${s.name} se calcula a partir de otros puntos: restringe los puntos de los que sale (los libres son point(x, y) con números)`);

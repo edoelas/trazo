@@ -536,8 +536,11 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   textos y las líneas abiertas dan error.
 - Las curvas se conservan exactas (no se aproximan con polígonos). Lo calcula
   [path-bool](https://github.com/r-flash/PathBool.js).
-- Todavía no se restringen los puntos del resultado (los cruces entre las
-  figuras): se restringen las entradas.
+- **Los cruces entre las entradas se restringen**: con la herramienta
+  Restringir se eligen como un punto más (con «Ver construcción») y se
+  escriben `intersectionPoint(r1.sides[0], k1, 0)`; el motor mueve las
+  entradas. Al dibujar encima de uno, se usa ese cruce. Si deja de existir, la
+  restricción sale en rojo y no se engancha a otro.
 - **Desde el visor**: selecciona dos o más figuras (Mayús+clic añade a la
   selección) y pulsa un botón del grupo **Combinar** de la barra: **Unir**,
   **Restar**, **Intersecar** o **Excluir**. Escribe `const u1 = subtract(a, b);`

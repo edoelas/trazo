@@ -449,11 +449,20 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - [Vigente] **Las restricciones apuntan a las entradas**, que tienen un nombre fijo en el
   código. Así se evita el problema clásico de los CAD de que las referencias
   cambien cuando cambia el resultado.
-- [Decidido, sin implementar] Los vértices del resultado que nacen del cruce de dos aristas se identifican
+- [Vigente] Los vértices del resultado que nacen del cruce de dos aristas se identifican
   por ese par («cruce del lado 2 de `a` con el lado 0 de `b`»). Ese nombre es
   estable y su posición depende de números del código, así que se pueden usar
   también en restricciones. Si el cruce desaparece, la restricción se marca
-  como rota; **nunca se reengancha sola** a otro vértice.
+  como rota; **nunca se reengancha sola** a otro vértice. Se escribe con la
+  función que ya había, ampliada: `intersectionPoint(r1.sides[2], k1, i)`,
+  con i (0 o 1) contado sobre la recta y la circunferencia enteras, así que es
+  siempre el mismo corte y si sale del segmento da `null` (restricción rota,
+  §4.3). El motor lo mueve como cualquier punto que calcula la biblioteca
+  (§4.3). La herramienta Restringir ofrece los cruces entre las entradas de
+  cada booleana (no los de todo el dibujo: serían demasiados puntos que
+  elegir) y el imán, al dibujar, los reutiliza. Descartado: una función nueva
+  `crossing()` (hacía lo mismo que `intersectionPoint`) y `u.crossings[i]`
+  (el índice cambia cuando aparecen o desaparecen cruces: se reengancharía).
 - [Vigente] **Una figura por pieza.** Si el resultado tiene piezas separadas
   (una resta que corta en dos, una unión de figuras que no se tocan, una isla
   dentro de un agujero), cada pieza es una figura: un contorno exterior y sus

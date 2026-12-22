@@ -59,7 +59,7 @@ export function snapTargets(run, { guides = false } = {}) {
   const centers = new Set(circles.map((c) => c.c));
   // 1. puntos con nombre o de las figuras (centros, esquinas que son tiradores…)
   // (cand: el punto, para escribirlo si se dibuja encima: r1.points[1]…)
-  for (const p of points) add(p.doc, p.item.kind === 'point' ? 'point' : centers.has(p) ? 'center' : 'vertex', p.item.id, { ...nameOf(p, run), cand: p });
+  for (const p of points) add(p.doc, p.kind || (p.item.kind === 'point' ? 'point' : centers.has(p) ? 'center' : 'vertex'), p.item.id, { ...nameOf(p, run), cand: p });
 
   // 2. vértices de todos los trazos (también los de la biblioteca: esquinas de un rect, puntas de una estrella…)
   const segs = [];

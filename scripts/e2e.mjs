@@ -1497,6 +1497,23 @@ await page.waitForTimeout(100);
   await settle();
   await settle();
   ok((await code()).includes('keepDistance([a, b], [c, d], 110);'), `Distancia entre dos lados (${(await code()).split('\n').filter((l) => l.startsWith('keep')).join(' ')})`);
+  // un cruce de las entradas de una booleana: intersectionPoint(lado, circunferencia, i)
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst p = point(50, 50);\nconst r1 = rect(p, 150, 100);\nconst c = point(200, 100);\nconst k1 = circle(c, 60);\nconst u1 = subtract(r1, k1);\nconst q = point(120, 250);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  // Distancia sigue activa del caso anterior: un clic la apagaría
+  if ((await page.getAttribute('#cons-distance', 'aria-pressed')) !== 'true') await page.click('#cons-distance');
+  q = await toScreen(166.8, 50);
+  await page.mouse.click(q.x, q.y);
+  ok(/cruce de r1\.sides\[0\] y k1/.test(await page.textContent('#cons-bar')), `se elige el cruce de una entrada de la booleana: ${await page.textContent('#cons-bar')}`);
+  q = await toScreen(120, 250);
+  await page.mouse.click(q.x, q.y);
+  await settle();
+  await settle();
+  ok(/keepDistance\(intersectionPoint\(r1\.sides\[0\], k1, 0\), q, \d+\);/.test(await code()), `Distancia desde un cruce escribe intersectionPoint (${(await code()).split('\n').filter((l) => l.startsWith('keep')).join(' ')})`);
+  ok(await page.evaluate(() => !!window.__trazo.run.sketch && window.__trazo.run.sketch.constraints.every((k) => k.ok)), 'la distancia desde el cruce se cumple');
+  await page.keyboard.press('Escape');
   // Tangente: un lado y una circunferencia
   await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = point(50, 200);\nconst b = point(350, 200);\nline(a, b);\nconst c = point(200, 120);\nconst k = circle(c, 40);\n'));
   await settle();

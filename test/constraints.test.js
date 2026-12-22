@@ -696,3 +696,48 @@ describe('fijar un punto que no se escribe con números', () => {
     expect(plan('for (let i = 0; i < 1; i++) polygon([[0, 0], [100, 0], [50, 80]]);', 100, 0)).toThrow(/se calcula: no se puede fijar/);
   });
 });
+
+describe('cruces de las entradas de una booleana (fase 4b)', () => {
+  const G = { guides: true };
+  const pickG = (r, x, y) => pickAt(r, { x, y }, 6, G);
+  const src = 'const p = point(0, 0);\nconst r1 = rect(p, 100, 60);\nconst c = point(100, 30);\nconst k1 = circle(c, 40);\nconst u1 = subtract(r1, k1);\nconst q = point(40, 120);\n';
+
+  it('se eligen y se escriben intersectionPoint(lado, circunferencia, i)', () => {
+    const r = exec(src);
+    const xs = candidates(r, G).points.filter((p) => p.src.type === 'crossing');
+    // el lado de arriba (y = 0) y el de abajo (y = 60) cortan la circunferencia dentro del rect
+    expect(xs.map((p) => [Math.round(p.doc.x * 10) / 10, Math.round(p.doc.y * 10) / 10]).sort()).toEqual([
+      [73.5, 0],
+      [73.5, 60],
+    ]);
+    const x = pickG(r, 73.5, 0);
+    expect(x.p.src.type).toBe('crossing');
+    expect(pickLabel(x, r)).toBe('punto cruce de r1.sides[0] y k1');
+    const { code, r2 } = applyFirst(r, 'distance', [x, pickG(r, 40, 120)]);
+    expect(code).toContain('keepDistance(intersectionPoint(r1.sides[0], k1, 0), q, 125);');
+    expect(constraintList(r2)[0].ok).toBe(true);
+  });
+
+  it('el índice es el del corte elegido (lado de abajo: el otro corte de la circunferencia)', () => {
+    const r = exec(src);
+    const x = pickG(r, 73.5, 60);
+    const { code } = applyFirst(r, 'coincident', [x, pickG(r, 40, 120)]);
+    // se mueve: el centro c o el rect, hasta que el corte toque q
+    expect(code).toMatch(/keepCoincident\(intersectionPoint\(r1\.sides\[2\], k1, [01]\), q\);/);
+    const run = exec(code);
+    const [c] = constraintList(run);
+    expect(c.ok).toBe(true);
+  });
+
+  it('lado con lado: un cruce por par, sin índice; no se fijan; sin booleana no hay', () => {
+    const r = exec('const r1 = rect([0, 0], 100, 60);\nconst r2 = rect([50, 30], 100, 60);\nconst u = union(r1, r2);\nconst q = point(200, 30);\n');
+    const xs = candidates(r, G).points.filter((p) => p.src.type === 'crossing');
+    expect(xs.length).toBe(2);
+    expect(availableConstraints([{ type: 'point', p: xs[0] }], r)).not.toContain('fixed');
+    const x = pickG(r, 100, 30);
+    const { code } = applyFirst(r, 'alignH', [x, pickG(r, 200, 30)]);
+    expect(code).toContain('keepHorizontal(intersectionPoint(r1.sides[1], r2.sides[0]), q);');
+    const sin = exec('const r1 = rect([0, 0], 100, 60);\nconst r2 = rect([50, 30], 100, 60);\n');
+    expect(candidates(sin, G).points.some((p) => p.src.type === 'crossing')).toBe(false);
+  });
+});

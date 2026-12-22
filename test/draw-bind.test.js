@@ -11,15 +11,15 @@ import { constraintList } from '../src/core/sketch.js';
 
 const RADIUS = 6;
 /** Un clic en (x, y) con el imán, como lo da el visor al dibujar (alt: sin imán). */
-function click(run, x, y, alt = false) {
+function click(run, x, y, alt = false, guides = false) {
   const doc = { x, y };
   if (alt) return doc;
-  return drawSnap(nearestTarget(snapTargets(run), doc, RADIUS), snapCurves(run), doc, RADIUS) || doc;
+  return drawSnap(nearestTarget(snapTargets(run, { guides }), doc, RADIUS), snapCurves(run, { guides }), doc, RADIUS) || doc;
 }
 /** Lo que escribe la herramienta kind con esos clics, con el cursor en at (por defecto, al final). */
-function draw(code, kind, clicks, { at = code.length, construction = false } = {}) {
+function draw(code, kind, clicks, { at = code.length, construction = false, guides = false } = {}) {
   const run = execute(code);
-  const pts = clicks.map(([x, y, alt]) => click(run, x, y, alt));
+  const pts = clicks.map(([x, y, alt]) => click(run, x, y, alt, guides));
   const bind = drawBinder(run, at);
   const r = drawCode(kind, pts, { code, construction, nameOf: (p, o) => bind.point(p, o), name: bind.name });
   if (bind.empty) return { code: applyEdits(code, insertStatement(run.ast, code, at, r.code)), keeps: [] };
@@ -101,6 +101,15 @@ describe('dibujar sobre la geometría', () => {
     ]);
     expect(keeps).toEqual([]);
     expect(code).toContain('begin([40, 50]);');
+  });
+
+  it('en un cruce de las entradas de una booleana, usa intersectionPoint', () => {
+    const { code } = draw('const r1 = rect([0, 0], 100, 60);\nconst r2 = rect([50, 30], 100, 60);\nconst u = union(r1, r2);\n', 'line', [
+      [101, 31],
+      [200, 200],
+    ], { guides: true });
+    expect(code).toContain('begin(intersectionPoint(r1.sides[1], r2.sides[0]));\nlineTo([200, 200]);');
+    expect(execute(code).error).toBeNull();
   });
 
   it('en Construcción, el punto del lado se reutiliza en los segmentos', () => {
