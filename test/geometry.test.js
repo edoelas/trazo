@@ -77,6 +77,25 @@ describe('geometría: construcciones', () => {
     expect(d).toBeCloseTo(10, 6);
   });
 
+  it('intersectionPoint(e1, e2, i): el corte i es siempre el mismo', () => {
+    const r = exec(`
+      const c = circle([0, 0], 10);
+      const seg = line([-20, 0], [5, 0], { construction: true });
+      console.log(JSON.stringify([intersectionPoint(seg, c, 0)?.x, intersectionPoint(seg, c, 1), intersectionPoint(seg, c)?.x]));
+      const s2 = line([0, 0], [20, 0], { construction: true });
+      console.log(JSON.stringify([intersectionPoint(s2, c, 0), intersectionPoint(s2, c, 1)?.x, intersectionPoint(s2, c)?.x]));
+      const k2 = circle([30, 0], 5);
+      console.log(JSON.stringify([intersectionPoint(c, k2, 0), intersectionPoint(c, k2, 1)]));`);
+    expect(r.error).toBeNull();
+    // el segmento de -20 a 5 solo pasa por el corte de la izquierda: el 1 (x = 10) no existe
+    expect(r.logs[0].text).toBe('"[-10,null,-10]"');
+    // de 0 a 20: el 0 (x = -10) cae fuera y da null; sin i, el primero que haya
+    expect(r.logs[1].text).toBe('"[null,10,10]"');
+    expect(r.logs[2].text).toBe('"[null,null]"');
+    expect(exec('intersectionPoint(lineThrough([0, 0], [1, 0]), lineThrough([0, 0], [0, 1]), 1);').error.message).toMatch(/dos rectas solo se cortan en un punto/);
+    expect(exec('intersectionPoint(lineThrough([0, 0], [1, 0]), circle([0, 0], 5), 2);').error.message).toMatch(/i es 0 o 1/);
+  });
+
   it('circunferencia por tres puntos y mediatriz', () => {
     const r = exec(`
       const k = circleThrough([0, 0], [10, 0], [0, 10]);

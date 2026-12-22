@@ -197,6 +197,13 @@ const q = intersectionPoint(parallel(base, p), perpendicular(base, b));
 polygon([a, b, q, p]);          // trapecio rectángulo, siempre
 ```
 
+- **Cortes.** `intersectionPoints(e1, e2)` da la lista (0, 1 o 2) e
+  `intersectionPoint(e1, e2)`, el primero o `null`. Con una circunferencia
+  hay dos cortes posibles: `intersectionPoint(lado, k, 1)` elige uno y es
+  siempre el mismo (se cuenta sobre la recta y la circunferencia enteras); si
+  sale del segmento da `null`, nunca el otro. Así una restricción sobre un
+  corte no salta a otro sin avisar.
+
 - **Las rectas no se pintan.** Las rectas infinitas (`lineThrough`, `ray`,
   `parallel`, `perpendicular`, `bisector`, `offset`, `angledLine`,
   `guideX`/`guideY`) son siempre geometría de construcción: quedan en la

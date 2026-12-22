@@ -243,15 +243,25 @@ function intersectionPoints(e1, e2) {
 }
 
 /**
- * Primer punto de corte entre dos entidades, o null si no se cortan.
- * Con circunferencias puede haber dos: usa intersectionPoints() para elegir.
+ * Punto de corte entre dos entidades, o null si no se cortan. Sin i, el
+ * primero que haya. Con una circunferencia hay dos cortes posibles: i (0 o 1)
+ * elige uno y es siempre el mismo (se cuenta sobre la recta y la circunferencia
+ * enteras), así que si ese corte sale del segmento da null, nunca el otro.
  * @param {LineLike | Circle} e1
  * @param {LineLike | Circle} e2
+ * @param {number} [i] cuál de los dos cortes (0 o 1)
  * @returns {Point | null}
  */
-function intersectionPoint(e1, e2) {
-  const ps = _cortes(e1, e2, 'intersectionPoint');
-  return ps.length ? point(ps[0].x, ps[0].y) : null;
+function intersectionPoint(e1, e2, i) {
+  if (i === undefined) {
+    const ps = _cortes(e1, e2, 'intersectionPoint');
+    return ps.length ? point(ps[0].x, ps[0].y) : null;
+  }
+  if (i !== 0 && i !== 1) throw new Error(`intersectionPoint(): i es 0 o 1 (recibido: ${i})`);
+  const ps = _cortes(e1, e2, 'intersectionPoint', true);
+  if (ps.length === 1 && i === 1) throw new Error('intersectionPoint(): dos rectas solo se cortan en un punto; usa i = 0');
+  const p = ps[i];
+  return p ? point(p.x, p.y) : null;
 }
 
 /**
@@ -289,29 +299,31 @@ function _dentro(kind, t) {
   return true;
 }
 
-function _cortes(e1, e2, fn) {
+// todos: con un sitio fijo para cada corte (null si no lo hay o cae fuera del tramo),
+// para que intersectionPoint(e1, e2, i) no salte al otro
+function _cortes(e1, e2, fn, todos = false) {
   const A = _entidad(e1, fn, 'e1');
   const B = _entidad(e2, fn, 'e2');
   if (A.kind !== 'circle' && B.kind !== 'circle') {
     const den = A.dx * B.dy - A.dy * B.dx;
-    if (Math.abs(den) < 1e-12) return [];
+    if (Math.abs(den) < 1e-12) return todos ? [null] : [];
     const wx = B.a.x - A.a.x;
     const wy = B.a.y - A.a.y;
     const t = (wx * B.dy - wy * B.dx) / den;
     const u = (wx * A.dy - wy * A.dx) / den;
-    if (!_dentro(A.kind, t) || !_dentro(B.kind, u)) return [];
+    if (!_dentro(A.kind, t) || !_dentro(B.kind, u)) return todos ? [null] : [];
     return [{ x: A.a.x + t * A.dx, y: A.a.y + t * A.dy }];
   }
   if (A.kind === 'circle' && B.kind === 'circle') {
     const dx = B.c.x - A.c.x;
     const dy = B.c.y - A.c.y;
     const d = Math.hypot(dx, dy);
-    if (d < 1e-12 || d > A.r + B.r + 1e-9 || d < Math.abs(A.r - B.r) - 1e-9) return [];
+    if (d < 1e-12 || d > A.r + B.r + 1e-9 || d < Math.abs(A.r - B.r) - 1e-9) return todos ? [null, null] : [];
     const a = (A.r * A.r - B.r * B.r + d * d) / (2 * d);
     const h = Math.sqrt(Math.max(0, A.r * A.r - a * a));
     const mx = A.c.x + (a * dx) / d;
     const my = A.c.y + (a * dy) / d;
-    if (h < 1e-9) return [{ x: mx, y: my }];
+    if (h < 1e-9) return todos ? [{ x: mx, y: my }, { x: mx, y: my }] : [{ x: mx, y: my }];
     return [
       { x: mx - (h * dy) / d, y: my + (h * dx) / d },
       { x: mx + (h * dy) / d, y: my - (h * dx) / d },
@@ -326,8 +338,9 @@ function _cortes(e1, e2, fn) {
   const b = 2 * (fx * L.dx + fy * L.dy);
   const c = fx * fx + fy * fy - C.r * C.r;
   const disc = b * b - 4 * a * c;
-  if (disc < -1e-9) return [];
+  if (disc < -1e-9) return todos ? [null, null] : [];
   const s = Math.sqrt(Math.max(0, disc));
+  if (todos) return [(-b - s) / (2 * a), (-b + s) / (2 * a)].map((t) => (_dentro(L.kind, t) ? { x: L.a.x + t * L.dx, y: L.a.y + t * L.dy } : null));
   const ts = s < 1e-12 ? [-b / (2 * a)] : [(-b - s) / (2 * a), (-b + s) / (2 * a)];
   return ts.filter((t) => _dentro(L.kind, t)).map((t) => ({ x: L.a.x + t * L.dx, y: L.a.y + t * L.dy }));
 }
