@@ -7,6 +7,7 @@ import TsWorker from 'monaco-editor/language/typescript/ts.worker?worker';
 import { API_DTS } from './api.d.js';
 import { parseColor, formatColor } from './color.js';
 import { mergeInserts } from './core/edits.js';
+import { readPalette, editorTheme } from './palette.js';
 
 self.MonacoEnvironment = {
   getWorker(_id, label) {
@@ -66,95 +67,21 @@ export function setTyping(editor, on) {
   return input;
 }
 
-// Temas del editor a juego con la interfaz: papel crema y tinta (claro) y su
-// versión de noche (oscuro). Los de alto contraste son los de Monaco.
+// Temas del editor a juego con la interfaz: se hacen con la paleta del tema
+// activo (palette.js), así el editor no lleva colores propios. Los de alto
+// contraste son los de Monaco.
 const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-monaco.editor.defineTheme('trazo-light', {
-  base: 'vs',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: 'b5543c' },
-    { token: 'string', foreground: '5f8a4e' },
-    { token: 'number', foreground: 'a8741a' },
-    { token: 'comment', foreground: '9e978b', fontStyle: 'italic' },
-    { token: 'identifier', foreground: '2f2b27' },
-    { token: 'type.identifier', foreground: '3f6a99' },
-    { token: 'delimiter', foreground: '6e685f' },
-    { token: 'regexp', foreground: 'c2569b' },
-  ],
-  colors: {
-    'editor.background': '#faf9f6',
-    'editor.foreground': '#2f2b27',
-    'editor.lineHighlightBackground': '#f1eee5',
-    'editor.lineHighlightBorder': '#00000000',
-    'editor.selectionBackground': '#efd88999',
-    'editor.inactiveSelectionBackground': '#efd88955',
-    'editorCursor.foreground': '#2f2b27',
-    'editorLineNumber.foreground': '#bdb7ab',
-    'editorLineNumber.activeForeground': '#6e685f',
-    'editorIndentGuide.background1': '#e9e6df',
-    'editorWidget.background': '#f0eee8',
-    'editorWidget.border': '#2f2b27',
-    'editorSuggestWidget.background': '#faf9f6',
-    'editorSuggestWidget.border': '#2f2b27',
-    // la sugerencia elegida, como lo elegido en las listas (--key-down): gris, con el texto normal
-    'editorSuggestWidget.selectedBackground': '#e3ded3',
-    'editorSuggestWidget.selectedForeground': '#2f2b27',
-    'editorSuggestWidget.highlightForeground': '#3d6690',
-    'editorSuggestWidget.focusHighlightForeground': '#3d6690',
-    'list.activeSelectionBackground': '#e3ded3',
-    'list.activeSelectionForeground': '#2f2b27',
-    'list.hoverBackground': '#eceae4',
-    'editorHoverWidget.background': '#faf9f6',
-    'editorHoverWidget.border': '#2f2b27',
-    'scrollbarSlider.background': '#aaa49866',
-    'scrollbarSlider.hoverBackground': '#aaa49899',
-  },
-});
-monaco.editor.defineTheme('trazo-dark', {
-  base: 'vs-dark',
-  inherit: true,
-  rules: [
-    { token: 'keyword', foreground: 'e8977c' },
-    { token: 'string', foreground: 'a9c98f' },
-    { token: 'number', foreground: 'f0c24b' },
-    { token: 'comment', foreground: '857f75', fontStyle: 'italic' },
-    { token: 'identifier', foreground: 'ece7de' },
-    { token: 'type.identifier', foreground: '8fb3dc' },
-    { token: 'delimiter', foreground: 'a39d93' },
-    { token: 'regexp', foreground: 'e47cc0' },
-  ],
-  colors: {
-    'editor.background': '#282522',
-    'editor.foreground': '#ece7de',
-    'editor.lineHighlightBackground': '#322e2a',
-    'editor.lineHighlightBorder': '#00000000',
-    'editor.selectionBackground': '#c9ad5555',
-    'editorCursor.foreground': '#f0c24b',
-    'editorLineNumber.foreground': '#5c564e',
-    'editorLineNumber.activeForeground': '#a39d93',
-    'editorIndentGuide.background1': '#37332f',
-    'editorWidget.background': '#302d29',
-    'editorWidget.border': '#0c0b0a',
-    'editorSuggestWidget.background': '#282522',
-    // la elegida, en gris (el de pulsado del oscuro apenas se distingue del fondo)
-    'editorSuggestWidget.selectedBackground': '#433e38',
-    'editorSuggestWidget.selectedForeground': '#ece7de',
-    'editorSuggestWidget.highlightForeground': '#8fb2d8',
-    'editorSuggestWidget.focusHighlightForeground': '#8fb2d8',
-    'list.activeSelectionBackground': '#433e38',
-    'list.activeSelectionForeground': '#ece7de',
-    'list.hoverBackground': '#37332f',
-    'editorHoverWidget.background': '#282522',
-    'scrollbarSlider.background': '#5c564e66',
-  },
-});
+function trazoTheme(palette) {
+  const name = palette.dark ? 'trazo-dark' : 'trazo-light';
+  monaco.editor.defineTheme(name, editorTheme(palette));
+  return name;
+}
 
 export function createEditor(container, value) {
   const editor = monaco.editor.create(container, {
     value,
     language: 'javascript',
-    theme: 'trazo-light',
+    theme: trazoTheme(readPalette()),
     fontFamily: MONO,
     automaticLayout: true,
     minimap: { enabled: false },
@@ -186,8 +113,8 @@ export function useLF(model) {
 }
 
 /** Tema y tamaño de letra del editor según los ajustes de apariencia. */
-export function setEditorAppearance(editor, { dark, contrast, large }) {
-  monaco.editor.setTheme(contrast ? (dark ? 'hc-black' : 'hc-light') : dark ? 'trazo-dark' : 'trazo-light');
+export function setEditorAppearance(editor, { dark, contrast, large, palette }) {
+  monaco.editor.setTheme(contrast ? (dark ? 'hc-black' : 'hc-light') : trazoTheme(palette));
   editor.updateOptions({ fontSize: large ? 18 : 14, lineHeight: large ? 27 : 0 });
 }
 

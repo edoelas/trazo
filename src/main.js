@@ -27,6 +27,7 @@ import { StylePop } from './style-pop.js';
 import { snapTargets } from './core/snap.js';
 import { DocStore, fileName, ago } from './docs.js';
 import { shareUrl, readShareHash } from './share.js';
+import { readPalette, viewerTheme, alpha } from './palette.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -68,6 +69,7 @@ let currentDoc = docs.init(EXAMPLE);
 
 // ---- estado -------------------------------------------------------------------
 
+let palette = readPalette(); // colores del tema activo (palette.js)
 let lastRun = null; // última ejecución con código analizable
 // por qué no se puede editar desde el visor ahora (null: se puede): un error de
 // sintaxis, o una ejecución que no terminó (se ve la imagen anterior, que ya no
@@ -126,7 +128,7 @@ function markSolved(run) {
           inlineClassName: 'solved-literal',
           after: { content: `→ ${m.text}`, inlineClassName: 'solved-after' },
           // también en la barra de desplazamiento, para verlas en un código largo
-          overviewRuler: { color: 'rgba(255, 107, 107, 0.8)', position: monaco.editor.OverviewRulerLane.Right },
+          overviewRuler: { color: alpha(palette.error, 0.8), position: monaco.editor.OverviewRulerLane.Right },
         },
       };
     }),
@@ -1212,31 +1214,10 @@ function applyAppearance() {
   else delete root.dataset.contrast;
   if (settings.large) root.dataset.size = 'large';
   else delete root.dataset.size;
-  setEditorAppearance(editor, { dark, contrast: settings.contrast, large: settings.large });
-  // colores del visor a partir de las variables CSS del tema
-  const cs = getComputedStyle(root);
-  const v = (n) => cs.getPropertyValue(`--v-${n}`).trim();
-  viewer.setTheme({
-    bg: v('bg'),
-    docBorder: v('doc-border'),
-    gridMinor: v('grid-minor'),
-    gridMajor: v('grid-major'),
-    gridAxis: v('grid-axis'),
-    accent: v('accent'),
-    accentDark: v('accent-dark'),
-    highlight: v('highlight'),
-    handleFill: v('handle'),
-    disabled: v('disabled'),
-    labelHalo: v('halo'),
-    ruler: v('ruler'),
-    rulerFg: v('ruler-fg'),
-    rulerLine: v('ruler-line'),
-    guideLine: v('guide-line'),
-    dim: v('dim'),
-    overflow: cs.getPropertyValue('--error').trim(),
-    line: Number(v('line')) || 1,
-    ui: settings.large ? 1.5 : 1,
-  });
+  // una sola paleta: el editor y el visor leen las variables CSS del tema
+  palette = readPalette(root);
+  setEditorAppearance(editor, { dark, contrast: settings.contrast, large: settings.large, palette });
+  viewer.setTheme(viewerTheme(palette, settings.large ? 1.5 : 1));
 }
 systemDark.addEventListener('change', () => settings.theme === 'system' && applyAppearance());
 

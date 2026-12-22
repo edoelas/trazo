@@ -480,7 +480,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   para todas (no deja elegir), un tamaño fijo en unidades del documento y,
   como ajuste manual, un tamaño absoluto (dejaría de adaptarse al dibujo).
 - **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
-  colocan sin taparse entre sí. En el visor son azules (`--v-dim`), un azul
+  colocan sin taparse entre sí. En el visor son azules (`--dim`), un azul
   más vivo que el de la selección; antes eran coral, el color del logo.
 - El visor solo escribe restricciones en el nivel superior del programa. Las
   que están en bucles y funciones se resuelven, pero se editan en el código.
@@ -629,6 +629,26 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   mucho detalle para poco), una caja en relieve con botones dentro (un botón
   dentro de otro no tiene sentido físico), cada botón suelto (demasiado
   ruido) y botones de colores (amarillo, coral, verde) que distraen.
+- **Una sola paleta, pequeña.** [Vigente] Los colores son variables CSS de
+  `src/style.css` (un bloque por tema: claro, oscuro y los dos de alto
+  contraste), y nada más los define: el visor (canvas) y el editor (Monaco)
+  los leen de ahí con `src/palette.js`, sin colores propios escritos a mano.
+  Son 11 neutros (`--bg`, `--panel`, `--panel-2`, `--field`, `--hover`,
+  `--sel`, `--line`, `--zone`, `--edge`, `--muted`, `--text`, y `--ink` para
+  el marco de lo que flota, que en claro es el del texto) y 8 acentos, cada
+  uno con un papel: `--accent` (foco, enlaces, selección y tiradores del
+  visor, rejilla, nombres de la API), `--accent-dark` (contorno de los
+  tiradores, puntos definidos del todo), `--dim` (cotas y marcas de
+  restricción), `--mark` (lo que se está creando en el código), `--warn`
+  (avisos y resaltado del visor), `--error`, `--logo` (solo la o del logo) y
+  `--guide` (líneas guía). El coloreado del código reutiliza los acentos y
+  solo tiene dos propios (`--syn-kw`, `--syn-str`). Un color nuevo tiene
+  que ser uno de estos o justificar un papel que ninguno cubre; las pruebas
+  (`test/palette.test.js`) fallan si un tema no los define todos, si se usa
+  una variable que no existe o si aparece un color escrito a mano fuera de
+  los temas. Descartado: la paleta anterior, de unos 38 colores, con grises
+  casi iguales (fondo de botón y de campo, tres bordes), alias duplicados
+  y el editor y el visor con sus propias copias.
 - **Inventario de componentes** en [COMPONENTES.md](COMPONENTES.md): todos
   los tipos de elemento de la interfaz, en qué se desvían del lenguaje de
   arriba y la biblioteca de componentes a la que deben ir. Un elemento nuevo

@@ -13,7 +13,11 @@ Referencia de comparación (lenguaje acordado, `docs/DISENO.md:519-547`): botone
 borde fino `--edge`, fondo `--field` y foco con borde `--accent`; sin sombras ni degradados (salvo, por decidir,
 `--shadow` en lo que flota); botones neutros, sin acentos de color. DISENO.md todavía reserva el **amarillo para
 lo seleccionado en listas y opciones** (`docs/DISENO.md:526`). Eso choca con las botoneras, que marcan lo
-elegido con `--key-down`. Hay que decidirlo (ver §16).
+elegido con `--sel`. Hay que decidirlo (ver §16).
+
+Paleta: 11 neutros y 8 acentos, en las variables de los temas de `src/style.css` (ver DISENO §7, «Una sola paleta,
+pequeña»). Las referencias de línea de este inventario son anteriores a la paleta nueva; los nombres de variable sí
+están al día.
 
 Líneas entre zonas (paneles, cabeceras, barras, pestañas y separadores): `--zone-w` (1 px) en `--zone`, un gris
 suave; en alto contraste, la tinta a 2 px. La tinta (`--ink`, `--strong-w`) queda para el marco de lo que flota.
@@ -32,8 +36,8 @@ Nota previa: el comentario de cabecera de `style.css:5-8` sigue diciendo «tecla
 | Cabecera del espacio de trabajo | `#doc-new-group`, `#work-mode` (`index.html:31,33-37`) | `calc(var(--wh-h) - 2px)` = 24 px (`style.css:2671-2673`); iconos a 16 px fijos (`2674-2677`) |
 | Opciones de Detalles | `.tb-group.insp-seg` ← `inspector.js:541-543` (discontinua), `555-557` (extremos, esquinas, posición) | `26px` (`style.css:2172-2174`); svg 18×18 y 20×10 (`2178-2185`) |
 
-CSS: `style.css:391-473` (bloque con borde `1px var(--key-side)`, `--r-key`, fondo `--key`). Botones cuadrados en
-`406-420`. Hover `--key-hover` (`426-431`). Pulsado, puesto o elegido `--key-down` (`432-439`). Desactivado con
+CSS: `style.css:391-473` (bloque con borde `1px var(--edge)`, `--r-key`, fondo `--field`). Botones cuadrados en
+`406-420`. Hover `--hover` (`426-431`). Pulsado, puesto o elegido `--sel` (`432-439`). Desactivado con
 opacidad 0.4 en los hijos y `cursor: not-allowed` (`443-449`). Foco con contorno hacia dentro (`450-453`).
 Tecla partida `.tb-split`/`.tb-more` en `421-425` y `454-469`.
 
@@ -55,7 +59,7 @@ Base global `button, select` (`style.css:262-270`): fondo `--panel`, borde `--ed
 | Icono suelto | `.icon-btn` `353-381` | `index.html:41` (#kbd-toggle), `296` (cerrar diálogo) | `--btn`, transparente, `--r`; pulsado **amarillo + sombra interior** `370-381` | La regla de pulsado solo afecta a `#kbd-toggle`, que la sobrescribe (`1557`). **Código muerto.** |
 | Icono pequeño de cabecera | `.icon-btn.small` `812-819` **y** `.pane-actions .icon-btn.small` `644-647` | `index.html:65,75,85,86,186,187,210,271` | 24 px (`--btn - 8px`) e icono `--ico-size - 4px` | Definido dos veces con tamaños distintos: 26 y 24 px. La primera regla no se aplica nunca (todos están en `.pane-actions`). |
 | Botón de texto con canto | base `button` | `#draw-undo`, `#draw-cancel`, `#draw-finish` (`index.html:49-51`); botones de `#cons-bar` (`main.js:2806`); `.text-btn` (`index.html:229`); «Quitar restricción» (`inspector.js:279`); `select` (`index.html:243,256`) | canto grueso, `--r` 6 px, `3px 10px`; táctil `8px 12px` (`1672-1675`) | **Se desvía**: tiene el canto descartado. |
-| Principal (coral) | `#draw-bar button.primary, #style-pop .sp-insert` `1448-1454` | `index.html:51`, `style-pop.js:116` | `--primary`, `--primary-edge`, **color literal `#2b1d16`**, 600 | **Se desvía**: color de acento y literal. Hay que decidir si se conserva un «principal». |
+| Principal (coral) | `#draw-bar button.primary, #style-pop .sp-insert` `1448-1454` | `index.html:51`, `style-pop.js:116` | `--logo`, `--primary-edge`, **color literal `#2b1d16`**, 600 | **Se desvía**: color de acento y literal. Hay que decidir si se conserva un «principal». |
 | Desactivado (texto) | `#draw-bar button:disabled` `1455-1458` (0.45), `.text-btn:disabled` `1684-1687` (0.5) | | opacidades distintas, `cursor: default` | La botonera usa 0.4 y `not-allowed`. |
 | Acción en la barra de estado | `.hint-act` `2718-2730` | `main.js:1066-1073` | `0 6px`, borde `currentColor`, radio **4px literal** | Se desvía (radio, borde `currentColor`). Candidato a botón secundario pequeño. |
 | Enlace | `.insp-link` `1918-1929`; `.insp-sec-link` `1989-2005`; `.insp-jump` `1812-1818`; `.log a` `777-781` | `inspector.js:39,219,294`; `main.js:1101` | color `--accent`, subrayado al pasar el ratón; `.log a` en `--muted` y siempre subrayado | `.insp-link` e `.insp-sec-link` repiten 8 propiedades. |
@@ -76,7 +80,7 @@ y `.hint-act` reciben fondo `--hover` al pasar el ratón, aunque no lo declaren.
 
 | Tipo | CSS | Generado | Propiedades | Encaje |
 |---|---|---|---|---|
-| Dibujos | `#doc-tabs` `2557-2577`, `.doc-tab` `2578-2669`, `.dt-input` `2632-2641` | `renderTabs()` `main.js:1920-1937` | borde `1px var(--key-side)` (literal), radio `--r-key` arriba, fondo `--panel-2`, 0.95em; abierta con borde `--zone-w var(--zone)`, fondo `--panel`, 600; hueco de 2 px; la línea de abajo se pinta con **`linear-gradient`** (`2570`) | Cumple lo acordado. El degradado es un truco técnico (no se ve como degradado). Usa `--wh-h: 26px` literal. |
+| Dibujos | `#doc-tabs` `2557-2577`, `.doc-tab` `2578-2669`, `.dt-input` `2632-2641` | `renderTabs()` `main.js:1920-1937` | borde `1px var(--edge)` (literal), radio `--r-key` arriba, fondo `--panel-2`, 0.95em; abierta con borde `--zone-w var(--zone)`, fondo `--panel`, 600; hueco de 2 px; la línea de abajo se pinta con **`linear-gradient`** (`2570`) | Cumple lo acordado. El degradado es un truco técnico (no se ve como degradado). Usa `--wh-h: 26px` literal. |
 | Móvil | `#mobile-tabs` `1462-1464`, `1595-1629` | `index.html:280-284` | sin borde; elegida **amarillo + sombra interior de 3 px de tinta** `1615-1619`; 0.85em; punto de aviso de 8 px `1620-1629` | **Se desvía**: amarillo y sombra interior. No se parece a las pestañas de dibujos. |
 | Leyenda de Ajustes | `.seg` (es un segmentado, §7) | | | |
 
@@ -86,7 +90,7 @@ y `.hint-act` reciben fondo `--hover` al pasar el ratón, aunque no lo declaren.
   fondo `--panel-2`. Se usa en `index.html:29,61,71,81,182,207,267`. `#work-head` la redefine en tres bloques
   separados (`2532-2536`, `2552-2556`, `2671-2673`).
 - `.pane-title` `606-621`: 0.8em, 600, `letter-spacing: .16em`, mayúsculas. El marcador `::before` es un cuadrado de
-  9×9 px con borde `--mid-w`, radio 2 px y color `--mark` (`#tree-pane → --on-bg`, `#details → --ok`, `622-627`).
+  9×9 px con borde `--mid-w`, radio 2 px y color `--mark` (`#tree-pane → --mark`, `#details → --accent`, `622-627`).
   Quick-help, referencia, ajustes y consola no tienen `--mark` y salen en `--panel`.
 - `.pane-info` `628-638` (en `#work-head` a **12px** literal, `2537-2545`), `.pane-actions` `639-647`.
 - `.pane-tools` `981-998` (franja del buscador), `.pane-body` `999-1029`, `.pane-note` `1006-1009`.
@@ -133,8 +137,8 @@ filas de Estilo (`.insp-srow`) y las de Geometría (`.insp-row`) están en el mi
 
 | Control | CSS | Generado | Elegido | Encaje |
 |---|---|---|---|---|
-| `.insp-seg` (Detalles) | `.tb-group` + `2175-2185` | `inspector.js:541-557` | `--key-down` | ✔ |
-| `#work-mode` | `.tb-group` | `index.html:33-37` | `--key-down` (aria-checked) | ✔ |
+| `.insp-seg` (Detalles) | `.tb-group` + `2175-2185` | `inspector.js:541-557` | `--sel` | ✔ |
+| `#work-mode` | `.tb-group` | `index.html:33-37` | `--sel` (aria-checked) | ✔ |
 | `#style-pop .sp-seg` / `.sp-presets` / `.sp-opt` | `2426-2472` | `style-pop.js:105-107,126-130` | **amarillo + borde de tinta**; botones con icono y texto de 11 px | ✘ Repite las mismas opciones de Detalles (mismos datos de `stroke-options.js`) con otro marcado y otro CSS. |
 | `.seg` (Tema, en Ajustes) | `1378-1397` | `index.html:217-221` | **amarillo + borde de tinta**; etiquetas con radio nativo, radio 6 px | ✘ Debería ser `.tb-group` con botones de texto (necesita una variante de ancho automático). |
 | Menú de variantes (radio) | `.vm-item[aria-checked]` `2296-2298` | `main.js:1685-1690` | amarillo | Elemento de menú (§10). |
@@ -190,7 +194,7 @@ Son tres implementaciones del mismo elemento de menú (columna o fila, icono, t�
   `dialog`, `#preview-bar`, `#draw-bar` y `#cons-bar`.
 - `#style-pop` `2329-2522`: 340 px, `8px 10px 10px`. Usa tamaños en **px fijos (11/12)** en `.sp-where`, `.sp-l`,
   `.sp-check`, `.sp-opt`, `.sp-help`, `code` y `.sp-code`, que no crecen con «Texto grande». Campos propios
-  (`.sp-num`, `.sp-text`, `.sp-color`). Vista previa `.sp-preview` (radio 4 px, fondo `--v-bg`). Hay una regla vacía
+  (`.sp-num`, `.sp-text`, `.sp-color`). Vista previa `.sp-preview` (radio 4 px, fondo `--bg`). Hay una regla vacía
   `#style-pop .sp-text {}` (`2421-2422`) y otra redundante, `.sp-row.sp-top` (`2387-2389`).
 - `dialog` `1321-1329` + `#export-dialog` (`index.html:293-300`, con un **estilo en línea** de cuadros `#ddd/#fff`).
   Fondo de detrás con un **literal** `rgb(59 48 42 / .45)`.
@@ -268,7 +272,7 @@ Grosores sueltos: 1px (×5 literales), 1.5px (chevrons y foco del árbol), 2px (
 | Colores literales fuera de los temas | 4 en CSS + 1 en HTML | `#2b1d16` `1452`; `rgb(0 0 0/.18)` `373`; `rgb(59 48 42/.45)` `1328`; `rgb(0 0 0/.25)` `1554`; `#ddd/#fff` `index.html:299` |
 | Sombras | 6 usos | `--shadow` `489,517` (acordado por decidir); interior amarilla `373` (muerta); `inset 3px 0 0 --ink` `872`; `inset 0 0 0 1.5px --accent` `875`; FAB `1554`; `inset 0 3px 0 --ink` `1618` |
 | Canto grueso | 3 | base `button,select` `266`; `kbd` `1023`; `.vm-key` `2313` |
-| Amarillo `--on-bg` como «elegido» | 7 | `.icon-btn[aria-pressed]` `371`, `.tr-row.sel` `870`, `.seg` `1394`, `#kbd-toggle` `1558`, `#mobile-tabs` `1617`, `.vm-item` `2297`, `.sp-opt` `2460` (además del marcador `623` y Monaco `1283,1286`, que tienen otro sentido) |
+| Amarillo `--mark` como «elegido» | 7 | `.icon-btn[aria-pressed]` `371`, `.tr-row.sel` `870`, `.seg` `1394`, `#kbd-toggle` `1558`, `#mobile-tabs` `1617`, `.vm-item` `2297`, `.sp-opt` `2460` (además del marcador `623` y Monaco `1283,1286`, que tienen otro sentido) |
 | Opacidad de desactivado o apagado | 9 | 0.35, 0.4, 0.45 (×2), 0.5 (×4), 0.55, 0.6, 0.7, 0.75 |
 | z-index | 6 | 1, 5, 6, 20, 60, 1000, todos literales |
 | Tamaños de icono | 10 | §15 |
@@ -385,15 +389,15 @@ Principios: un componente = una clase base con sus estados y modificadores. Las 
 
 | Componente | Clase propuesta | Modificadores | Estados | Variables |
 |---|---|---|---|---|
-| Botonera | `.tb-group` (ya existe) | `--key-size`; `.tb-group.text` (botones de ancho automático con texto, para Tema y para `#draw-bar`/`#cons-bar`); vertical | hover `--key-hover`; pulsado/puesto/elegido `--key-down`; desactivado `--dim`; foco hacia dentro | `--key*`, `--border-w`, `--r` |
-| Botón | `.btn` (sustituye a la base global `button` con canto) | `.btn-ghost` (sin borde: `.icon-btn`, `.dt-close`, `.sp-close`, `.insp-lock`), `.btn-sm` (alto `--ctl-h`: `.hint-act`, «Quitar restricción», `.text-btn`), `.btn-icon` (cuadrado), `.btn-danger` (texto `--error`) y, si se decide, `.btn-primary` | hover `--hover` explícito; activo `--key-down`; desactivado `--dim`; foco común | `--edge`, `--panel`, `--r-chip` / `--r` |
+| Botonera | `.tb-group` (ya existe) | `--key-size`; `.tb-group.text` (botones de ancho automático con texto, para Tema y para `#draw-bar`/`#cons-bar`); vertical | hover `--hover`; pulsado/puesto/elegido `--sel`; desactivado `--dim`; foco hacia dentro | `--field*`, `--border-w`, `--r` |
+| Botón | `.btn` (sustituye a la base global `button` con canto) | `.btn-ghost` (sin borde: `.icon-btn`, `.dt-close`, `.sp-close`, `.insp-lock`), `.btn-sm` (alto `--ctl-h`: `.hint-act`, «Quitar restricción», `.text-btn`), `.btn-icon` (cuadrado), `.btn-danger` (texto `--error`) y, si se decide, `.btn-primary` | hover `--hover` explícito; activo `--sel`; desactivado `--dim`; foco común | `--edge`, `--panel`, `--r-chip` / `--r` |
 | Enlace | `.link` | `.link-muted` (consola) | hover subrayado; nunca con fondo | `--accent` |
 | Campo | `.field` (o la base `input` actual, sin re-declaraciones) | `.field-num` (arrastrable, `.insp-numf`), `.field-sm` (alto `--ctl-h`), `.field-color`, `.field-search` | foco con borde `--accent` (también en el buscador); `:invalid` siempre `--warn`; desactivado | `--field`, `--edge`, `--r-chip` |
 | Fila | `.row` (rejilla etiqueta–valor, la de `.insp-row`) | `.row-full`, `.row-ro`, `.row-locked`, `.row-check`; ancho de etiqueta con `--label-w` (Estilo, ventanita y Ajustes usan la misma) | — | `--ctl-h`, `--label-w` |
 | Sección | `.sec` + `.sec-title` (tipografía de `.insp-sec-t`) | `.sec-fold` (plegable, con `.chev`), `.sec-sub` (Vértices) | abierta/cerrada | `--fs-sm`, `--muted`, `--line` |
 | Flecha de plegar | `.chev` (una sola implementación) | `.open` | — | — |
 | Cabecera | `.pane-head` (ya existe) + `.pane-title` | `.head-float` (ventanita y diálogo, sin marcador) | — | `--head-h` |
-| Pestañas | `.tab` (la actual `.doc-tab`) | `.tabs-bottom` (móvil: el mismo lenguaje, abierta con borde de tinta y unida a lo de arriba, sin amarillo) | abierta, hover, foco | `--key-side`, `--ink`, `--r` |
+| Pestañas | `.tab` (la actual `.doc-tab`) | `.tabs-bottom` (móvil: el mismo lenguaje, abierta con borde de tinta y unida a lo de arriba, sin amarillo) | abierta, hover, foco | `--edge`, `--ink`, `--r` |
 | Chip | `.chip` | `.chip-btn` (pulsable: `.insp-scope`), `.chip-accent`, `.chip-warn` | hover y expandido | `--edge`, `--r-chip`, `--fs-sm` |
 | Tecla | `kbd.key` (un solo estilo para el tooltip, la ayuda y los menús) | `.key-inverse` (tooltip) | — | — |
 | Aviso | `.note` | `[data-kind=info|warn|error]`, `.note-plain` (texto apagado sin caja: `.pane-note`, `.ref-note`, `.help-tip`) | — | `--panel-2`, `--muted`, `--warn` |
@@ -403,10 +407,10 @@ Principios: un componente = una clase base con sus estados y modificadores. Las 
 | Separador | `.splitter` (ya existe), `hr.sep` (`.insp-sep` + `.menu-sep`) | — | — | `--line`, `--border-w` |
 
 Decisiones que condicionan la biblioteca:
-1. **Selección en listas y menús**: decidido, `--key-down`, como un botón pulsado (árbol, menú de variantes, Tema,
-   ventanita de estilo, pestañas del móvil, botón del teclado). El amarillo (`--on-bg`) queda solo para lo que se
+1. **Selección en listas y menús**: decidido, `--sel`, como un botón pulsado (árbol, menú de variantes, Tema,
+   ventanita de estilo, pestañas del móvil, botón del teclado). El amarillo (`--mark`) queda solo para lo que se
    está creando en el código y la marca del panel Escena.
-2. **Botón principal**: decidido, neutro. `--primary` queda solo para la o del logo.
+2. **Botón principal**: decidido, neutro. `--logo` queda solo para la o del logo.
 3. **Sombra dura de lo que flota**: decidido, fuera (también la del tooltip y la del botón del teclado en el móvil).
    Lo que flota se distingue por el marco de tinta.
 4. **`kbd`**: decidido, plana. Una sola regla `kbd` para la ayuda emergente, la ayuda rápida y los menús, con el

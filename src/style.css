@@ -1,46 +1,44 @@
 /* ---- temas ------------------------------------------------------------------
    data-theme="dark|light" (resuelto), data-contrast="high", data-size="large"
-   en <html>. Las variables --v-* son los colores del visor (los lee main.js).
+   en <html>. Una sola paleta para toda la interfaz: el visor y el editor
+   (Monaco) leen estas mismas variables (main.js y editor.js), sin colores
+   propios escritos a mano.
 
    Estilo (docs/DISENO.md §7 y docs/COMPONENTES.md): papel claro y tinta,
-   botones planos y neutros en bloques (.tb-group), líneas de tinta entre
-   zonas y ninguna sombra. Lo pulsado o seleccionado (también en listas y
-   menús) se oscurece un poco (--key-down). Acentos: coral solo en la o del
-   logo, azul para enlaces, foco y el visor, amarillo para lo que se está
-   creando en el código. */
+   botones planos y neutros en bloques (.tb-group), líneas finas y suaves
+   entre zonas y ninguna sombra. Lo pulsado o elegido (también en listas y
+   menús) se oscurece un poco (--sel). Cada acento tiene un papel: azul para
+   foco, enlaces y selección; azul vivo para las cotas; amarillo para lo que
+   se está creando en el código; ámbar para avisos y resaltado; rojo para
+   errores; coral solo en la o del logo; rosa para las líneas guía. */
 
 :root {
   color-scheme: light;
-  /* superficies */
-  --bg: #e6e3dc; /* fondo de la app (y del visor) */
-  --panel: #faf9f6; /* paneles: código, lateral */
-  --panel-2: #f0eee8; /* cabeceras, barras */
-  --sunk: #e9e6df; /* hundido: pestañas cerradas */
-  --field: #fffffd;
-  --hover: #eceae4;
-  /* líneas */
-  --ink: #2f2b27; /* bordes de lo que flota */
-  --zone: #bdb6aa; /* entre zonas: paneles, cabeceras, barras */
+  /* neutros */
+  --bg: #e6e3dc; /* fondo de la app y del visor */
+  --panel: #faf9f6; /* paneles, pestaña abierta, ventanitas, halo de las etiquetas del visor */
+  --panel-2: #f0eee8; /* cabeceras, barras, reglas del visor */
+  --field: #fffffd; /* campos y botones en reposo, tiradores */
+  --hover: #eceae4; /* hover de todo: botones, filas, menús, pestañas */
+  --sel: #e3ded3; /* pulsado y elegido: botones, listas, árbol, menús, autocompletado */
   --line: #d9d5cc; /* separaciones dentro de un panel */
-  --edge: #aaa498; /* bordes de campos y fichas */
-  /* teclas */
-  --key-down: #e3ded3; /* botón pulsado o puesto */
-  --key: #fcfbf8;
-  --key-hover: #ffffff;
-  --key-side: #a29b8d; /* borde y canto */
-  /* texto */
-  --text: #2f2b27;
-  --muted: #827c73;
-  --ico: #2f2b27;
-  --code: #557a48;
+  --zone: #bdb6aa; /* entre zonas, separadores, marcas de las reglas */
+  --edge: #a8a296; /* bordes de campos, botones, chips y pestañas; lo desactivado del visor */
+  --muted: #827c73; /* texto secundario, números de las reglas, borde de la hoja */
+  --text: #2f2b27; /* texto e iconos */
+  --ink: #2f2b27; /* marco de lo que flota (en claro, el del texto) */
   /* acentos */
-  --accent: #3d6690;
-  --on-bg: #efd889; /* lo que se está creando en el código y la marca de Escena */
-  --primary: #d6806a; /* solo la o del logo */
-  --ok: #a3b99d;
-  --ok-edge: #6a8364;
-  --warn: #8f5a14;
-  --error: #c0533e;
+  --accent: #3d6690; /* foco, enlaces, selección y tiradores del visor, rejilla, nombres de la API */
+  --accent-dark: #29496b; /* contorno de los tiradores, regla activa */
+  --dim: #2f7bc2; /* cotas y marcas de restricción */
+  --mark: #efd889; /* lo que se está creando en el código; cuadradito de Escena */
+  --warn: #8f5a14; /* avisos; resaltado del visor */
+  --error: #c0533e; /* errores, conflictos */
+  --logo: #d6806a; /* solo la o del logo */
+  --guide: #b8559a; /* líneas guía */
+  /* solo del coloreado del código (el resto reutiliza los acentos) */
+  --syn-kw: #b5543c; /* palabras clave */
+  --syn-str: #5f8a4e; /* texto entre comillas */
   /* forma */
   --r: 6px;
   --r-key: 6px;
@@ -59,26 +57,9 @@
   --ctl-h: 24px; /* alto de los campos */
   --border-w: 1px;
   --strong-w: 2px; /* líneas de tinta: lo que flota */
-  --mid-w: 1.5px; /* bajo las cabeceras y en los marcos de los controles */
+  --mid-w: 1.5px; /* en los marcos de los controles */
   --zone-w: 1px; /* líneas entre zonas (paneles, cabeceras, barras): finas y suaves */
-
-  --v-bg: #e6e3dc;
-  --v-doc-border: #2f2b27;
-  --v-grid-minor: rgba(47, 43, 39, 0.08);
-  --v-grid-major: rgba(61, 102, 144, 0.22);
-  --v-grid-axis: rgba(61, 102, 144, 0.55);
-  --v-accent: #3d6690;
-  --v-accent-dark: #29496b;
-  --v-highlight: #d09a2c;
-  --v-handle: #fffffd;
-  --v-disabled: #a19a8f;
-  --v-halo: rgba(250, 249, 246, 0.92);
-  --v-ruler: #f0eee8;
-  --v-ruler-fg: #827c73;
-  --v-ruler-line: #c3bdb1;
-  --v-guide-line: #b8559a;
-  --v-dim: #2f7bc2; /* cotas: azul, solo en pantalla */
-  --v-line: 1;
+  --v-line: 1; /* grosor de las líneas del visor */
 }
 
 /* oscuro: la misma paleta de noche (marrón tostado y crema) */
@@ -87,94 +68,53 @@
   --bg: #1d1b19;
   --panel: #282522;
   --panel-2: #302d29;
-  --sunk: #22201d;
-  --field: #322f2b;
-  --hover: #37332f;
-  --ink: #0c0b0a;
-  --zone: #4a453f;
+  --field: #36322e;
+  --hover: #403b36;
+  --sel: #2b2824;
   --line: #433f39;
+  --zone: #4a453f;
   --edge: #5c564e;
-  --key-down: #2b2824; /* botón pulsado o puesto */
-  --key: #3a3631;
-  --key-hover: #433e38;
-  --key-side: #15130f;
-  --text: #ece7de;
   --muted: #a39d93;
-  --ico: #ece7de;
-  --code: #a7c592;
+  --text: #ece7de;
+  --ink: #0c0b0a;
   --accent: #8fb2d8;
-  --on-bg: #c9ad55;
-  --primary: #cf7a62;
-  --ok: #86a080;
-  --ok-edge: #3a5236;
+  --accent-dark: #4f7aa8;
+  --dim: #6aaee8;
+  --mark: #c9ad55;
   --warn: #e8c15a;
   --error: #ec7d66;
-
-  --v-bg: #1d1b19;
-  --v-doc-border: #a39d93;
-  --v-grid-minor: rgba(236, 231, 222, 0.07);
-  --v-grid-major: rgba(143, 179, 220, 0.22);
-  --v-grid-axis: rgba(143, 179, 220, 0.5);
-  --v-accent: #8fb3dc;
-  --v-accent-dark: #4f7aa8;
-  --v-highlight: #f0c24b;
-  --v-handle: #282522;
-  --v-disabled: #77716a;
-  --v-halo: rgba(29, 27, 25, 0.9);
-  --v-ruler: #282522;
-  --v-ruler-fg: #a39d93;
-  --v-ruler-line: #433f39;
-  --v-guide-line: #e47cc0;
-  --v-dim: #6aaee8;
+  --logo: #cf7a62;
+  --guide: #e47cc0;
+  --syn-kw: #e8977c;
+  --syn-str: #a9c98f;
 }
 
+/* alto contraste: negro y blanco con un acento; líneas de 2 px */
 :root[data-contrast='high'] {
   color-scheme: dark;
   --bg: #000000;
   --panel: #000000;
   --panel-2: #000000;
-  --sunk: #000000;
   --field: #000000;
-  --ink: #ffffff;
-  --line: #ffffff;
-  --edge: #ffffff;
-  --text: #ffffff;
-  --muted: #ffffff;
-  --accent: #00e5ff;
-  --on-bg: #003a42;
-  --primary: #00e5ff;
-  --ok: #000000;
-  --ok-edge: #ffffff;
   --hover: #1a1a1a;
+  --sel: #003a42;
+  --line: #ffffff;
+  --zone: #ffffff;
+  --edge: #ffffff;
+  --muted: #ffffff;
+  --text: #ffffff;
+  --ink: #ffffff;
+  --accent: #00e5ff;
+  --accent-dark: #ffffff;
+  --dim: #5cc8ff;
+  --mark: #003a42;
   --warn: #ffd400;
   --error: #ff5c5c;
-  --code: #b6ff6b;
-  --ico: #ffffff;
+  --logo: #00e5ff;
+  --guide: #ff4fd8;
   --border-w: 2px;
   --mid-w: 2px;
-  --zone: var(--ink);
   --zone-w: 2px;
-  --key-down: #003a42; /* botón pulsado o puesto */
-  --key: #000000;
-  --key-hover: #1a1a1a;
-  --key-side: #ffffff;
-
-  --v-bg: #000000;
-  --v-doc-border: #ffffff;
-  --v-grid-minor: rgba(255, 255, 255, 0.28);
-  --v-grid-major: rgba(255, 212, 0, 0.6);
-  --v-grid-axis: #ffffff;
-  --v-accent: #00e5ff;
-  --v-accent-dark: #000000;
-  --v-highlight: #ffd400;
-  --v-handle: #ffffff;
-  --v-disabled: #bbbbbb;
-  --v-halo: #000000;
-  --v-ruler: #000000;
-  --v-ruler-fg: #ffffff;
-  --v-ruler-line: #ffffff;
-  --v-guide-line: #ff4fd8;
-  --v-dim: #5cc8ff;
   --v-line: 2;
 }
 :root[data-contrast='high'][data-theme='light'] {
@@ -182,45 +122,25 @@
   --bg: #ffffff;
   --panel: #ffffff;
   --panel-2: #ffffff;
-  --sunk: #ffffff;
   --field: #ffffff;
-  --ink: #000000;
-  --line: #000000;
-  --edge: #000000;
-  --text: #000000;
-  --muted: #000000;
-  --accent: #0000c8;
-  --on-bg: #d6dcff;
-  --key-down: #d6dcff; /* botón pulsado o puesto */
-  --key: #ffffff;
-  --key-hover: #eeeeee;
-  --key-side: #000000;
-  --primary: #0000c8;
-  --ok: #ffffff;
-  --ok-edge: #000000;
   --hover: #eeeeee;
+  --sel: #d6dcff;
+  --line: #000000;
+  --zone: #000000;
+  --edge: #000000;
+  --muted: #000000;
+  --text: #000000;
+  --ink: #000000;
+  --accent: #0000c8;
+  --accent-dark: #000000;
+  --dim: #005a9e;
+  --mark: #d6dcff;
   --warn: #8a4b00;
   --error: #b00000;
-  --code: #005a00;
-  --ico: #000000;
-
-  --v-bg: #ffffff;
-  --v-doc-border: #000000;
-  --v-grid-minor: rgba(0, 0, 0, 0.28);
-  --v-grid-major: rgba(0, 0, 200, 0.55);
-  --v-grid-axis: #000000;
-  --v-accent: #0000c8;
-  --v-accent-dark: #000000;
-  --v-highlight: #d40000;
-  --v-handle: #ffffff;
-  --v-disabled: #555555;
-  --v-halo: #ffffff;
-  --v-ruler: #ffffff;
-  --v-ruler-fg: #000000;
-  --v-ruler-line: #000000;
-  --v-guide-line: #c000a0;
-  --v-dim: #005a9e;
+  --logo: #0000c8;
+  --guide: #c000a0;
 }
+
 
 :root[data-size='large'] {
   --font: 16px;
@@ -279,23 +199,23 @@ button:disabled {
   gap: 6px;
   min-height: 26px;
   padding: 2px 10px;
-  border: var(--border-w) solid var(--key-side);
+  border: var(--border-w) solid var(--edge);
   border-radius: var(--r-key);
-  background: var(--key);
+  background: var(--field);
   color: var(--text);
   white-space: nowrap;
 }
 @media (hover: hover) {
   .btn:hover {
-    background: var(--key-hover);
+    background: var(--hover);
   }
 }
 .btn:active,
 .btn[aria-pressed='true'] {
-  background: var(--key-down);
+  background: var(--sel);
 }
 .btn:disabled {
-  background: var(--key);
+  background: var(--field);
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -479,7 +399,7 @@ input[type='radio'] {
 .ico {
   width: var(--ico-size);
   height: var(--ico-size);
-  color: var(--ico);
+  color: var(--text);
   display: block;
   flex: none;
 }
@@ -509,7 +429,7 @@ header::-webkit-scrollbar {
   margin-right: 4px;
 }
 .brand b {
-  color: var(--primary);
+  color: var(--logo);
   font-weight: inherit;
 }
 .spacer {
@@ -562,13 +482,13 @@ header::-webkit-scrollbar {
   overflow: hidden;
   /* con overflow, un elemento flex se encogería hasta aplastarse (móvil) */
   flex-shrink: 0;
-  background: var(--key);
-  border: 1px solid var(--key-side);
+  background: var(--field);
+  border: 1px solid var(--edge);
   border-radius: var(--r-key);
 }
 /* :is() le da la fuerza de una clase: gana a .icon-btn[aria-pressed] */
 .tb-group > :is(button, .tb-split) {
-  --key-face: var(--key);
+  --key-face: var(--field);
   display: inline-grid;
   place-items: center;
   /* cuadrados siempre, también en pantallas estrechas */
@@ -590,7 +510,7 @@ header::-webkit-scrollbar {
 @media (hover: hover) {
   .tb-group > button:hover,
   .tb-group > .tb-split:hover {
-    --key-face: var(--key-hover);
+    --key-face: var(--hover);
   }
 }
 .tb-group > button:active,
@@ -599,13 +519,13 @@ header::-webkit-scrollbar {
 .tb-group > [aria-checked='true'],
 .tb-group > [aria-expanded='true'],
 .tb-group > .tb-split:has(> [aria-pressed='true']) {
-  --key-face: var(--key-down);
+  --key-face: var(--sel);
 }
 .tb-group [aria-pressed='true'] .ico {
   color: var(--text);
 }
 .tb-group > button:disabled {
-  --key-face: var(--key);
+  --key-face: var(--field);
   cursor: not-allowed;
 }
 .tb-group > button:disabled > * {
@@ -793,13 +713,13 @@ main.no-side > #split-details {
   margin-right: 8px;
   border: var(--mid-w) solid var(--ink);
   border-radius: 2px;
-  background: var(--mark, var(--panel));
+  background: var(--pane-mark, var(--panel));
 }
 #tree-pane {
-  --mark: var(--on-bg);
+  --pane-mark: var(--mark);
 }
 #details {
-  --mark: var(--ok);
+  --pane-mark: var(--accent);
 }
 .pane-info {
   flex: 1;
@@ -1040,7 +960,7 @@ main.no-side > #split-details {
   background: var(--hover);
 }
 .tr-row.sel {
-  background: var(--key-down);
+  background: var(--sel);
 }
 .tr-row:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
@@ -1131,7 +1051,7 @@ body.help-window .pane-body {
   margin: 10px 0 0;
 }
 .pane-body code {
-  color: var(--code);
+  color: var(--accent);
 }
 /* tecla de un atajo (ayuda emergente, ayuda rápida, menús): una sola, plana
    como los botones, con borde fino igual por los cuatro lados */
@@ -1259,7 +1179,7 @@ kbd {
   outline: none;
 }
 .menu-item[aria-checked='true'] {
-  background: var(--key-down);
+  background: var(--sel);
 }
 .menu-item > .ico {
   grid-area: ico;
@@ -1381,10 +1301,10 @@ footer {
 /* ---- decoraciones de Monaco --------------------------------------------------------- */
 
 .monaco-editor .deco-create {
-  background: color-mix(in srgb, var(--on-bg) 55%, transparent);
+  background: color-mix(in srgb, var(--mark) 55%, transparent);
 }
 .monaco-editor .deco-frame {
-  background: color-mix(in srgb, var(--on-bg) 22%, transparent);
+  background: color-mix(in srgb, var(--mark) 22%, transparent);
 }
 :root[data-contrast='high'] .monaco-editor .deco-create {
   outline: 2px solid var(--accent);
@@ -1426,7 +1346,7 @@ dialog {
   max-height: 85vh;
 }
 dialog::backdrop {
-  background: rgb(59 48 42 / 0.45);
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 .help-head {
   display: flex;
@@ -1593,10 +1513,10 @@ dialog::backdrop {
     z-index: 6;
     width: 44px;
     height: 44px;
-    background: var(--key);
+    background: var(--field);
   }
   main[data-pane='code'] #kbd-toggle[aria-pressed='true'] {
-    background: var(--key-down);
+    background: var(--sel);
   }
 
   /* teclado abierto: la app se ciñe a lo visible y el código gana sitio */
@@ -1722,13 +1642,13 @@ dialog::backdrop {
 /* ---- reglas y líneas guía ------------------------------------------------------------ */
 
 .guide-input.dim-input {
-  border-color: var(--v-dim);
+  border-color: var(--dim);
 }
 .guide-input {
   position: absolute;
   z-index: 5;
   width: 90px;
-  border: 2px solid var(--v-guide-line);
+  border: 2px solid var(--guide);
 }
 
 /* ---- campos de los detalles (src/fields.js) ------------------------------------------
@@ -2096,7 +2016,7 @@ label.insp-row {
   color: var(--error);
 }
 .tr-row.cons .tr-ico {
-  color: var(--v-dim);
+  color: var(--dim);
 }
 
 
@@ -2160,7 +2080,7 @@ label.insp-row {
   line-height: 1.35;
 }
 #style-pop code {
-  color: var(--code);
+  color: var(--accent);
 }
 #style-pop .sp-preview {
   display: block;
@@ -2168,11 +2088,11 @@ label.insp-row {
   height: 76px;
   margin-top: 6px;
   border-radius: 4px;
-  background: var(--v-bg);
+  background: var(--bg);
   color: var(--text);
 }
 #style-pop .sp-edge {
-  stroke: var(--v-dim);
+  stroke: var(--dim);
   stroke-width: 1;
   stroke-dasharray: 3 2;
 }
@@ -2186,7 +2106,7 @@ label.insp-row {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--code);
+  color: var(--accent);
   font-size: var(--fs-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -2243,7 +2163,7 @@ label.insp-row {
    aria-pressed), del color del panel, con el borde de tinta y unida a lo que
    muestra. Arriba (los dibujos) o abajo (los paneles, en el móvil). */
 .tab {
-  border: 1px solid var(--key-side);
+  border: 1px solid var(--edge);
   background: var(--panel-2);
   color: var(--muted);
   cursor: pointer;

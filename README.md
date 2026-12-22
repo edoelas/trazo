@@ -807,7 +807,8 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   pasar el ratón se ve el nombre y el atajo de teclado.
 - **Apariencia**: estilo retro (papel claro y tinta, letra monoespaciada,
   la barra como bloques de botones planos pegados: los puestos, algo más
-  oscuros);
+  oscuros; una paleta pequeña, de 11 neutros y 8 acentos, que comparten la
+  interfaz, el visor y el editor);
   tema según el sistema (por defecto),
   oscuro o claro, alto contraste y modo de texto e iconos grandes.
 - **Móvil**: en pantallas estrechas hay pestañas abajo (Código, Dibujo,
@@ -902,6 +903,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/llms.js` | `llms.txt` y `llms-full.txt` para asistentes de IA, generados de la referencia, el README y los ejemplos (los publica el plugin de `vite.config.js`). |
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
 | `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. |
+| `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
 ### Módulos y cómo se relacionan

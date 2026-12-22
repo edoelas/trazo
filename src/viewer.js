@@ -6,32 +6,14 @@ import { renderScene, hitPath, isFillable, setMatrix } from './render/canvas.js'
 import { apply, invert, multiply } from './core/scene.js';
 import { nearestTarget, SNAP_KINDS } from './core/snap.js';
 import { iconDataUrl } from './icons.js';
+import { readPalette, viewerTheme } from './palette.js';
 
 const HANDLE_R = 5;
 const HIT_R = 9;
 
-// Colores del visor; main.js los sustituye por los del tema activo
-const DEFAULT_THEME = {
-  bg: '#2a2b2e',
-  docBorder: '#555555',
-  gridMinor: 'rgba(128,140,160,0.16)',
-  gridMajor: 'rgba(78,161,255,0.28)',
-  gridAxis: 'rgba(78,161,255,0.55)',
-  accent: '#4ea1ff',
-  accentDark: '#1b5fb3',
-  highlight: '#ffb02e',
-  defined: '#1f9d55', // punto definido del todo por las restricciones
-  handleFill: '#ffffff',
-  disabled: '#888888',
-  labelHalo: 'rgba(255,255,255,0.9)',
-  ruler: '#202124',
-  rulerFg: '#9aa0aa',
-  rulerLine: '#3a3c40',
-  guideLine: '#ff4fd8',
-  overflow: '#e5484d',
-  ui: 1, // escala de tiradores y textos (modo de visión reducida)
-  line: 1, // grosor de los resaltados (alto contraste)
-};
+// Colores del visor: los del tema activo (palette.js); main.js los cambia al
+// cambiar de tema
+const defaultTheme = () => viewerTheme(readPalette());
 const PAD = 24;
 const RULER = 20; // grosor de las reglas (px CSS, × ui)
 const PREVIEW_TOP = 40; // en la previsualización, sitio para su franja de datos (px CSS)
@@ -102,7 +84,7 @@ export class Viewer {
     this._hoverCons = null;
     this._iconImgs = new Map();
     this.guideDrag = null; // guía que se crea desde una regla: { axis: 'x' | 'y', v, out (soltar = no crear) }
-    this.theme = { ...DEFAULT_THEME };
+    this.theme = defaultTheme();
     this.dpr = window.devicePixelRatio || 1;
 
     new ResizeObserver(() => this.resize()).observe(container);
@@ -153,7 +135,7 @@ export class Viewer {
   }
 
   setTheme(theme) {
-    this.theme = { ...DEFAULT_THEME, ...theme };
+    this.theme = { ...defaultTheme(), ...theme };
     this.draw();
   }
 
@@ -1047,7 +1029,7 @@ export class Viewer {
     const { s, ox, oy } = this.view;
     const S = (p) => ({ x: ox + p.x * s, y: oy + p.y * s });
     const ui = T.ui || 1;
-    const color = T.dim || '#2fb8ff';
+    const color = T.dim;
     this._dimHits = [];
     this._dimLines = [];
     ctx.save();
@@ -1286,7 +1268,7 @@ export class Viewer {
       const py = g.axis === 'y' ? g.v * base[3] + base[5] + 6 * d : R + 6 * d;
       ctx.fillStyle = T.guideLine;
       ctx.fillRect(px, py, w, h);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = T.onAccent;
       ctx.textBaseline = 'middle';
       ctx.fillText(text, px + 4 * d, py + h / 2);
       ctx.textBaseline = 'alphabetic';
@@ -1553,7 +1535,7 @@ export class Viewer {
     ctx.lineWidth = T.line * d;
     if (this.scene.autoSize) {
       // zona que se exportará, discreta
-      ctx.strokeStyle = 'rgba(120,130,150,0.5)';
+      ctx.strokeStyle = T.exportZone;
       ctx.setLineDash([4 * d, 4 * d]);
       ctx.strokeRect(Math.round(p0.x) + 0.5, Math.round(p0.y) + 0.5, B.w * base[0], B.h * base[3]);
       ctx.setLineDash([]);
@@ -1831,7 +1813,7 @@ export class Viewer {
     const c = apply(m, { x: b.x + b.w, y: b.y + b.h });
     const s = 9 * d * (T.ui || 1);
     ctx.fillRect(c.x - s, c.y - s, s, s);
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = T.onAccent;
     ctx.lineWidth = 1.5 * d;
     ctx.beginPath();
     ctx.moveTo(c.x - s / 2, c.y - s + 2 * d);
@@ -1975,7 +1957,7 @@ export class Viewer {
       ctx.fill();
       ctx.strokeStyle = T.accentDark;
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillStyle = T.handleOff;
       ctx.fill();
       ctx.strokeStyle = T.disabled;
     }
