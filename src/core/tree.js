@@ -23,9 +23,17 @@
 // Los puntos declarados con point() salen donde se declaran, con lo que les
 // deja el motor (fijo, definido, grados de libertad); los que calcula la
 // biblioteca (midpoint, intersectionPoint…), con la etiqueta «calculado».
+//
+// Una booleana es un nodo con enlaces a sus entradas y sus piezas dentro; sus
+// entradas llevan la etiqueta «en Resta» (o la que sea). Las restricciones
+// (constraintGroup) se despliegan en enlaces a lo que relacionan, y cada
+// objeto enlaza a las restricciones en las que interviene. Un enlace es
+// { type: 'link', target (objeto) | consKey (restricción) }: no se despliega.
 
 import { geometryParams } from './params.js';
 import { formatNumber } from './edits.js';
+import { booleanConsumed, booleanDirectInputs } from './handles.js';
+import { constraintList } from './sketch.js';
 
 const CALL_LABEL = {
   union: 'Unión',
@@ -110,9 +118,28 @@ function pointTags(item, run) {
   return [v.dof === 0 ? 'definido' : `${v.dof} GDL`];
 }
 
+/** Nombre de la booleana de una acción 'consumed' (Resta, Unión…) y su variable. */
+function booleanName(run, c) {
+  const call = run.calls?.get(run.trace?.[c]?.loc);
+  const fn = call && call.callee && call.callee.name;
+  return { label: CALL_LABEL[fn] || 'Booleana', name: call && call.__name ? call.__name : null, line: call ? call.loc.start.line : null };
+}
+
+/** Enlace a un objeto de la escena. */
+function linkTo(run, target, key, label) {
+  const info = itemInfo(target, run);
+  const tags = target.kind === 'point' ? pointTags(target, run) : [];
+  return { type: 'link', key, target: target.id, label, name: info.name, detail: info.label, tags, line: info.line, icon: 'link', ids: [target.id], children: [] };
+}
+
+/** Enlaces a las entradas de una booleana (las de dentro de otra booleana, por sus piezas). */
+function inputLinks(run, piece, prefix) {
+  return booleanDirectInputs(piece, run).map((inp, i) => linkTo(run, inp, `${prefix}>in${i}`, 'entrada'));
+}
+
 /**
  * @param {object} run  ejecución: scene, scopes, calls, loops, fns (y, para
- *   las etiquetas de los puntos, trace y sketch)
+ *   las etiquetas de los puntos y las booleanas, trace y sketch)
  * @returns {object} raíz: { key, type: 'root', children, ids }
  *   cada nodo: { key, type: 'item'|'fn'|'loop'|'iter'|'group', label, name?, detail?,
  *   tags: [], line, icon, children, ids (objetos que contiene), itemId? }
@@ -151,6 +178,7 @@ export function buildTree(run) {
     return n;
   };
 
+  const bools = new Map(); // acción 'consumed' -> nodo de la booleana (si tiene varias piezas)
   for (const item of scene.items) {
     if (item.guide && item.kind !== 'guide' && item.kind !== 'point') continue;
     const info = itemInfo(item, run);
@@ -158,8 +186,25 @@ export function buildTree(run) {
     const cons = item.kind === 'guide' || item.construction;
     const tags = cons ? ['construcción'] : item.kind === 'point' ? pointTags(item, run) : [];
     if (cons) info.icon = 'construction';
+    // entrada de una booleana: ya no se pinta por sí misma
+    if (item.consumedBy != null) tags.push(`en ${booleanName(run, item.consumedBy).label}`);
     // sus partes se calculan al desplegarlo (itemParts): lazy
     const leaf = { type: 'item', key: item.id, itemId: item.id, ...info, tags, children: [], ids: [item.id], lazy: item.kind !== 'background' };
+    // las piezas de una booleana van juntas, dentro de su nodo, tras los enlaces a sus entradas
+    if (item.boolean && item.pieces > 1) {
+      const c = booleanConsumed(item, run);
+      let g = bools.get(c);
+      if (!g) {
+        const b = booleanName(run, c);
+        g = { type: 'group', label: b.label, name: b.name, line: b.line, icon: 'polygon', seg: `b${c}`, tags: [], children: inputLinks(run, item, `in:${item.id}`) };
+        bools.set(c, g);
+        scopeNode(item.sc).children.push(g);
+      }
+      leaf.label = `pieza ${item.piece + 1} de ${item.pieces}`;
+      leaf.name = null;
+      g.children.push(leaf);
+      continue;
+    }
     scopeNode(item.sc).children.push(leaf);
   }
 
@@ -199,7 +244,7 @@ function groupCallbacks(node) {
 function finish(node, prefix) {
   const seen = new Map();
   node.children = node.children.map((c) => {
-    if (c.type !== 'item') {
+    if (c.type !== 'item' && c.type !== 'link') {
       // clave: posición en el código y orden entre hermanos iguales (estable entre ejecuciones)
       const k = seen.get(c.seg) || 0;
       seen.set(c.seg, k + 1);
@@ -215,7 +260,8 @@ function finish(node, prefix) {
     }
     return c;
   });
-  if (node.type !== 'item') node.ids = node.children.flatMap((c) => c.ids);
+  // (lo que enlaza un grupo no es suyo)
+  if (node.type !== 'item') node.ids = node.children.filter((c) => c.type !== 'link').flatMap((c) => c.ids);
 }
 
 const num = (v) => formatNumber(v, 2);
@@ -237,25 +283,71 @@ export function itemParts(run, itemId) {
   const scene = run && run.scene;
   const item = scene && scene.items.find((it) => it.id === itemId);
   if (!item || item.kind === 'background') return [];
+  // las restricciones en las que interviene
+  const cons = (run.sketch && !run.error ? constraintList(run) : [])
+    .filter((c) => c.ids.includes(itemId))
+    .map((c) => ({ type: 'link', key: `${itemId}>cons:${c.key}`, consKey: c.key, label: 'restricción', name: c.text, detail: c.label, tags: c.ok ? [] : ['no se cumple'], bad: !c.ok, line: c.line, icon: 'link', ids: c.ids, children: [] }));
+  // una pieza de una booleana: sus vértices son cortes calculados; importa de qué sale
+  // (con varias piezas, las entradas están en el nodo de la booleana)
+  if (item.boolean) return [...(item.pieces > 1 ? [] : inputLinks(run, item, itemId)), ...cons];
   let rows;
   try {
     rows = geometryParams(item, run).rows;
   } catch {
-    return [];
+    return cons;
   }
   const points = new Map(scene.items.filter((it) => it.kind === 'point').map((it) => [it.anchors[0]?.ref, it]));
   return rows.map((row) => {
     const key = `${itemId}>${row.key}`;
     // (la posición de un punto es suya: no se enlaza a sí mismo)
     const target = row.ref != null && item.kind !== 'point' ? points.get(row.ref) : null;
-    if (target) {
-      const info = itemInfo(target, run);
-      return { type: 'link', key, target: target.id, label: row.label, name: info.name, detail: info.label, tags: pointTags(target, run), line: info.line, icon: 'link', ids: [target.id], children: [] };
-    }
+    if (target) return linkTo(run, target, key, row.label);
     const calc = (row.fields || []).length > 0 && row.fields.every((f) => !f.editable);
     const reason = (row.fields || []).find((f) => f.reason)?.reason || null;
-    return { type: 'attr', key, owner: itemId, label: row.label, name: null, detail: fieldsText(row), tags: calc ? ['calculado'] : [], reason, line: null, icon: 'hash', ids: [itemId], children: [] };
+    // (un punto fijo no se calcula: no se puede mover porque es fijo)
+    const tag = !calc ? [] : /^Punto fijo/.test(reason || '') ? ['fijo'] : ['calculado'];
+    return { type: 'attr', key, owner: itemId, label: row.label, name: null, detail: fieldsText(row), tags: tag, reason, line: null, icon: 'hash', ids: [itemId], children: [] };
+  }).concat(cons);
+}
+
+/**
+ * Grupo «Restricciones» del árbol (null si no hay): una fila por restricción,
+ * que se despliega en enlaces a lo que relaciona («a–b → Punto a»…).
+ */
+export function constraintGroup(run) {
+  const list = run && run.sketch && !run.error ? constraintList(run) : [];
+  if (!list.length) return null;
+  const items = new Map(run.scene.items.map((it) => [it.id, it]));
+  const sk = run.sketch;
+  const bad = list.filter((c) => !c.ok).length;
+  const children = list.map((c) => {
+    const key = `cons:${c.key}`;
+    const links = [];
+    const seen = new Set();
+    c.targets.forEach((t, i) =>
+      t.ids.forEach((id) => {
+        const it = items.get(id);
+        if (!it || seen.has(`${t.label}|${id}`)) return;
+        seen.add(`${t.label}|${id}`);
+        links.push(linkTo(run, it, `${key}>${i}.${links.length}`, t.label));
+      }),
+    );
+    return { type: 'constraint', key, consKey: c.key, label: c.label, name: c.text, detail: c.names, tags: c.ok ? [] : ['no se cumple'], bad: !c.ok, icon: c.icon, line: c.line, ids: c.ids, children: links };
   });
+  const free = sk.total == null ? '' : sk.total === 0 ? 'todo definido' : `${sk.total} grado${sk.total === 1 ? '' : 's'} de libertad`;
+  return {
+    type: 'constraints',
+    key: 'cons',
+    label: 'Restricciones',
+    name: '',
+    detail: free,
+    tags: bad ? [`${bad} no se cumple${bad === 1 ? '' : 'n'}`] : [],
+    bad: bad > 0,
+    icon: 'constrain',
+    line: null,
+    ids: [...new Set(list.flatMap((c) => c.ids))],
+    children,
+  };
 }
 
 /** Claves de los grupos que contienen un objeto (para desplegar hasta él). */

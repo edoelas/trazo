@@ -4,14 +4,15 @@
 // resaltan en el visor todos sus objetos. Doble clic: va a la línea del código.
 // Un objeto se despliega en sus partes (core/tree.js, itemParts): un enlace
 // (↪) a cada punto que usa, que al elegirlo selecciona ese punto, y sus
-// valores como atributos, que seleccionan el objeto.
+// valores como atributos, que seleccionan el objeto. Una booleana enlaza a
+// sus entradas y una restricción a lo que relaciona; un objeto enlaza a sus
+// restricciones (elegir el enlace elige la restricción).
 // Pasar el ratón resalta lo que hay debajo. Flechas: moverse; → / ← despliegan
 // y pliegan. Lo desplegado se recuerda por clave (estable entre ejecuciones).
 
-import { buildTree, pathTo, itemParts } from './core/tree.js';
+import { buildTree, pathTo, itemParts, constraintGroup } from './core/tree.js';
 import { icon } from './icons.js';
 import { escapeHtml as esc } from './html.js';
-import { constraintList } from './core/sketch.js';
 
 const MAX_CHILDREN = 300; // por grupo; el resto se resume en una fila
 
@@ -129,38 +130,9 @@ export class SceneTree {
     if (!this.root && this.run) {
       this.root = buildTree(this.run);
       // las restricciones del boceto, arriba del todo
-      const list = this.run.sketch && !this.run.error ? constraintList(this.run) : [];
-      if (list.length && this.root) {
-        const sk = this.run.sketch;
-        const bad = list.filter((c) => !c.ok).length;
-        const children = list.map((c) => ({
-          type: 'constraint',
-          key: `cons:${c.key}`,
-          consKey: c.key,
-          label: c.label,
-          name: c.text,
-          detail: c.names,
-          tags: c.ok ? [] : ['no se cumple'],
-          bad: !c.ok,
-          icon: c.icon,
-          line: c.line,
-          ids: c.ids,
-          children: [],
-        }));
-        const free = sk.total == null ? '' : sk.total === 0 ? 'todo definido' : `${sk.total} grado${sk.total === 1 ? "" : "s"} de libertad`;
-        this.root.children.unshift({
-          type: 'constraints',
-          key: 'cons',
-          label: 'Restricciones',
-          name: '',
-          detail: free,
-          tags: bad ? [`${bad} no se cumple${bad === 1 ? '' : 'n'}`] : [],
-          bad: bad > 0,
-          icon: 'constrain',
-          line: null,
-          ids: [...new Set(list.flatMap((c) => c.ids))],
-          children,
-        });
+      const cons = constraintGroup(this.run);
+      if (cons && this.root) {
+        this.root.children.unshift(cons);
         if (!this.openedCons) {
           this.open.add('cons');
           this.openedCons = true;
@@ -199,7 +171,7 @@ export class SceneTree {
         ? // «a → Punto a»: el parámetro y el objeto al que lleva
           `<span class="tr-label"><span class="tr-detail">${esc(n.label)} →</span> ${esc(n.detail)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${tags}</span>`
         : `<span class="tr-label">${esc(n.label)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${n.detail ? ` <span class="tr-detail">${esc(n.detail)}</span>` : ''}${tags}</span>`) +
-      (group && n.type !== 'item' ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
+      (group && n.type !== 'item' && n.type !== 'constraint' ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
       (n.line ? `<span class="tr-line">${n.line}</span>` : '') +
       `</div>`
     );
@@ -226,6 +198,13 @@ export class SceneTree {
     const n = this.byKey.get(key);
     if (!n) return;
     this.focusKey = key;
+    if (n.type === 'link' && n.consKey) {
+      // enlace a una restricción: se elige esa restricción
+      this.open.add('cons');
+      this.dirty = true;
+      this.render();
+      return this._choose(`cons:${n.consKey}`);
+    }
     if (n.type === 'item' || n.type === 'link' || n.type === 'attr') {
       // un enlace selecciona el objeto al que lleva; un atributo, el suyo
       this.active = null;

@@ -166,7 +166,8 @@ function refLabel(run, r) {
  * driven (cota de referencia), drivenEdit() | null (pasa de cota que manda a
  * cota de referencia y al revés), print (cota imprimible), printEdit(on) | null
  * (pone o quita { print: true }), keys (puntos que usa), ops, ids (objetos de
- * la escena: los puntos) }].
+ * la escena: los puntos), targets (lo que relaciona, en orden: [{ label, ids }],
+ * p. ej. { label: 'a–b', ids: [los dos puntos] }) }].
  */
 export function constraintList(run) {
   const sk = run.sketch;
@@ -229,6 +230,10 @@ export function constraintList(run) {
       printEdit,
       keys,
       ids,
+      targets: c.refs.map((r) => ({
+        label: refLabel(run, r),
+        ids: [...new Set((r.type === 'p' ? [r.key] : r.type === 'l' ? [r.a, r.b] : [r.c]).map((k) => pts.get(k)?.item?.id).filter(Boolean))],
+      })),
       raw: c,
     };
   });

@@ -1121,6 +1121,17 @@ await page.waitForTimeout(100);
   const focused = await page.evaluate(() => document.activeElement?.closest('.tr-row')?.querySelector('.tr-label')?.textContent);
   const selKind = await page.evaluate(() => window.__trazo.run.scene.items.find((i) => i.id === window.__trazo.viewer.selectedId)?.kind);
   ok(focused?.startsWith('Punto b') && selKind === 'point', `árbol: un enlace selecciona su punto y salta a él (${focused})`);
+  // una booleana lleva dentro sus entradas (enlaces) y sus piezas; un objeto enlaza a sus restricciones
+  await page.evaluate(() => window.__trazo.editor.setValue('const a = point(40, 160, { fixed: true });\nconst b = point(240, 160);\nkeepHorizontal(a, b);\nline(a, b);\nconst barra = rect([0, 30], 200, 20);\nconst corte = rect([60, 0], 20, 80);\nconst u = subtract(barra, corte);\n'));
+  await settle();
+  await page.waitForFunction(() => [...document.querySelectorAll('#scene-tree .tr-row')].some((r) => r.textContent.includes('Resta u')));
+  await page.locator('#scene-tree .tr-row.group', { hasText: 'Resta u' }).locator('.tr-chev').click();
+  const inBool = await page.$$eval('#scene-tree .tr-row[aria-level="2"]', (rs) => rs.map((r) => r.querySelector('.tr-label').textContent));
+  ok(inBool.join('|').includes('entrada → Rectángulo barra|entrada → Rectángulo corte|pieza 1 de 2|pieza 2 de 2'), `árbol: la booleana enlaza a sus entradas y lleva sus piezas (${inBool.join('|')})`);
+  await page.locator('#scene-tree .tr-row:not(.link)', { hasText: 'Punto a' }).locator('.tr-chev').click();
+  await page.locator('#scene-tree .tr-row.link', { hasText: 'restricción' }).first().click();
+  await page.waitForTimeout(200);
+  ok((await page.textContent('#details-what')).startsWith('Restricción · Horizontal'), 'árbol: el enlace a una restricción la elige');
   if (shots) await page.screenshot({ path: `${shots}/9-arbol.png` });
 }
 

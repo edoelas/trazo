@@ -467,7 +467,7 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   se escriben sobre las entradas, que tienen un nombre fijo en el código.
 - **El resultado son sus piezas**: `{ kind: 'pieces', pieces: [figura, …] }`.
   Cada pieza separada es una figura y un objeto en el visor (en el árbol,
-  «Resta · pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
+  dentro del nodo «Resta», tras los enlaces a sus entradas: «pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
   solo se tocan en un punto son piezas separadas. Cuántas hay puede cambiar al
   mover las entradas, así que se recorren: `for (const p of u.pieces)`.
 - **Arrastrar el resultado lo mueve entero**: en el visor se mueven lo mismo
@@ -749,7 +749,12 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   declarado que usa («a → Punto a»), que al elegirlo selecciona ese punto, y
   sus demás valores como atributos («tamaño ancho 100 · alto 60», con
   «calculado» si no se pueden cambiar escribiendo), que se editan en
-  Detalles. Clic en un objeto: se selecciona (y al
+  Detalles. Una booleana enlaza a sus entradas (que llevan «en Resta», «en
+  Unión»…) y, si tiene varias piezas, las lleva dentro. En el grupo
+  **Restricciones**, cada restricción se despliega en enlaces a lo que
+  relaciona («a–b → Punto a»), y cada objeto enlaza a las restricciones en las
+  que interviene («restricción → Distancia 100»; elegirlo elige la
+  restricción). Clic en un objeto: se selecciona (y al
   seleccionar en el visor, el árbol se despliega hasta él). Clic en un grupo:
   se resaltan todos sus objetos. Doble clic o Intro: va a la línea. Flechas
   para moverse; → y ← despliegan y pliegan. Se puede plegar y cambiar de alto.

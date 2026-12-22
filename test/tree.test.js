@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { compile } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import { buildScene } from '../src/core/scene.js';
-import { buildTree, pathTo, itemParts } from '../src/core/tree.js';
+import { buildTree, pathTo, itemParts, constraintGroup } from '../src/core/tree.js';
 import { attachHandles } from '../src/core/handles.js';
 import { EXAMPLES } from '../src/examples.js';
 import FONTS from '../src/fonts/metrics.json';
@@ -45,6 +45,9 @@ describe('árbol de la escena: las partes de cada objeto', () => {
   it('un punto enseña su posición; un trazo, sus vértices (y enlaza los que son puntos)', () => {
     const r = tree('const a = point(5, 6);\nbegin(a);\nlineTo([50, 0]);\nclose();');
     expect(parts(r.run, itemOf(r, 'Punto').id)).toEqual(['Posición x 5 · y 6']);
+    // la de un punto fijo no se calcula: es fija
+    const f = tree('const a = point(5, 6, { fixed: true });');
+    expect(parts(f.run, itemOf(f, 'Punto').id)).toEqual(['Posición x 5 · y 6 [fijo]']);
     expect(parts(r.run, itemOf(r, 'Forma').id)).toEqual(['↪ vértice 1: Punto a', 'vértice 2 x 50 · y 0']);
   });
 
@@ -53,6 +56,70 @@ describe('árbol de la escena: las partes de cada objeto', () => {
     expect(itemParts(r.run, 'nada')).toEqual([]);
     expect(itemParts(r.run, r.scene.items[0].id)).toEqual([]);
     expect(buildTree(r.run).children[0].lazy).toBe(false);
+  });
+});
+
+/** Un nodo y sus hijos como texto (los enlaces, «↪ etiqueta → destino»). */
+const showNode = (n, d = 0) =>
+  n.children
+    .map((c) => '  '.repeat(d) + (c.type === 'link' ? `↪ ${c.label} → ${c.detail}${c.name ? ' ' + c.name : ''}` : c.label + (c.name ? ' ' + c.name : '')) + (c.tags.length ? ` [${c.tags.join(' ')}]` : '') + '\n' + showNode(c, d + 1))
+    .join('');
+
+describe('árbol de la escena: booleanas', () => {
+  it('las piezas de una booleana van dentro de su nodo, tras los enlaces a sus entradas; las entradas, «en Resta»', () => {
+    const r = tree('const barra = rect([0, 30], 200, 20);\nconst a = rect([60, 0], 20, 80);\nconst u = subtract(barra, a);');
+    expect(showNode(r.root)).toBe('Rectángulo barra [construcción en Resta]\nRectángulo a [construcción en Resta]\nResta u\n  ↪ entrada → Rectángulo barra\n  ↪ entrada → Rectángulo a\n  pieza 1 de 2\n  pieza 2 de 2\n');
+    // elegir el nodo de la booleana resalta sus piezas, no sus entradas
+    const g = r.root.children[2];
+    expect(g.ids).toHaveLength(2);
+    expect(g.ids.every((id) => r.scene.items.find((it) => it.id === id).boolean)).toBe(true);
+    // las piezas se encuentran para desplegar hasta ellas
+    expect(pathTo(r.root, g.ids[1])).toEqual([g.key]);
+  });
+
+  it('una booleana de una sola pieza enlaza a sus entradas al desplegarla (sin sus vértices calculados)', () => {
+    const r = tree('const a = circle([0, 0], 10);\nconst b = circle([10, 0], 10);\nconst u = union(a, b);');
+    const node = r.root.children.find((c) => c.label === 'Unión');
+    expect(itemParts(r.run, node.itemId).map((p) => `${p.label} → ${p.detail} ${p.name}`)).toEqual(['entrada → Circunferencia a', 'entrada → Circunferencia b']);
+  });
+
+  it('una booleana dentro de otra: enlaza a sus piezas', () => {
+    const r = tree('const a = circle([0, 0], 10);\nconst b = circle([10, 0], 10);\nconst c = rect([0, 0], 5, 5);\nconst d = subtract(union(a, b), c);');
+    const d = r.root.children.find((x) => x.label === 'Resta');
+    const parts = itemParts(r.run, d.itemId);
+    expect(parts.map((p) => p.detail)).toEqual(['Unión', 'Rectángulo']);
+    expect(r.scene.items.find((it) => it.id === parts[0].target).boolean).toBe('union');
+  });
+});
+
+describe('árbol de la escena: restricciones', () => {
+  const code = 'const a = point(0, 0, { fixed: true });\nconst b = point(100, 10);\nconst r = rect([0, 50], 40, 20);\nkeepHorizontal(a, b);\nkeepDistance(a, b, 100);\nkeepDistance(r.points[0], r.points[1], 60);\nline(a, b);';
+
+  it('cada restricción se despliega en enlaces a lo que relaciona', () => {
+    const r = tree(code);
+    const g = constraintGroup(r.run);
+    expect(g.label).toBe('Restricciones');
+    expect(showNode(g)).toBe(
+      'Horizontal\n  ↪ a → Punto a [fijo]\n  ↪ b → Punto b [definido]\nDistancia 100\n  ↪ a → Punto a [fijo]\n  ↪ b → Punto b [definido]\nDistancia 60\n  ↪ r.points[0] → Rectángulo r\n  ↪ r.points[1] → Rectángulo r\n',
+    );
+    expect(constraintGroup(tree('circle([0, 0], 5);').run)).toBeNull();
+  });
+
+  it('cada objeto enlaza a las restricciones en las que interviene', () => {
+    const r = tree(code);
+    const pa = r.root.children.find((c) => c.label === 'Punto' && c.name === 'a');
+    const links = itemParts(r.run, pa.itemId).filter((p) => p.consKey);
+    expect(links.map((p) => `${p.label} → ${p.detail}${p.name ? ' ' + p.name : ''}`)).toEqual(['restricción → Horizontal', 'restricción → Distancia 100']);
+    const rect = r.root.children.find((c) => c.label === 'Rectángulo');
+    expect(itemParts(r.run, rect.itemId).filter((p) => p.consKey).map((p) => p.detail)).toEqual(['Distancia']);
+  });
+
+  it('una restricción que no se cumple lo dice también en el enlace', () => {
+    const r = tree('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0, { fixed: true });\nline(a, b);\nkeepDistance(a, b, 50);');
+    const pa = r.root.children.find((c) => c.name === 'a');
+    const [l] = itemParts(r.run, pa.itemId).filter((p) => p.consKey);
+    expect(l.tags).toEqual(['no se cumple']);
+    expect(l.bad).toBe(true);
   });
 });
 

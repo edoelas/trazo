@@ -93,14 +93,13 @@ describe('booleanas en la API', () => {
 
   it('el árbol: Resta, y con varias piezas, cuál es cada una', () => {
     const r = exec('const u = subtract(rect([0, 0], 300, 60), rect([130, -10], 40, 80));');
-    const root = buildTree({ scene: r.scene, scopes: r.scopes, calls: r.calls, loops: r.loops, fns: r.fns });
-    // las entradas, de construcción; las piezas, con su nombre
-    expect(root.children.map((c) => c.label + (c.name ? ' ' + c.name : '') + (c.tags.length ? ` [${c.tags.join(' ')}]` : ''))).toEqual([
-      'Rectángulo [construcción]',
-      'Rectángulo [construcción]',
-      'Resta · pieza 1 de 2 u',
-      'Resta · pieza 2 de 2 u',
-    ]);
+    const root = buildTree(r);
+    const show = (n) => n.label + (n.name ? ' ' + n.name : '') + (n.tags.length ? ` [${n.tags.join(' ')}]` : '');
+    // las entradas, de construcción y «en Resta»; las piezas, dentro de la booleana
+    expect(root.children.map(show)).toEqual(['Rectángulo [construcción en Resta]', 'Rectángulo [construcción en Resta]', 'Resta u']);
+    expect(root.children[2].children.filter((c) => c.type === 'item').map(show)).toEqual(['pieza 1 de 2', 'pieza 2 de 2']);
+    // con una sola pieza, la booleana es el propio objeto
+    expect(buildTree(exec('const u = subtract(rect([0, 0], 300, 60), rect([0, 0], 40, 40));')).children.map(show).at(-1)).toBe('Resta u');
   });
 });
 

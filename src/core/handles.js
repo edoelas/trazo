@@ -398,15 +398,36 @@ export function booleanInputs(item, run) {
       out.push(it);
       return;
     }
-    // la acción 'consumed' de la booleana va justo antes de sus piezas
-    const e = it.parts?.[0];
-    let c = e - (it.piece || 0) - 1;
-    if (run.trace[c]?.op !== 'consumed') for (c = e - 1; c >= 0 && run.trace[c].op !== 'consumed'; c--);
-    if (c < 0) return;
-    for (const inp of run.scene.items) if (inp.consumedBy === c) visit(inp);
+    for (const inp of booleanDirectInputs(it, run)) visit(inp);
   };
   if (item.boolean) visit(item);
   return out;
+}
+
+/**
+ * Acción 'consumed' de la booleana de la que sale una pieza (la que marca sus
+ * entradas), o -1 si `item` no es una pieza de una booleana.
+ */
+export function booleanConsumed(item, run) {
+  if (!item.boolean) return -1;
+  // va justo antes de sus piezas
+  const e = item.parts?.[0];
+  let c = e - (item.piece || 0) - 1;
+  if (!run.trace) return -1;
+  if (run.trace[c]?.op !== 'consumed') for (c = e - 1; c >= 0 && run.trace[c].op !== 'consumed'; c--);
+  return c;
+}
+
+/** Entradas de una booleana tal cual (una booleana de dentro, por sus piezas), en el orden de la llamada. */
+export function booleanDirectInputs(item, run) {
+  const c = booleanConsumed(item, run);
+  if (c < 0) return [];
+  const ops = run.trace[c].data?.ops || [];
+  const at = (it) => {
+    const k = ops.indexOf(it.from?.create);
+    return k < 0 ? Infinity : k;
+  };
+  return run.scene.items.filter((it) => it.consumedBy === c).sort((a, b) => at(a) - at(b));
 }
 
 /**

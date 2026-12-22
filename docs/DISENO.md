@@ -536,7 +536,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   enlace no copia el nodo ni se despliega (así no hay árboles infinitos):
   elegirlo selecciona su destino y salta a él. Los puntos declarados salen
   donde se declaran, con lo que les deja el motor (fijo, definido, grados de
-  libertad); los que calcula la biblioteca, con «calculado». Las partes se
+  libertad); los que calcula la biblioteca, con «calculado». Una booleana
+  enlaza a sus entradas (marcadas «en Resta»…) y lleva sus piezas dentro, en
+  vez de como hermanas sueltas; una restricción enlaza a lo que relaciona, y
+  cada objeto, a sus restricciones. Las partes se
   calculan al desplegar, para que un árbol grande siga siendo rápido.
   Descartado: sacar cada punto dentro de la primera figura que lo usa (no
   coincide con el código y obliga a repetirlo en las demás).
