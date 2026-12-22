@@ -385,9 +385,20 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   hay dónde poner los datos del resultado) y una figura o una lista según
   cuántas piezas haya (el código se rompería al arrastrar).
 - [Vigente] Cada pieza es una acción `shape` de la traza (una figura de varios
-  contornos, §4.2) y un objeto en la escena, con el estilo de la llamada. «Solo
-  este objeto» escribe el estilo en la llamada a la booleana (su último
-  argumento). Las piezas todavía no son candidatas para restringir.
+  contornos, §4.2) y un objeto en la escena. «Solo este objeto» escribe el
+  estilo en la llamada a la booleana (su último argumento). Las piezas todavía
+  no son candidatas para restringir.
+- [Vigente] **El resultado hereda el estilo de la primera entrada** (en una
+  resta, la figura que queda), con su origen: cambiar el color donde se
+  escribió cambia la entrada y el resultado. Lo que lleve la llamada manda.
+  Es la única orden que no usa el estilo activo en su línea: con él, unir dos
+  figuras de color salía blanco con borde negro, o del último `fill()`
+  escrito, y parecía que no tenía estilo. «Construcción» no se hereda (una
+  entrada `{ construction: true }` dejaría el resultado sin pintar), así
+  que sí sale de la línea. Es lo que hacen Illustrator y Figma. Descartado:
+  heredar solo lo que no se haya cambiado con órdenes de estilo después de la
+  primera entrada (difícil de explicar) y que el botón Combinar copie el
+  estilo en la llamada (largo, y no sigue los cambios de la entrada).
 - [Vigente] **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
   geometría sigue ahí, se puede elegir y restringir, y el motor puede moverla.
   El resultado se recalcula en cada ejecución.

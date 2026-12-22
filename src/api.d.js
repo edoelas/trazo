@@ -212,8 +212,8 @@ declare function close(estilo?: Style): Figure;
 // Combinan figuras cerradas. Las entradas pasan a construcción (no se pintan,
 // pero se ven con H, se eligen y se restringen) y el resultado se recalcula al
 // moverlas. El resultado son sus piezas: una figura por pieza separada; un
-// agujero es parte de su pieza. El estilo es el de la línea de la booleana, o
-// el suyo como último argumento. Los textos no se combinan.
+// agujero es parte de su pieza. El estilo es el de la primera figura (menos
+// construction); lo que lleve como último argumento manda. Los textos no se combinan.
 /**
  * Unión: lo que cubre alguna de las figuras.
  * @example

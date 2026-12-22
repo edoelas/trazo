@@ -71,15 +71,21 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
   let path = null;
   const created = new Map(); // acción que creó cada objeto -> objeto (para «consumed»)
 
-  const add = (entry, kind, geom, anchors, { styled = true, extra = {}, override = {} } = {}) => {
+  const add = (entry, kind, geom, anchors, { styled = true, extra = {}, override = {}, base = null } = {}) => {
     let id = objectId(entry);
     if (scene.byId.has(id)) {
       let k = 2;
       while (scene.byId.has(`${id}#${k}`)) k++;
       id = `${id}#${k}`;
     }
-    const style = { ...st.style };
-    const from = { create: entry.i, ...cloneFrom(st.from), transform: st.transform.slice() };
+    // base: el estilo de otro objeto (la primera entrada de una booleana) en lugar del activo
+    const style = { ...(base ? base.style : st.style) };
+    const from = { create: entry.i, ...cloneFrom(base ? base.from : st.from), transform: st.transform.slice() };
+    if (base) {
+      // construcción no se hereda: una entrada { construction: true } dejaría el resultado sin pintar
+      style.construction = st.style.construction;
+      from.construction = { ...st.from.construction };
+    }
     if (styled && entry.opts) {
       for (const [k, v] of Object.entries(entry.opts)) {
         style[k] = v;
@@ -269,7 +275,12 @@ export function buildScene(trace, { margin = DEFAULT_MARGIN, lib = null } = {}) 
           }
           segs.push({ type: 'Z' });
         }
-        add(e, 'path', { segs, closed: true, contours: d.contours.length }, anchors, { extra: { parts: [e.i], ...(d.boolean ? { boolean: d.boolean, piece: d.piece, pieces: d.pieces } : {}) } });
+        // una booleana hereda el estilo de su primera entrada (DISENO §4.5)
+        const src = d.inherit != null ? created.get(d.inherit) : null;
+        add(e, 'path', { segs, closed: true, contours: d.contours.length }, anchors, {
+          extra: { parts: [e.i], ...(d.boolean ? { boolean: d.boolean, piece: d.piece, pieces: d.pieces } : {}) },
+          base: src ? { style: src.style, from: src.from } : null,
+        });
         break;
       }
       // Las entradas de una booleana pasan a construcción: ya se pintaron al

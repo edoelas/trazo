@@ -501,9 +501,12 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   `subtract(union(a, b), c)`.
 - `subtract(a, b, c)` es `a` menos todas las demás; `exclude` deja lo que
   cubre un número impar de figuras.
-- **Estilo**: el global en la línea de la booleana, o el suyo como último
-  argumento. Todas las piezas lo comparten; «Solo este objeto» lo escribe en
-  la llamada a la booleana. Las entradas conservan el suyo.
+- **Estilo**: el de la primera figura (en una resta, la que queda), con
+  todo: relleno, línea, grosor, discontinuo. Lo que lleve la propia llamada
+  como último argumento manda (`union(a, b, { fill: "teal" })`). El estilo
+  activo en la línea de la booleana no cuenta, y «construcción» no se hereda.
+  Todas las piezas lo comparten; «Solo este objeto» lo escribe en la llamada
+  a la booleana. Las entradas conservan el suyo.
 - Las figuras pueden tener transformaciones distintas: se combinan en las
   coordenadas de la llamada a la booleana.
 - Se combinan las figuras cerradas que devuelven las funciones de dibujo

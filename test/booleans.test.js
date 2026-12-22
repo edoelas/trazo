@@ -55,10 +55,37 @@ describe('booleanas en la API', () => {
     expect(ps.map((p) => [p.boolean, !!p.construction])).toEqual([['union', true], ['subtract', false]]);
   });
 
-  it('estilo: el global en su línea, o el suyo como último argumento', () => {
+  it('estilo: el de la primera entrada, o el suyo como último argumento', () => {
+    // el estilo activo en la línea de la booleana (yellow) no cuenta: manda la primera entrada
     const r = exec('fill("blue");\nconst a = rect([0, 0], 10, 10, { fill: "green" });\nconst b = rect([5, 0], 10, 10);\nfill("yellow");\nunion(a, b);\nconst c = rect([50, 0], 10, 10);\nconst d = rect([55, 0], 10, 10);\nunion(c, d, { fill: "red" });');
-    expect(pieces(r).map((p) => p.style.fill)).toEqual(['yellow', 'red']);
+    expect(pieces(r).map((p) => p.style.fill)).toEqual(['green', 'red']);
     expect(inputs(r)[0].style.fill).toBe('green'); // las entradas conservan su estilo
+  });
+
+  it('hereda el estilo completo de la primera entrada, también el trazo', () => {
+    const r = exec('const a = rect([0, 0], 100, 60, { fill: "tomato", stroke: "navy", strokeWidth: 3, dash: [4, 2] });\nconst b = circle([100, 30], 40, { fill: "gold" });\nsubtract(a, b);');
+    const [p] = pieces(r);
+    expect(p.style).toMatchObject({ fill: 'tomato', stroke: 'navy', strokeWidth: 3, dash: [4, 2] });
+    // con un estilo en la llamada, solo cambia lo que dice
+    const r2 = exec('const a = rect([0, 0], 100, 60, { fill: "tomato", stroke: "navy" });\nconst b = circle([100, 30], 40);\nunion(a, b, { fill: "teal" });');
+    expect(pieces(r2)[0].style).toMatchObject({ fill: 'teal', stroke: 'navy' });
+  });
+
+  it('el origen del color es el de la primera entrada: cambiarlo ahí cambia los dos', () => {
+    const code = 'fill("tomato");\nconst a = rect([0, 0], 100, 60);\nconst b = circle([100, 30], 40);\nunion(a, b);';
+    const r = exec(code);
+    const [p] = pieces(r);
+    expect(p.style.fill).toBe('tomato');
+    expect(r.trace[p.from.fill.op].loc).toBe(r.trace[inputs(r)[0].from.fill.op].loc); // los dos, del fill() de la línea 1
+  });
+
+  it('construcción no se hereda; las booleanas anidadas heredan de su primera entrada', () => {
+    const r = exec('const a = rect([0, 0], 100, 60, { fill: "tomato", construction: true });\nconst b = circle([100, 30], 40);\nunion(a, b);');
+    expect(pieces(r)[0].style.construction).toBe(false);
+    expect(pieces(r)[0].construction).toBeFalsy();
+    expect(pieces(r)[0].style.fill).toBe('tomato');
+    const r2 = exec('const a = rect([0, 0], 100, 60, { fill: "tomato" });\nconst b = circle([100, 30], 40, { fill: "gold" });\nconst u = union(a, b);\nconst c = rect([20, 20], 20, 20, { fill: "navy" });\nsubtract(u, c);');
+    expect(pieces(r2).map((p) => p.style.fill)).toEqual(['tomato', 'tomato']);
   });
 
   it('circle y circleThrough también son figuras', () => {

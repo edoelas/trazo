@@ -584,8 +584,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     // las entradas pasan a construcción (la escena lo aplica al montarse)
     record('consumed', { ops: figs.map((g) => g.__geo.op) });
     const n = res.pieces.length;
-    // styled: el estilo es el último argumento (así el visor sabe dónde escribirlo)
-    return { kind: 'pieces', pieces: res.pieces.map((pc, i) => shapeFigure(pc.contours, st, { boolean: op, piece: i, pieces: n, ...(opts !== undefined ? { styled: true } : {}) })) };
+    // styled: el estilo es el último argumento (así el visor sabe dónde escribirlo);
+    // inherit: la acción que creó la primera entrada, de la que hereda el estilo
+    return { kind: 'pieces', pieces: res.pieces.map((pc, i) => shapeFigure(pc.contours, st, { boolean: op, piece: i, pieces: n, inherit: figs[0].__geo.op, ...(opts !== undefined ? { styled: true } : {}) })) };
   }
 
   /**
