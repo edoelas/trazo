@@ -29,5 +29,8 @@ Lo esencial (el detalle está en `docs/DISENO.md`):
   texto), lee la guía que se publica para asistentes de IA: la genera
   `src/llms.js` (en marcha, `/llms-full.txt`). Si cambias la API o una regla
   básica, comprueba que sigue siendo correcta.
+- Antes de tocar el motor geométrico (restricciones, resolver, cruces,
+  booleanas), lee [docs/MOTOR.md](docs/MOTOR.md); `npm run coste` dice si un
+  cambio hace más ejecuciones o pasadas.
 - No cierres procesos que no hayas abierto (por ejemplo, el `npm run dev` del
   usuario en el puerto 5173).

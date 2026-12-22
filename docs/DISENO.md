@@ -157,6 +157,9 @@ que **mantenerlo así** (ver §11).
 
 ## 4. Modelo geométrico
 
+Cómo está hecho por dentro (compilación, clases de punto, resolver, cruces,
+coste medido y problemas conocidos): [MOTOR.md](MOTOR.md).
+
 ### 4.1 Geometría y aspecto son capas distintas
 
 [Decidido] En un CAD no hay «formas con color»: todo son puntos, líneas y
