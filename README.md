@@ -907,7 +907,8 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/style-pop.js`, `src/stroke-options.js` | Ventanitas Relleno y Trazo de la barra; nombres, iconos y patrones de la línea que comparten con Detalles. |
 | `src/llms.js` | `llms.txt` y `llms-full.txt` para asistentes de IA, generados de la referencia, el README y los ejemplos (los publica el plugin de `vite.config.js`). |
 | `src/html.js` | `escapeHtml` para todo el HTML que se construye como texto. |
-| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. |
+| `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. `main.js` conecta las piezas; las partes de la interfaz van en `src/ui/`. |
+| `src/ui/draw-code.js` | Formas dibujadas con clics: la vista previa mientras se dibujan y el código que escriben (funciones puras). |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 

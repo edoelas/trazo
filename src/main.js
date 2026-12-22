@@ -28,6 +28,7 @@ import { snapTargets } from './core/snap.js';
 import { DocStore, fileName, ago } from './docs.js';
 import { shareUrl, readShareHash } from './share.js';
 import { readPalette, viewerTheme, alpha } from './palette.js';
+import { drawCode, shapePreview, CONS } from './ui/draw-code.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -309,106 +310,16 @@ const viewer = new Viewer($('#viewer'), {
   },
   tool(kind, pts) {
     const at = insertOffset();
-    const P = (p) => ptExpr(p, at);
-    let stmt;
-    if (DRAW_TOOLS[kind]?.clicks) {
-      stmt = shapeCode(kind, pts);
-      if (stmt) insertAtCursor(stmt);
-      return;
-    }
-    if (kind === 'point') stmt = `const ${nextName(model.getValue(), 'p')} = point(${rnd(pts[0].x)}, ${rnd(pts[0].y)});`;
-    else if (settings.construction) {
-      // geometría de construcción: puntos con nombre y líneas de construcción entre ellos
-      let code = model.getValue();
-      const lines = [];
-      const names = pts.map((p) => {
-        const old = ptName(p, at);
-        if (old) return old;
-        const n = nextName(code, 'p');
-        code += ` ${n}`;
-        lines.push(`const ${n} = point(${rnd(p.x)}, ${rnd(p.y)});`);
-        return n;
-      });
-      for (let i = 0; i + 1 < names.length; i++) lines.push(`line(${names[i]}, ${names[i + 1]}, ${CONS});`);
-      if (kind === 'polygon' && names.length > 2) lines.push(`line(${names[names.length - 1]}, ${names[0]}, ${CONS});`);
-      stmt = lines.join('\n');
-    } else {
-      // Trazo: begin + lineTo… + end() (línea abierta) o close() (polígono)
-      const lines = [`begin(${P(pts[0])});`, ...pts.slice(1).map((p) => `lineTo(${P(p)});`), kind === 'polygon' ? 'close();' : 'end();'];
-      stmt = lines.join('\n');
-    }
-    insertAtCursor(stmt);
+    const r = drawCode(kind, pts, { code: model.getValue(), construction: settings.construction, nameOf: (p) => ptName(p, at) });
+    if (r.error) hint(r.error);
+    else if (r.code) insertAtCursor(r.code);
   },
   status: (t) => hint(t),
   toolPreview: (kind, pts) => shapePreview(kind, pts),
 });
 
 
-// ---- formas dibujadas con clics: vista previa y código ----------------------------------
-const rnd = (v) => formatNumber(Math.round(v * 10) / 10);
-// lo que se dibuja o inserta en modo Construcción (C)
-const CONS = '{ construction: true }';
-const STAR_INNER = 0.45;
-function regularPts(c, r, n, inner = null) {
-  const out = [];
-  const m = inner ? n * 2 : n;
-  for (let i = 0; i < m; i++) {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / m;
-    const rr = inner && i % 2 ? r * inner : r;
-    out.push({ x: c.x + rr * Math.cos(a), y: c.y + rr * Math.sin(a) });
-  }
-  return out;
-}
-function circumcircle(a, b, c) {
-  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
-  if (Math.abs(d) < 1e-9) return null;
-  const s = (p) => p.x * p.x + p.y * p.y;
-  const x = (s(a) * (b.y - c.y) + s(b) * (c.y - a.y) + s(c) * (a.y - b.y)) / d;
-  const y = (s(a) * (c.x - b.x) + s(b) * (a.x - c.x) + s(c) * (b.x - a.x)) / d;
-  return { c: { x, y }, r: Math.hypot(a.x - x, a.y - y) };
-}
-const boxOf = (p, q) => ({ x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) });
-const corners = (b) => [
-  { x: b.x, y: b.y },
-  { x: b.x + b.w, y: b.y },
-  { x: b.x + b.w, y: b.y + b.h },
-  { x: b.x, y: b.y + b.h },
-];
-
-/** Cómo quedará la forma con los clics dados (el último, el puntero). */
-function shapePreview(kind, pts) {
-  const [p, q, r] = pts;
-  if (!p || !q) return [];
-  const dist = Math.hypot(q.x - p.x, q.y - p.y);
-  switch (kind) {
-    case 'rect':
-    case 'roundRect':
-    case 'textBox':
-      return [{ poly: corners(boxOf(p, q)), closed: true }];
-    case 'rectCenter': {
-      const w = Math.abs(q.x - p.x);
-      const h = Math.abs(q.y - p.y);
-      return [{ poly: corners({ x: p.x - w, y: p.y - h, w: 2 * w, h: 2 * h }), closed: true }];
-    }
-    case 'circle':
-      return [{ circle: p, r: dist }, { poly: [p, q] }];
-    case 'circleDiam':
-      return [{ circle: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, r: dist / 2 }, { poly: [p, q] }];
-    case 'circle3': {
-      const k = r && circumcircle(p, q, r);
-      return k ? [{ circle: k.c, r: k.r }] : [{ poly: pts }];
-    }
-    case 'ellipse':
-      return [{ ellipse: p, rx: Math.abs(q.x - p.x), ry: Math.abs(q.y - p.y) }];
-    case 'regularPolygon':
-      return [{ poly: regularPts(p, dist, 6), closed: true }];
-    case 'star':
-      return [{ poly: regularPts(p, dist, 5, STAR_INNER), closed: true }];
-    default:
-      return [{ poly: pts }];
-  }
-}
-
+// ---- formas dibujadas con clics (el código lo escribe ui/draw-code.js) -----------------------
 /**
  * Dónde insertaría ahora insertAtCursor (para saber qué variables ya están declaradas antes). Sin
  * cursor puesto (al principio del todo), lo nuevo va al final: encima de lo demás.
@@ -425,104 +336,7 @@ function insertOffset() {
 function ptName(p, at = insertOffset()) {
   return p && p.snap && p.snap.name && p.snap.at != null && p.snap.at <= at && !editBlocked && lastRun?.version === model.getVersionId() ? p.snap.name : null;
 }
-const ptExpr = (p, at) => ptName(p, at) || `[${rnd(p.x)}, ${rnd(p.y)}]`;
 
-/** Código de la forma; con Construcción, geometría de apoyo (puntos con nombre y segmentos). */
-function shapeCode(kind, pts) {
-  const [p, q, r] = pts;
-  const at = insertOffset();
-  const E = (v) => ptExpr(v, at);
-  const code0 = model.getValue();
-  let taken = '';
-  const name = (base) => {
-    const n = nextName(code0 + taken, base);
-    taken += ` ${n}`;
-    return n;
-  };
-  const tooSmall = () => {
-    hint('La forma es demasiado pequeña: arrastra más lejos el segundo clic');
-    return null;
-  };
-  // puntos con nombre: los que el imán pegó a una variable la reutilizan; los demás, nuevos
-  const named = (ps) => {
-    const decl = [];
-    const ns = ps.map((v) => {
-      const old = ptName(v, at);
-      if (old) return old;
-      const n = name('p');
-      decl.push(`const ${n} = point(${rnd(v.x)}, ${rnd(v.y)});`);
-      return n;
-    });
-    return { ns, decl };
-  };
-  const constrPoly = (ps) => {
-    const { ns, decl } = named(ps);
-    return [...decl, ...ns.map((n, i) => `line(${n}, ${ns[(i + 1) % ns.length]}, ${CONS});`)].join('\n');
-  };
-  const C = settings.construction;
-  const dist = q ? Math.hypot(q.x - p.x, q.y - p.y) : 0;
-  switch (kind) {
-    case 'rect':
-    case 'roundRect': {
-      const b = boxOf(p, q);
-      if (b.w < 1 || b.h < 1) return tooSmall();
-      if (C) return constrPoly(corners(b));
-      // la esquina de arriba a la izquierda es el primer clic si lo es (y puede ser una variable)
-      const tl = p.x <= q.x && p.y <= q.y ? E(p) : q.x <= p.x && q.y <= p.y ? E(q) : `[${rnd(b.x)}, ${rnd(b.y)}]`;
-      if (kind === 'rect') return `rect(${tl}, ${rnd(b.w)}, ${rnd(b.h)});`;
-      return `roundRect(${tl}, ${rnd(b.w)}, ${rnd(b.h)}, ${rnd(Math.min(b.w, b.h) * 0.2)});`;
-    }
-    case 'rectCenter': {
-      const w = Math.abs(q.x - p.x) * 2;
-      const h = Math.abs(q.y - p.y) * 2;
-      if (w < 1 || h < 1) return tooSmall();
-      if (C) return constrPoly(corners({ x: p.x - w / 2, y: p.y - h / 2, w, h }));
-      return `rectCenter(${E(p)}, ${rnd(w)}, ${rnd(h)});`;
-    }
-    case 'circle':
-      if (dist < 1) return tooSmall();
-    {
-      // si el borde cae en un punto con nombre, el radio es la distancia a él: pasa por ese punto aunque se mueva
-      const qn = ptName(q, at);
-      return `circle(${E(p)}, ${qn ? `distance(${E(p)}, ${qn})` : rnd(dist)}${C ? `, ${CONS}` : ''});`;
-    }
-    case 'circleDiam': {
-      if (dist < 1) return tooSmall();
-      const { ns: [a, b], decl } = named([p, q]);
-      return [...decl, `circle(midpoint(${a}, ${b}), distance(${a}, ${b}) / 2${C ? `, ${CONS}` : ''});`].join('\n');
-    }
-    case 'circle3': {
-      if (!circumcircle(p, q, r)) {
-        hint('Los tres puntos están en línea: no hay círculo que pase por ellos');
-        return null;
-      }
-      const { ns, decl } = named([p, q, r]);
-      return [...decl, `circleThrough(${ns.join(', ')}${C ? `, ${CONS}` : ''});`].join('\n');
-    }
-    case 'ellipse': {
-      const rx = Math.abs(q.x - p.x);
-      const ry = Math.abs(q.y - p.y);
-      if (rx < 1 || ry < 1) return tooSmall();
-      return `ellipse(${E(p)}, ${rnd(rx)}, ${rnd(ry)}${C ? `, ${CONS}` : ''});`;
-    }
-    case 'regularPolygon':
-      if (dist < 1) return tooSmall();
-      if (C) return constrPoly(regularPts(p, dist, 6));
-      return `regularPolygon(${E(p)}, 6, ${rnd(dist)}${C ? `, ${CONS}` : ''});`;
-    case 'star':
-      if (dist < 1) return tooSmall();
-      if (C) return constrPoly(regularPts(p, dist, 5, STAR_INNER));
-      return `star(${E(p)}, 5, ${rnd(dist)}, ${rnd(dist * STAR_INNER)}${C ? `, ${CONS}` : ''});`;
-    case 'text':
-      return `text(${E(p)}, "Texto", { size: 24 });`;
-    case 'textBox': {
-      const b = boxOf(p, q);
-      if (b.w < 10 || b.h < 10) return tooSmall();
-      return `textBox([${rnd(b.x)}, ${rnd(b.y)}, ${rnd(b.w)}, ${rnd(b.h)}], "Texto en una caja", { size: 18, align: "center", valign: "middle" });`;
-    }
-  }
-  return null;
-}
 /**
  * Edición de líneas guía: f(run) devuelve los cambios (o null para solo
  * comprobar). Devuelve { ok, reason } para el visor.
