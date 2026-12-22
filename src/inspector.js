@@ -256,7 +256,14 @@ export class Inspector {
       return;
     }
     if (run.sketch.unstable) this._note('warn', 'Las restricciones cambian según dónde quedan los puntos (dependen de un if o de una medida): el motor no ha podido dejarlas quietas.');
-    else if (!c.ok) this._note('warn', `No se cumple (se desvía ${fmtN(c.residual)}): choca con otras restricciones. Quita alguna o cambia su valor.`);
+    else if (c.blocked) this._note('warn', `No se usa: ${c.reason}.`);
+    else if (!c.ok) this._note('warn', c.reason && !c.driven ? `No se cumple (se desvía ${fmtN(c.residual)}): ${c.reason}.` : `No se cumple (se desvía ${fmtN(c.residual)}): choca con otras restricciones. Quita alguna o cambia su valor.`);
+    // el arreglo de una que no se puede cumplir: escribir el número que se calcula
+    if (c.fix) {
+      const row = fieldRow(p, '', { cons: 'fix' });
+      row.lastChild.innerHTML = `<button type="button" class="btn">${esc(c.fix.label)}</button>`;
+      row.querySelector('button').addEventListener('click', () => this.cb.constraintFix(c.key));
+    }
     if (c.value != null) {
       const label = c.kind === 'angle' ? 'ángulo (°)' : 'distancia';
       const b = this._number(p, label, c.value, {
@@ -273,7 +280,7 @@ export class Inspector {
     // cota imprimible: se pinta en el dibujo y sale en el PNG
     if (c.printEdit) checkRow(p, 'imprimir la cota', c.print, (on) => this.cb.constraintPrint(c.key, on), { cons: 'print' });
     this._text(p, 'relaciona', c.names);
-    this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
+    this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.blocked ? 'no se usa (un punto se calcula)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
     const del = fieldRow(p, '', { cons: 'delete' });
     del.classList.add('insp-danger');
     del.lastChild.innerHTML = '<button type="button" class="btn btn-danger">Quitar restricción</button>';

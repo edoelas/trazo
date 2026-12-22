@@ -665,6 +665,32 @@ await page.keyboard.press('r');
 const btnText = await page.evaluate(() => [...document.querySelectorAll('#toolbar button:not(#doc-name)')].map((b) => b.textContent.trim()).join(''));
 ok(btnText === '', 'los botones no tienen texto, solo iconos');
 
+// 13b) una restricción que choca con una medida calculada: Detalles dice por qué y la arregla
+{
+  await page.evaluate(() => window.__trazo.editor.setValue('const p1 = point(100, 100);\nlet d = 2 * 16;\nconst r1 = rect(p1, d, 100);\nkeepDistance(p1, r1.points[1], 100);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.click('#tool-select');
+  await page.waitForTimeout(150);
+  const h = await page.evaluate(() => {
+    const v = window.__trazo.viewer;
+    const r = v.canvas.getBoundingClientRect();
+    const k = v.dims.findIndex((x) => x.kind === 'linear');
+    const hit = v._dimHits.find((x) => x.k === k);
+    return hit ? { x: r.left + hit.x + hit.w / 2, y: r.top + hit.y + hit.h / 2 } : null;
+  });
+  ok(!!h, 'la cota de la restricción que no se cumple se ve');
+  await page.mouse.click(h.x, h.y);
+  await page.waitForTimeout(150);
+  const why = await inspText();
+  ok(/«ancho» de rect\(\) \(línea 3\) se calcula/.test(why) && (await page.isVisible('#inspector [data-cons="fix"] button')), `Detalles dice qué medida bloquea la restricción y ofrece arreglarlo (${why.slice(0, 160)})`);
+  await page.click('#inspector [data-cons="fix"] button');
+  await settle();
+  await settle();
+  ok(/const r1 = rect\(p1, (32|100), 100\);/.test(await code()), `«Escribir el número» pone el valor y el motor ya la cumple (${(await code()).split('\n')[2]})`);
+  ok(await page.evaluate(() => window.__trazo.run.sketch.constraints.every((c) => c.ok)), 'la restricción se cumple');
+}
+
 // 14) tiradores declarados y geometría de construcción
 await page.evaluate(() => window.__trazo.editor.setValue('const sol = point(200, 150);\ncircle(sol, 60);\nrect([320, 100], 80, 40);\n'));
 await settle();

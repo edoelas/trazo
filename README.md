@@ -309,7 +309,14 @@ una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
   menú del editor, los escribe todos. Pasa lo mismo con las coordenadas de los
   puntos.
 - Un número calculado (`rect(p, w * 2, h)`) no cambia: la restricción sale en
-  rojo y explica qué medida se calcula y en qué línea.
+  rojo y Detalles explica qué medida se calcula y en qué línea. Si la llamada
+  está en el nivel principal, el botón **Escribir el número** cambia la
+  cuenta por su valor (`rect(p, 32, h)`) y el motor ya la puede cambiar.
+- Restringir un punto que se calcula (`point(0, h)`, `midpoint(a, b)`) no
+  para el dibujo: esa restricción sale en rojo, no se usa y dice por qué; las
+  demás siguen funcionando. Si es un `point()` con cuentas, **Escribir los
+  números** lo deja como `point(0, 110)`, un punto libre. Una cota de
+  referencia (`measureDistance`) sí lo puede medir.
 - Un número escrito una vez es uno solo: en un bucle, cambia en todas las
   figuras que lo usan. Al pasar el ratón por su marca, el aviso dice cuántas
   figuras lo usan; para cambiar solo una, hay que darle su propio número.

@@ -4,6 +4,9 @@ import { runSketch } from '../src/core/runtime.js';
 import { freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
 import { refKeys } from '../src/core/kinds.js';
 import FONTS from '../src/fonts/metrics.json';
+import { execute } from './session.js';
+import { constraintList } from '../src/core/sketch.js';
+import { applyEdits } from '../src/core/edits.js';
 
 function exec(code, pin = []) {
   const ins = compile(code);
@@ -106,11 +109,36 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(r.sketch.total).toBe(3);
   });
 
-  it('un punto calculado no se restringe: el aviso dice qué hacer', () => {
-    const r = exec('const a = point(0, 0);\nconst m = midpoint(a, point(10, 0));\nkeepDistance(a, m, 5);');
-    expect(r.error.message).toMatch(/se calcula a partir de otros puntos/);
-    const r2 = exec('const a = point(0, 0);\nkeepDistance(a, [10, 0], 5);');
+  it('un punto calculado no para el dibujo: la restricción no se usa y dice qué hacer', () => {
+    const r = execute('const a = point(0, 0);\nconst m = midpoint(a, point(10, 0));\nkeepDistance(a, m, 5);\nconst b = point(50, 50);\nkeepHorizontal(a, b);');
+    expect(r.error).toBeNull();
+    const [d, h] = constraintList(r);
+    expect(d).toMatchObject({ ok: false, blocked: true, fix: null });
+    expect(d.reason).toBe('m se calcula a partir de otros puntos: el motor no lo mueve. Restringe los puntos de los que sale (los libres son un point(x, y) con números escritos)');
+    expect(h.ok).toBe(true); // las demás siguen funcionando
+    const [va, vb] = [r.sketch.vars.find((v) => v.x0 === 0 && v.y0 === 0), r.sketch.vars.find((v) => v.x0 === 50)];
+    expect(va.y).toBeCloseTo(vb.y); // a y b, a la misma altura
+    // una cota de referencia sí lo puede medir
+    const m2 = execute('const a = point(0, 0);\nconst m = midpoint(a, point(10, 0));\nmeasureDistance(a, m);');
+    expect(constraintList(m2)[0]).toMatchObject({ ok: true, blocked: false, value: 5 });
+    const r2 = execute('const a = point(0, 0);\nkeepDistance(a, [10, 0], 5);');
     expect(r2.error.message).toMatch(/dale nombre/);
+  });
+
+  it('un point() con cuentas: «Escribir los números» lo deja libre', () => {
+    const code = 'const p1 = point(0, 0);\nconst p2 = point(0, 110 + 0);\nkeepDistance(p1, p2, 100);';
+    const r = execute(code);
+    expect(r.error).toBeNull();
+    const [c] = constraintList(r);
+    expect(c).toMatchObject({ ok: false, blocked: true });
+    expect(c.reason).toBe('p2 (línea 2) se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(0, 110) y pasa a ser un punto libre');
+    const fixed = applyEdits(code, c.fix.edits());
+    expect(fixed).toContain('const p2 = point(0, 110);');
+    const r2 = execute(fixed);
+    expect(constraintList(r2)[0].ok).toBe(true);
+    // con una constante: solo cambia la coordenada que se calcula
+    const k = 'const h = 110;\nconst p1 = point(0, 0);\nconst p2 = point(5, h);\nkeepDistance(p1, p2, 100);';
+    expect(applyEdits(k, constraintList(execute(k))[0].fix.edits())).toContain('const p2 = point(5, 110);');
   });
 
   it('al arrastrar, el punto que se mueve se queda donde se suelta', () => {

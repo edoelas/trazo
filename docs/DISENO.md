@@ -262,7 +262,18 @@ ver §10).
   como fijo en el código, para que haya una sola fuente de verdad.
 - [Vigente] Los números resueltos se escriben en su sitio, como las posiciones
   de los puntos. Si una medida se calcula, la restricción sale en rojo y dice
-  qué medida es y en qué línea.
+  qué medida es y en qué línea, con un arreglo de un clic, «Escribir el
+  número»: cambia la cuenta de esa llamada por su valor (la variable no se
+  toca). Solo en el nivel principal: en un bucle o una función cambiaría
+  todas las vueltas o llamadas.
+- [Vigente] **Un punto calculado en una restricción no para el dibujo**
+  (`point(0, 110 + 0)`, `midpoint(a, b)`): la restricción queda bloqueada,
+  en rojo y con el motivo, el motor no la usa y las demás siguen. Si es un
+  `point()` del nivel principal, «Escribir los números» lo deja libre. Antes
+  era un error que dejaba el dibujo en blanco. Descartado por ahora meterlo en
+  el motor como fijo (como las esquinas de las figuras): si sale de otros
+  puntos (`point(a.x + 10, 0)`), el motor movería `a` creyéndolo quieto y
+  el dibujo saltaría al volver a ejecutar; ver §11.
 - [Vigente] **Quitar una restricción escribe antes lo resuelto**: en la misma
   edición que borra el `keep…()` (Supr, Detalles o Liberar) van los números
   que el motor había cambiado. Si no, lo que la restricción corregía volvería
@@ -857,6 +868,15 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
    el número lo comparten varias figuras.
 3. **Construcción como propiedad de cualquier figura** (hecha, §4.4).
 4. **Booleanas** que conservan sus entradas como construcción (§4.5).
+
+[Futuro, sin decidir] **Una constante escrita con un número** (`const d = 32`)
+como incógnita: el motor la cambia y la reescribe en su declaración. Habría que
+aceptarla solo si todos sus usos son medidas de figuras (no un bucle ni un
+texto) y avisar cuando mueve varias a la vez. Y, a la vez, **un punto que
+sale solo de números y constantes** (`point(0, h)`) dentro del motor como
+fijo, comprobándolo en el código antes de ejecutar. Son el paso siguiente a
+«Escribir el número» y al punto bloqueado (§4.3), que siguen haciendo falta
+para lo demás.
 
 [Futuro, sin decidir] **Cualquier número del que dependa una figura**, aunque
 haya cuentas por medio: el `10` de `const h = 10; rect(p, 30, h * 2)`, o un

@@ -434,6 +434,17 @@ const inspector = new Inspector($('#inspector'), {
     });
     hint(r.ok ? (driven ? 'La cota vuelve a mandar (keep…) · Ctrl+Z para deshacer' : 'Ahora es una cota de referencia: solo mide (measure…) · Ctrl+Z para deshacer') : r.reason);
   },
+  // el arreglo de una restricción que no se puede cumplir: escribir el número que se calcula
+  constraintFix(key) {
+    let label = '';
+    const r = guideOp((run) => {
+      const c = constraintList(run).find((x) => x.key === key);
+      if (!c || !c.fix) throw new EditNotPossible('Esta restricción ya no tiene arreglo: cámbiala en el código');
+      label = c.fix.label;
+      return c.fix.edits();
+    });
+    hint(r.ok ? `${label}: hecho; ahora el motor lo puede cambiar · Ctrl+Z para deshacer` : r.reason);
+  },
   // cota imprimible: { print: true } en la propia llamada
   constraintPrint(key, on) {
     const r = guideOp((run) => {

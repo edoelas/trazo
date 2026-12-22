@@ -44,7 +44,7 @@ const RULES = `## Reglas para escribir un dibujo
   es usar la biblioteca estándar (\`line\`, \`rect\`, \`circle\`, \`polygon\`…), que
   devuelve la figura con \`points\` y \`sides\`.
 - **Restricciones:** las líneas \`keep…()\` (\`keepDistance\`, \`keepAngle\`,
-  \`keepHorizontal\`…) declaran relaciones y el motor coloca los \`point()\` libres
+  \`keepHorizontal\`…) declaran relaciones y el motor coloca los \`point()\` libres (con números escritos)
   para cumplirlas todas, estén donde estén en el programa. \`point(x, y, { fixed: true })\`
   no se mueve. \`measureDistance\` / \`measureAngle\` solo miden. En \`keepAngle\`
   y \`measureAngle\`, el orden de los puntos de cada lado (\`[p, q]\`, de p hacia q)

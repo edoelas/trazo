@@ -119,7 +119,9 @@ function governedBy(run, keys, scalars, verb = 'cambia') {
 
 /**
  * Si alguno de los puntos es de una figura con una medida que se calcula
- * (rect(p, w * 2, h)), por qué el motor no la puede cambiar; si no, null.
+ * (rect(p, w * 2, h)), por qué el motor no la puede cambiar y, si la llamada
+ * está en el nivel principal (ni en un bucle ni en una función), cómo
+ * arreglarlo: { reason, fix: { label, edits() } | null }; si no, null.
  */
 function calculatedMeasure(run, keys) {
   for (const k of keys) {
@@ -129,15 +131,62 @@ function calculatedMeasure(run, keys) {
     const fn = node && node.callee.type === 'Identifier' ? node.callee.name : null;
     const spec = fn && HANDLE_SPECS[fn];
     if (!spec) continue;
+    const many = g.calc.length > 1;
     const names = g.calc.map((i) => `«${spec.params[i]}»`).join(' y ');
-    return `${g.calc.length > 1 ? 'Las medidas' : 'La medida'} ${names} de ${fn}() (línea ${lineOf(node)}) ${g.calc.length > 1 ? 'se calculan' : 'se calcula'}: el motor solo puede cambiar números escritos`;
+    const reason = `${many ? 'Las medidas' : 'La medida'} ${names} de ${fn}() (línea ${lineOf(node)}) ${many ? 'se calculan' : 'se calcula'}: el motor solo puede cambiar números escritos`;
+    const hs = (run.hcalls || run.scene?.hcalls || []).filter((h) => h.id === g.loc);
+    const h = hs.length === 1 ? hs[0] : null;
+    const top = h && !h.stack.length && !(run.trace[h.from]?.iter || []).length;
+    const vals = h ? g.calc.map((i) => h.args[i]) : [];
+    const fix =
+      top && vals.every((v) => typeof v === 'number' && Number.isFinite(v))
+        ? { label: many ? 'Escribir los números' : 'Escribir el número', edits: () => g.calc.map((i, j) => ({ start: node.arguments[i].start, end: node.arguments[i].end, text: formatNumber(vals[j]) })) }
+        : null;
+    return { reason: fix ? `${reason}. «${fix.label}» pone su valor (${vals.map((v) => formatNumber(v)).join(', ')}) en lugar de la cuenta` : reason, fix };
   }
   return null;
+}
+
+/**
+ * Restricción bloqueada por un punto que se calcula (point(0, 110 + 0)): por
+ * qué y, si es un point() del nivel principal, cómo arreglarlo (escribir sus
+ * números, y pasa a ser un punto libre): { reason, fix }.
+ */
+function blockedPoint(run, c) {
+  const entry = run.trace[c.blocked.op];
+  const node = entry && run.calls.get(entry.loc);
+  const isPoint = node && !node.__lib && node.callee.type === 'Identifier' && node.callee.name === 'point';
+  const name = pointName(run, `calc:${c.blocked.op}`);
+  const where = isPoint ? ` (línea ${lineOf(node)})` : '';
+  const args = isPoint ? node.arguments.slice(0, 2) : [];
+  const vals = [entry?.data.x, entry?.data.y];
+  const fix =
+    isPoint && !entry.stack.length && !entry.iter.length && args.length === 2 && args.some((a) => numericLiteral(a) == null)
+      ? { label: 'Escribir los números', edits: () => args.flatMap((a, i) => (numericLiteral(a) == null ? [{ start: a.start, end: a.end, text: formatNumber(vals[i]) }] : [])) }
+      : null;
+  const reason = fix
+    ? `${name}${where} se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(${vals.map((v) => formatNumber(v)).join(', ')}) y pasa a ser un punto libre`
+    : `${name}${where} se calcula a partir de otros puntos: el motor no lo mueve. Restringe los puntos de los que sale (los libres son un point(x, y) con números escritos)`;
+  return { reason, fix };
 }
 
 /** Nombre con el que se muestra un punto: su constante, r.points[i], o (x, y). */
 function pointName(run, key) {
   const g = run.sketch?.consts?.find((x) => x.key === key);
+  if (g && g.computed) {
+    // un point() con cuentas, o un punto de la biblioteca (midpoint…): por la
+    // constante de la llamada del usuario más interna, si la tiene
+    const e = run.trace[g.op];
+    const chain = e ? [...e.stack, e.loc] : [];
+    for (let k = chain.length - 1; k >= 0; k--) {
+      const node = run.calls.get(chain[k]);
+      if (node && !node.__lib) {
+        if (node.__name) return node.__name;
+        break;
+      }
+    }
+    return `(${formatNumber(g.x, 0)}, ${formatNumber(g.y, 0)})`;
+  }
   if (g) {
     // punto calculado de una figura: r1.points[2], o «punto 3 de rect()»
     const node = run.calls.get(g.loc);
@@ -165,7 +214,9 @@ function refLabel(run, r) {
  * (valor), names, line, ok, residual, value, valueEdit(v) | null, reason,
  * driven (cota de referencia), drivenEdit() | null (pasa de cota que manda a
  * cota de referencia y al revés), print (cota imprimible), printEdit(on) | null
- * (pone o quita { print: true }), keys (puntos que usa), ops, ids (objetos de
+ * (pone o quita { print: true }), blocked (un punto calculado: el motor no la
+ * usa), fix: { label, edits() } | null (el arreglo de una que no se puede
+ * cumplir: escribir el número), keys (puntos que usa), ops, ids (objetos de
  * la escena: los puntos), targets (lo que relaciona, en orden: [{ label, ids }],
  * p. ej. { label: 'a–b', ids: [los dos puntos] }) }].
  */
@@ -193,7 +244,12 @@ export function constraintList(run) {
       });
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
-    if (!c.ok && !reason) reason = calculatedMeasure(run, keys);
+    let fix = null;
+    if (c.blocked) ({ reason, fix } = blockedPoint(run, c));
+    else if (!c.ok && !reason) {
+      const m = calculatedMeasure(run, keys);
+      if (m) ({ reason, fix } = m);
+    }
     if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {
       const args = node.arguments;
       drivenEdit = c.driven
@@ -228,6 +284,8 @@ export function constraintList(run) {
       drivenEdit,
       print: !!c.print,
       printEdit,
+      blocked: !!c.blocked,
+      fix,
       keys,
       ids,
       targets: c.refs.map((r) => ({

@@ -491,8 +491,38 @@ describe('los números resueltos se escriben en el código (fase 2)', () => {
     const r = exec('const h = 10;\nconst r = rect([0, 0], 30, h * 2);\nkeepDistance(r.points[1], r.points[2], 45);');
     const [c] = constraintList(r);
     expect(c.ok).toBe(false);
-    expect(c.reason).toBe('La medida «alto» de rect() (línea 2) se calcula: el motor solo puede cambiar números escritos');
+    expect(c.reason).toBe('La medida «alto» de rect() (línea 2) se calcula: el motor solo puede cambiar números escritos. «Escribir el número» pone su valor (20) en lugar de la cuenta');
     expect(writeBackEdits(r)).toEqual([]);
+  });
+
+  it('«Escribir el número» cambia la cuenta por su valor y el motor ya la cumple', () => {
+    const code = 'const p1 = point(0, 0);\nlet d = 2 * 16;\nconst r1 = rect(p1, d, 100);\nkeepDistance(p1, r1.points[1], 100);';
+    const [c] = constraintList(exec(code));
+    expect(c.ok).toBe(false);
+    expect(c.fix.label).toBe('Escribir el número');
+    const fixed = applyEdits(code, c.fix.edits());
+    expect(fixed).toContain('const r1 = rect(p1, 32, 100);');
+    expect(fixed).toContain('let d = 2 * 16;'); // la variable no se toca
+    const r2 = exec(fixed);
+    expect(constraintList(r2)[0].ok).toBe(true);
+    expect(applyEdits(fixed, writeBackEdits(r2))).toContain('rect(p1, 100, 100)');
+  });
+
+  it('dos medidas calculadas: las dos a la vez', () => {
+    const code = 'const k = 3;\nconst r = rect([0, 0], k * 10, k * 20);\nkeepDistance(r.points[0], r.points[2], 100);';
+    const [c] = constraintList(exec(code));
+    expect(c.fix.label).toBe('Escribir los números');
+    expect(applyEdits(code, c.fix.edits())).toContain('rect([0, 0], 30, 60)');
+  });
+
+  it('en un bucle o en una función no hay arreglo: solo el motivo', () => {
+    const loop = 'const p = point(0, 0);\nfor (let i = 1; i < 2; i++) {\n  const r = rect(p, i * 30, 50);\n  keepDistance(p, r.points[1], 100);\n}';
+    const [c] = constraintList(exec(loop));
+    expect(c.ok).toBe(false);
+    expect(c.fix).toBeNull();
+    expect(c.reason).toMatch(/«ancho» de rect\(\) \(línea 3\) se calcula: el motor solo puede cambiar números escritos$/);
+    const fn = 'const p = point(0, 0);\nfunction caja(w) {\n  return rect(p, w * 2, 50);\n}\nconst r = caja(15);\nkeepDistance(p, r.points[1], 100);';
+    expect(constraintList(exec(fn))[0].fix).toBeNull();
   });
 
   it('las medidas cuentan como grados de libertad', () => {

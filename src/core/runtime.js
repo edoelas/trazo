@@ -609,6 +609,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   }
 
   const FREE = 'un point(x, y) con números escritos';
+  // un punto calculado en una restricción no para el dibujo: la restricción
+  // queda bloqueada (en rojo, con el motivo) y el motor no la usa
+  let blocked = null;
   function cPoint(v, fn, name) {
     if (v && typeof v === 'object' && v.kind === 'circle') v = v.c; // circunferencia: su centro
     if (v instanceof GeomPoint && v.__fig) {
@@ -618,7 +621,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     }
     if (v instanceof SketchPoint) {
       if (opVar.has(v.__op)) return { type: 'p', key: opVar.get(v.__op) };
-      fail(`${fn}(): ${name} se calcula a partir de otros puntos; restringe los puntos de los que sale (los libres son ${FREE})`);
+      const key = `calc:${v.__op}`;
+      if (!geomConsts.has(key)) geomConsts.set(key, { key, x: v.x, y: v.y, fixed: true, computed: true, op: v.__op, deps: [] });
+      if (!blocked || blocked.loc !== currentLoc()) blocked = { loc: currentLoc(), op: v.__op, reason: `${name} se calcula a partir de otros puntos: el motor no lo mueve (los libres son ${FREE})` };
+      return { type: 'p', key };
     }
     if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number') fail(`${fn}(): ${name} es un [x, y] suelto; dale nombre: const p = point(x, y)`);
     fail(`${fn}(): ${name} debe ser un punto: ${FREE} (recibido: ${describe(v)})`);
@@ -656,6 +662,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     consCount.set(id, n + 1);
     const c = driven ? { kind, refs, value, id, n, driven: true } : { kind, refs, value, id, n };
     if (opts && opts.print) c.print = true; // cota imprimible: sale en el PNG
+    if (blocked && blocked.loc === id && !driven) c.blocked = { op: blocked.op, reason: blocked.reason }; // una cota de referencia sí puede medirlo
+    blocked = null;
     constraints.push(c);
   }
   /** Opciones de una cota: { print: true } la imprime (se pinta en el dibujo y en el PNG). */
@@ -1250,8 +1258,8 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   const numbers = {}; // números del código con el valor que les da el motor
   const written = new Map(); // k -> el número escrito en el código
   let approx = false; // si en algún momento se ha resuelto con la aproximación
-  // las cotas de referencia no entran en el motor: solo miden
-  const active = (r) => r.constraints.filter((c) => !c.driven);
+  // las cotas de referencia no entran en el motor (solo miden), ni las bloqueadas
+  const active = (r) => r.constraints.filter((c) => !c.driven && !c.blocked);
   const rerun = (extra = {}) =>
     createRuntime({ ...rtOpts, overrides: { ...overrides, ...extra.overrides }, numbers: { ...numbers, ...extra.numbers } }).run(code, runOpts);
   for (;;) {
@@ -1299,6 +1307,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
         let k = 0;
         return res.constraints.map((c) => {
           if (c.driven) return { ...c, residual: 0, ok: true };
+          if (c.blocked) return { ...c, residual: null, ok: false };
           const i = k++;
           return { ...c, residual: sol.residuals[i] ?? 0, ok: unstable ? false : sol.ok[i] ?? true };
         });
