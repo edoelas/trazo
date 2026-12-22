@@ -7,7 +7,9 @@
 // una o dos ecuaciones r(x) = 0 y se resuelve por mínimos cuadrados con
 // Levenberg-Marquardt, empezando en las posiciones escritas en el código. El
 // paso de mínima norma mueve los puntos lo menos posible; el punto que se está
-// arrastrando («pin») pesa más, así se adaptan los demás.
+// arrastrando («pin») pesa mucho más, así se adaptan los demás y él se queda
+// donde se suelta. Si así no se cumple todo (se lleva más allá de donde llega),
+// se resuelve otra vez con él como uno más: va al sitio posible más cercano.
 //
 // Las ecuaciones de cada tipo de restricción están en kinds.js. También va en
 // el Worker de blob (worker-source.js), con geom.js y kinds.js delante.
@@ -118,6 +120,18 @@ function solverEigen(S) {
  * scalarDof: { key: 0 | 1 }, total (grados de libertad del dibujo), converged }.
  */
 export function solveSketch(vars, constraints, { pin = [], scalars = [] } = {}) {
+  const sol = solveOnce(vars, constraints, pin, scalars);
+  if (sol.converged || !pin.length) return sol;
+  // el punto arrastrado no puede estar donde se suelta (más allá de lo que llega
+  // una barra…): sin pin, el motor lo lleva al sitio posible más cercano
+  const free = solveOnce(vars, constraints, [], scalars);
+  return free.converged ? free : sol;
+}
+
+/** PIN_SCALE: lo que se mueve un punto arrastrado frente a los demás (1). */
+const PIN_SCALE = 0.001;
+
+function solveOnce(vars, constraints, pin, scalars) {
   const byKey = new Map(vars.map((v) => [v.key, v]));
   const used = new Set();
   for (const c of constraints) for (const k of [...refKeys(c), ...refRadiusKeys(c)]) used.add(k);
@@ -170,7 +184,7 @@ export function solveSketch(vars, constraints, { pin = [], scalars = [] } = {}) 
   const scale = Float64Array.from(sKeys, (sk) => {
     const { owner } = free.get(sk);
     const isPinned = pinned.has(sk) || (owner != null && (pinned.has(String(owner)) || pinned.has(freePointCall(owner))));
-    return isPinned ? 0.03 : 1;
+    return isPinned ? PIN_SCALE : 1;
   });
   const coordValue = (vec, q) => (q.i != null ? vec[q.i] : q.terms.reduce((acc, [i, coef]) => acc + coef * (vec[i] - s0[i]), q.c));
   const lookup = (vec) => (key) => {

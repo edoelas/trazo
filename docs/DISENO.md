@@ -437,9 +437,14 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 [Vigente]
 - **Motor propio** (`src/core/solver.js`): busca la posición más cercana a la
   de partida que cumple todo (proyecciones sucesivas con mínimos cuadrados y
-  Levenberg-Marquardt si no hay solución). El punto que se arrastra pesa más:
-  se adaptan los demás. Si no se puede cumplir todo, queda lo más cerca posible
-  y las que fallan se marcan en rojo.
+  Levenberg-Marquardt si no hay solución). El punto que se arrastra pesa
+  mucho más (moverlo cuesta un millón de veces más), así que se adaptan los
+  demás y él se queda justo donde se suelta, sin decimales que nadie escribió.
+  Si así no se puede cumplir todo porque se lleva adonde no llega (el extremo
+  de dos barras, más lejos que su largo), se resuelve otra vez sin darle más
+  peso: se queda en el sitio posible más cercano, en vez de estirar las barras.
+  Si de verdad no se puede cumplir todo, queda lo más cerca posible y las que
+  fallan se marcan en rojo.
 - **Grados de libertad**: a partir del núcleo de la jacobiana. Un punto
   definido del todo se pinta en verde.
 - **Cada tipo de restricción es una ficha** en `src/core/kinds.js`: su función
@@ -892,7 +897,7 @@ actualizados en el nivel que corresponda.
     lo que se deshace queda igual) y arrastres en bocetos con restricciones
     (todas se siguen cumpliendo). Un dibujo nuevo que dé guerra se añade a su
     conjunto; un fallo conocido sin decidir va como `it.fails`, con el motivo.
-  Y una biblioteca de programas reales:
+  Y dos bibliotecas de programas reales:
   - `corpus.test.js`, la **biblioteca de tests de ejecución**: cada programa
     de `test/corpus/<área>/` (escritos a mano, uno por cosa que probar) y cada
     ejemplo de la aplicación se ejecuta como en la aplicación. Se comprueba
@@ -906,6 +911,18 @@ actualizados en el nivel que corresponda.
     comentario `// espera: error /…/`, `// espera: aviso /…/` o
     `// espera: incumplida` en la cabecera cambia lo que se espera. Lo que
     se arregla o se añade a la API lleva aquí su programa.
+  - `interacciones.test.js`, con el simulador `test/session.js`: lo que
+    haría alguien en la aplicación sobre dibujos con restricciones (arrastrar
+    un punto paso a paso, mover una figura, cambiar una cota, añadir o quitar
+    una restricción), aplicado como main.js (con el punto arrastrado fijado
+    para el motor y las posiciones escritas al soltar). Cada paso comprueba
+    que no hay errores, que el boceto es estable y se cumple, que al soltar
+    el código reproduce el dibujo al abrirlo otra vez, y mide cuánto salta
+    cada punto: con pasos cortos, un salto grande es que el motor ha cambiado
+    de solución. Además, un barrido arrastra cada punto libre y mueve cada
+    figura de los programas de la biblioteca y de los ejemplos que tienen
+    restricciones. Es donde el motor suele fallar: cada fallo suyo lleva aquí
+    su escena.
 - **De extremo a extremo, escritorio** (`scripts/e2e.mjs`, Playwright y
   Chromium a 1400×850): gestos reales en la interfaz (clics, arrastres,
   atajos) y su efecto en el código. Cada herramienta o gesto nuevo del visor
