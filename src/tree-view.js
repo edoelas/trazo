@@ -2,15 +2,21 @@
 //
 // Clic en un objeto: se selecciona (como en el visor). Clic en un grupo: se
 // resaltan en el visor todos sus objetos. Doble clic: va a la línea del código.
+// Un objeto se despliega en sus partes (core/tree.js, itemParts): un enlace
+// (↪) a cada punto que usa, que al elegirlo selecciona ese punto, y sus
+// valores como atributos, que seleccionan el objeto.
 // Pasar el ratón resalta lo que hay debajo. Flechas: moverse; → / ← despliegan
 // y pliegan. Lo desplegado se recuerda por clave (estable entre ejecuciones).
 
-import { buildTree, pathTo } from './core/tree.js';
+import { buildTree, pathTo, itemParts } from './core/tree.js';
 import { icon } from './icons.js';
 import { escapeHtml as esc } from './html.js';
 import { constraintList } from './core/sketch.js';
 
 const MAX_CHILDREN = 300; // por grupo; el resto se resume en una fila
+
+/** Tiene algo que desplegar (las partes de un objeto aún sin calcular cuentan). */
+const hasKids = (n) => n.children.length > 0 || (n.lazy && !n.loaded);
 
 export class SceneTree {
   /**
@@ -106,6 +112,7 @@ export class SceneTree {
       const kids = n.children.length > MAX_CHILDREN ? n.children.slice(0, MAX_CHILDREN) : n.children;
       for (const c of kids) {
         this.byKey.set(c.key, c);
+        if (c.lazy && !c.loaded && this.open.has(c.key)) this._load(c);
         rows.push(this._row(c, depth));
         if (c.children.length && this.open.has(c.key)) walk(c, depth + 1);
       }
@@ -162,6 +169,12 @@ export class SceneTree {
     }
   }
 
+  /** Calcula las partes de un objeto (al desplegarlo por primera vez). */
+  _load(n) {
+    n.loaded = true;
+    n.children = this.run ? itemParts(this.run, n.itemId) : [];
+  }
+
   _find(n, key) {
     if (n.key === key) return n;
     for (const c of n.children) {
@@ -172,18 +185,21 @@ export class SceneTree {
   }
 
   _row(n, depth) {
-    const group = n.children.length > 0;
+    const group = hasKids(n);
     const open = group && this.open.has(n.key);
     const sel = n.type === 'item' ? n.itemId === this.selected || this.multi.has(n.itemId) : n.key === this.active;
     const tags = n.tags.map((t) => `<span class="chip tr-tag">${esc(t)}</span>`).join('');
-    const title = [n.label, n.name, n.detail, ...n.tags].filter(Boolean).join(' · ') + (n.line ? ` · línea ${n.line}` : '');
+    const title = [n.type === 'link' ? `Enlace a ${n.detail}` : n.label, n.name, n.type === 'link' ? null : n.detail, ...n.tags, n.reason].filter(Boolean).join(' · ') + (n.line ? ` · línea ${n.line}` : '');
     return (
-      `<div class="tr-row${sel ? ' sel' : ''}${group ? ' group' : ''}${n.bad ? ' bad' : ''}${n.type === 'constraint' ? ' cons' : ''}" role="treeitem" tabindex="-1" data-key="${esc(n.key)}"` +
+      `<div class="tr-row${sel ? ' sel' : ''}${group ? ' group' : ''}${n.bad ? ' bad' : ''}${n.type === 'constraint' ? ' cons' : ''}${n.type === 'link' || n.type === 'attr' ? ` ${n.type}` : ''}" role="treeitem" tabindex="-1" data-key="${esc(n.key)}"` +
       ` aria-level="${depth + 1}" aria-selected="${sel}"${group ? ` aria-expanded="${open}"` : ''} style="--d:${depth}" title="${esc(title)}">` +
       `<span class="chev tr-chev${group ? '' : ' leaf'}" aria-hidden="true"></span>` +
       `<span class="tr-ico">${icon(n.icon)}</span>` +
-      `<span class="tr-label">${esc(n.label)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${n.detail ? ` <span class="tr-detail">${esc(n.detail)}</span>` : ''}${tags}</span>` +
-      (group ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
+      (n.type === 'link'
+        ? // «a → Punto a»: el parámetro y el objeto al que lleva
+          `<span class="tr-label"><span class="tr-detail">${esc(n.label)} →</span> ${esc(n.detail)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${tags}</span>`
+        : `<span class="tr-label">${esc(n.label)}${n.name ? ` <b>${esc(n.name)}</b>` : ''}${n.detail ? ` <span class="tr-detail">${esc(n.detail)}</span>` : ''}${tags}</span>`) +
+      (group && n.type !== 'item' ? `<span class="chip tr-count">${n.type === 'constraints' ? n.children.length : n.ids.length}</span>` : '') +
       (n.line ? `<span class="tr-line">${n.line}</span>` : '') +
       `</div>`
     );
@@ -210,9 +226,10 @@ export class SceneTree {
     const n = this.byKey.get(key);
     if (!n) return;
     this.focusKey = key;
-    if (n.type === 'item') {
+    if (n.type === 'item' || n.type === 'link' || n.type === 'attr') {
+      // un enlace selecciona el objeto al que lleva; un atributo, el suyo
       this.active = null;
-      this.cb.onSelect(n.itemId, { add });
+      this.cb.onSelect(n.type === 'link' ? n.target : n.type === 'attr' ? n.owner : n.itemId, { add });
     } else if (n.type === 'constraint') {
       this.active = key;
       this.selected = null;
@@ -226,7 +243,8 @@ export class SceneTree {
       this.dirty = true;
       this.render();
     }
-    const r = this._rowEl(key);
+    // un enlace salta a su destino (la selección ya ha desplegado hasta él)
+    const r = this._rowEl(n.type === 'link' ? this.focusKey : key);
     if (r) r.focus({ preventScroll: true });
   }
 
@@ -272,13 +290,13 @@ export class SceneTree {
         go(rows.length - 1);
         break;
       case 'ArrowRight':
-        if (n && n.children.length) {
+        if (n && hasKids(n)) {
           if (!this.open.has(n.key)) this._toggle(n.key, true);
           else go(i + 1);
         }
         break;
       case 'ArrowLeft': {
-        if (n && n.children.length && this.open.has(n.key)) this._toggle(n.key, false);
+        if (n && hasKids(n) && this.open.has(n.key)) this._toggle(n.key, false);
         else {
           // al grupo padre
           const level = Number(rows[i]?.getAttribute('aria-level'));

@@ -1107,6 +1107,20 @@ await page.waitForTimeout(100);
   const closedTree = !(await page.isVisible('#scene-tree')) && (await page.isVisible('#details'));
   await page.click('#toggle-tree');
   ok(closedTree && (await page.isVisible('#scene-tree')), 'árbol: se cierra y se abre desde la barra de actividad');
+  // partes de un objeto: enlaces a sus puntos y atributos; un enlace salta al punto
+  await page.evaluate(() => window.__trazo.editor.setValue('const a = point(40, 160, { fixed: true });\nconst b = point(240, 160);\nline(a, b);\nrect([20, 20], 100, 40);\n'));
+  await settle();
+  await page.waitForFunction(() => document.querySelectorAll('#scene-tree .tr-row').length === 4);
+  await page.locator('#scene-tree .tr-row', { hasText: 'Línea' }).locator('.tr-chev').click();
+  await page.locator('#scene-tree .tr-row', { hasText: 'Rectángulo' }).locator('.tr-chev').click();
+  const links = await page.$$eval('#scene-tree .tr-row.link', (rs) => rs.map((r) => r.textContent));
+  const attrs = await page.$$eval('#scene-tree .tr-row.attr', (rs) => rs.map((r) => r.querySelector('.tr-label').textContent));
+  ok(links.length === 2 && links[0].includes('Punto a') && links[0].includes('fijo') && attrs.join('|') === 'p x 20 · y 20|tamaño ancho 100 · alto 40', `árbol: partes de la línea (${links.length} enlaces) y del rectángulo (${attrs.join('|')})`);
+  await page.locator('#scene-tree .tr-row.link', { hasText: 'Punto b' }).click();
+  await page.waitForTimeout(200);
+  const focused = await page.evaluate(() => document.activeElement?.closest('.tr-row')?.querySelector('.tr-label')?.textContent);
+  const selKind = await page.evaluate(() => window.__trazo.run.scene.items.find((i) => i.id === window.__trazo.viewer.selectedId)?.kind);
+  ok(focused?.startsWith('Punto b') && selKind === 'point', `árbol: un enlace selecciona su punto y salta a él (${focused})`);
   if (shots) await page.screenshot({ path: `${shots}/9-arbol.png` });
 }
 

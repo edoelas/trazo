@@ -16,8 +16,16 @@
 //
 // Un grupo con un solo hijo se sustituye por ese hijo, que se lleva el nombre
 // del grupo como etiqueta (p. ej. «Rectángulo · marco()»): menos niveles sin
-// perder de dónde viene. Los objetos de la biblioteca (circle, text…) son
-// hojas: su interior no se muestra.
+// perder de dónde viene. Los objetos de la biblioteca (circle, text…) no
+// enseñan su código por dentro, sino sus partes (itemParts): al desplegarlos,
+// un enlace a cada point() que usan y los demás valores como atributos.
+//
+// Los puntos declarados con point() salen donde se declaran, con lo que les
+// deja el motor (fijo, definido, grados de libertad); los que calcula la
+// biblioteca (midpoint, intersectionPoint…), con la etiqueta «calculado».
+
+import { geometryParams } from './params.js';
+import { formatNumber } from './edits.js';
 
 const CALL_LABEL = {
   union: 'Unión',
@@ -44,6 +52,11 @@ const CALL_LABEL = {
   text: 'Texto',
   textBox: 'Texto',
   point: 'Punto',
+  midpoint: 'Punto medio',
+  intersectionPoint: 'Corte',
+  pointOn: 'Punto sobre',
+  project: 'Proyección',
+  mirror: 'Simétrico',
   background: 'Fondo',
 };
 const KIND_LABEL = { path: 'Trazo', point: 'Punto', background: 'Fondo', text: 'Texto' };
@@ -85,7 +98,21 @@ function itemInfo(item, run) {
 }
 
 /**
- * @param {object} run  ejecución: scene, scopes, calls, loops, fns
+ * Etiquetas de un punto: «calculado» si lo pone la biblioteca; si es tuyo,
+ * «fijo» o lo que le deja el motor («definido», «1 GDL»…).
+ */
+function pointTags(item, run) {
+  if (item.lib) return ['calculado'];
+  const op = item.anchors[0]?.ref;
+  if (run.trace?.[op]?.data?.fixed) return ['fijo'];
+  const v = (run.sketch?.vars || []).find((x) => x.op === op);
+  if (!v || v.fixed || v.dof == null) return [];
+  return [v.dof === 0 ? 'definido' : `${v.dof} GDL`];
+}
+
+/**
+ * @param {object} run  ejecución: scene, scopes, calls, loops, fns (y, para
+ *   las etiquetas de los puntos, trace y sketch)
  * @returns {object} raíz: { key, type: 'root', children, ids }
  *   cada nodo: { key, type: 'item'|'fn'|'loop'|'iter'|'group', label, name?, detail?,
  *   tags: [], line, icon, children, ids (objetos que contiene), itemId? }
@@ -125,14 +152,14 @@ export function buildTree(run) {
   };
 
   for (const item of scene.items) {
-    // los puntos sueltos no se listan (también llevan item.guide); la construcción sí
-    if (item.guide && item.kind !== 'guide') continue;
+    if (item.guide && item.kind !== 'guide' && item.kind !== 'point') continue;
     const info = itemInfo(item, run);
     // geometría de construcción: se lista (se puede elegir y restringir) con su etiqueta
     const cons = item.kind === 'guide' || item.construction;
-    const tags = cons ? ['construcción'] : [];
+    const tags = cons ? ['construcción'] : item.kind === 'point' ? pointTags(item, run) : [];
     if (cons) info.icon = 'construction';
-    const leaf = { type: 'item', key: item.id, itemId: item.id, ...info, tags, children: [], ids: [item.id] };
+    // sus partes se calculan al desplegarlo (itemParts): lazy
+    const leaf = { type: 'item', key: item.id, itemId: item.id, ...info, tags, children: [], ids: [item.id], lazy: item.kind !== 'background' };
     scopeNode(item.sc).children.push(leaf);
   }
 
@@ -189,6 +216,46 @@ function finish(node, prefix) {
     return c;
   });
   if (node.type !== 'item') node.ids = node.children.flatMap((c) => c.ids);
+}
+
+const num = (v) => formatNumber(v, 2);
+
+/** Valores de una fila de Detalles, cortos: «120» o «x 40 · y 40». */
+function fieldsText(row) {
+  const f = row.fields || [];
+  if (f.length === 1 && f[0].name === row.label) return num(f[0].v);
+  return f.map((x) => `${x.name} ${num(x.v)}`).join(' · ');
+}
+
+/**
+ * Partes de un objeto, para desplegarlo en el árbol: las filas de Detalles
+ * (geometryParams). Un punto que sale de un point() es un enlace a ese punto
+ * ({ type: 'link', target }); lo demás, un atributo de solo lectura
+ * ({ type: 'attr' }, con «calculado» si no se puede cambiar escribiendo).
+ */
+export function itemParts(run, itemId) {
+  const scene = run && run.scene;
+  const item = scene && scene.items.find((it) => it.id === itemId);
+  if (!item || item.kind === 'background') return [];
+  let rows;
+  try {
+    rows = geometryParams(item, run).rows;
+  } catch {
+    return [];
+  }
+  const points = new Map(scene.items.filter((it) => it.kind === 'point').map((it) => [it.anchors[0]?.ref, it]));
+  return rows.map((row) => {
+    const key = `${itemId}>${row.key}`;
+    // (la posición de un punto es suya: no se enlaza a sí mismo)
+    const target = row.ref != null && item.kind !== 'point' ? points.get(row.ref) : null;
+    if (target) {
+      const info = itemInfo(target, run);
+      return { type: 'link', key, target: target.id, label: row.label, name: info.name, detail: info.label, tags: pointTags(target, run), line: info.line, icon: 'link', ids: [target.id], children: [] };
+    }
+    const calc = (row.fields || []).length > 0 && row.fields.every((f) => !f.editable);
+    const reason = (row.fields || []).find((f) => f.reason)?.reason || null;
+    return { type: 'attr', key, owner: itemId, label: row.label, name: null, detail: fieldsText(row), tags: calc ? ['calculado'] : [], reason, line: null, icon: 'hash', ids: [itemId], children: [] };
+  });
 }
 
 /** Claves de los grupos que contienen un objeto (para desplegar hasta él). */

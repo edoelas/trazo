@@ -528,6 +528,18 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Imán**: a vértices, centros, puntos medios y cortes. Si el destino es un
   punto con nombre, se escribe el nombre y no los números, para que lo nuevo
   quede unido a lo anterior.
+- **El árbol de la escena dice de qué está hecha cada cosa, no solo dónde se
+  dibujó.** Los objetos se agrupan por el código que los dibujó (funciones,
+  bucles), y cada objeto se despliega en sus partes: un **enlace** a cada
+  `point()` que usa y sus demás valores como **atributos** de solo lectura,
+  los mismos que Detalles (allí se editan; no hay dos sitios con campos). Un
+  enlace no copia el nodo ni se despliega (así no hay árboles infinitos):
+  elegirlo selecciona su destino y salta a él. Los puntos declarados salen
+  donde se declaran, con lo que les deja el motor (fijo, definido, grados de
+  libertad); los que calcula la biblioteca, con «calculado». Las partes se
+  calculan al desplegar, para que un árbol grande siga siendo rápido.
+  Descartado: sacar cada punto dentro de la primera figura que lo usa (no
+  coincide con el código y obliga a repetirlo en las demás).
 
 ---
 

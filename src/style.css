@@ -2040,6 +2040,18 @@ label.insp-row {
 .tr-row.cons .tr-ico {
   color: var(--dim);
 }
+/* partes de un objeto: enlaces a sus puntos y atributos de solo lectura */
+.tr-row.link .tr-ico {
+  color: var(--accent);
+}
+.tr-row.attr .tr-label,
+.tr-row.attr .tr-ico {
+  color: var(--muted);
+}
+.tr-row.attr .tr-detail {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
 
 
 /* iconos bicolor de las herramientas de dibujo: la forma en el color del texto y

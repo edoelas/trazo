@@ -742,7 +742,14 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   el objeto lleva su nombre como etiqueta («Rectángulo `marco()`»). Lo de
   dentro de la biblioteca (`circle`, `text`…) es un único objeto. Cada fila
   muestra el tipo, el nombre de la variable si lo hay (`const sol = …`), un
-  extracto de los textos y la línea. Clic en un objeto: se selecciona (y al
+  extracto de los textos y la línea. Los puntos declarados con `point()`
+  salen donde se declaran, con lo que les deja el motor (fijo, definido,
+  2 GDL…); los que calcula la biblioteca (`midpoint`…), con «calculado».
+  Cada objeto se despliega en sus partes: un enlace (↪) a cada punto
+  declarado que usa («a → Punto a»), que al elegirlo selecciona ese punto, y
+  sus demás valores como atributos («tamaño ancho 100 · alto 60», con
+  «calculado» si no se pueden cambiar escribiendo), que se editan en
+  Detalles. Clic en un objeto: se selecciona (y al
   seleccionar en el visor, el árbol se despliega hasta él). Clic en un grupo:
   se resaltan todos sus objetos. Doble clic o Intro: va a la línea. Flechas
   para moverse; → y ← despliegan y pliegan. Se puede plegar y cambiar de alto.
@@ -908,7 +915,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/core/edits.js` | Traduce gestos en cambios `{start, end, text}`: mover literales, estilo local/origen, insertar sentencias. Si no se puede (valor calculado), lo explica. |
 | `src/core/text.js` | Maquetación de texto (saltos, `fit`, `overflow`, alineación) con las métricas precalculadas. Sin imports: se incrusta en el Worker. |
 | `src/core/glyphs.js`, `src/fonts.js`, `src/fonts/` | Contornos de las letras (cargados bajo demanda por cara) y métricas que se envían al Worker. Se generan con `scripts/build-fonts.mjs`. |
-| `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables) y su panel. |
+| `src/core/tree.js`, `src/tree-view.js` | Árbol de la escena a partir de los ámbitos (agrupa, pliega los grupos de un hijo, claves estables), las partes de cada objeto (enlaces a sus puntos y atributos) y su panel. |
 | `src/render/display.js` | Lista de dibujo: la escena como órdenes de rellenar o trazar un trazado (con su matriz y su recorte), la misma para todos los formatos. El texto y el número de las cotas imprimibles van como contornos de las letras. |
 | `src/render/canvas.js` | Pinta la lista de dibujo con Canvas 2D: el visor y el PNG. |
 | `src/core/preview.js` | Datos de la previsualización: tamaño del lienzo y del PNG, de dónde sale el tamaño y qué se sale. |

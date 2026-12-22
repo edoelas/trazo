@@ -12,7 +12,8 @@ import { angleGeometry, sketchDims } from './sketch.js';
 
 /**
  * @typedef {{ name: string, v: number, editable: boolean, reason?: string }} Field
- * @typedef {{ key: string, label: string, fields: Field[], note?: string, edits?: (vals: number[]) => object[] }} Row
+ * @typedef {{ key: string, label: string, fields: Field[], note?: string, ref?: number|null, edits?: (vals: number[]) => object[] }} Row
+ *   ref: en una fila de un punto, la acción point() de la que sale (null: escrito o calculado)
  * @returns {{ type: string, fn: string|null, rows: Row[], measures: Row[], info: Row[] }}
  *   type: 'point' | 'line' | 'polyline' | 'polygon' | 'circle' | 'ellipse' | 'rect' | 'shape' | 'text' | 'guide'
  *   rows: parámetros del código; measures: medidas de la forma (algunas
@@ -227,6 +228,9 @@ const why = (e) => {
 
 /** Fila x, y de un punto (vértice o punto suelto). */
 function pointRow(key, label, anchor, p, run) {
+  return { ...pointRow_(key, label, anchor, p, run), ref: anchor.ref ?? null };
+}
+function pointRow_(key, label, anchor, p, run) {
   try {
     const t = anchorTarget(anchor, run);
     if (t.driven) return driven(key, label, p, t.driven, run);
@@ -328,6 +332,9 @@ function specRows(item, call, spec, run) {
 }
 
 function handlePointRow(item, key, label, p, run) {
+  return { ...handlePointRow_(item, key, label, p, run), ref: p.ref ?? null };
+}
+function handlePointRow_(item, key, label, p, run) {
   try {
     const t = handleTargets(item, key, run);
     if (t.driven) return driven(key, label, p, t.driven, run);
