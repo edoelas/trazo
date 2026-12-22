@@ -77,7 +77,7 @@
   --v-ruler-fg: #827c73;
   --v-ruler-line: #c3bdb1;
   --v-guide-line: #b8559a;
-  --v-dim: #c06f58;
+  --v-dim: #2f7bc2; /* cotas: azul, solo en pantalla */
   --v-line: 1;
 }
 
@@ -125,7 +125,7 @@
   --v-ruler-fg: #a39d93;
   --v-ruler-line: #433f39;
   --v-guide-line: #e47cc0;
-  --v-dim: #e8977c;
+  --v-dim: #6aaee8;
 }
 
 :root[data-contrast='high'] {

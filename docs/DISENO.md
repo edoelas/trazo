@@ -472,12 +472,16 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   400), para que ocupen siempre la misma parte de la imagen; con un tamaño
   fijo salían diminutas en un dibujo grande y enormes en uno pequeño. En
   Ajustes, un porcentaje sobre ese tamaño automático. Al editar se ven como
-  las demás cotas del visor (no cambia cómo se trabaja); el estilo de plano
-  solo sale en el PNG y en la previsualización. Descartado: `printDimensions()`
+  las demás cotas del visor (no cambia cómo se trabaja), pero con la etiqueta
+  rellena del azul de las cotas, para saber cuáles saldrán en la imagen; el
+  estilo de plano solo sale en el PNG y en la previsualización. Descartado
+  marcarlas solo con otro color (la tinta del tema: en el oscuro no se veía
+  sobre la hoja blanca). Descartado: `printDimensions()`
   para todas (no deja elegir), un tamaño fijo en unidades del documento y,
   como ajuste manual, un tamaño absoluto (dejaría de adaptarse al dibujo).
 - **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
-  colocan sin taparse entre sí.
+  colocan sin taparse entre sí. En el visor son azules (`--v-dim`), un azul
+  más vivo que el de la selección; antes eran coral, el color del logo.
 - El visor solo escribe restricciones en el nivel superior del programa. Las
   que están en bucles y funciones se resuelven, pero se editan en el código.
 - [Aplazado] **Restricciones implícitas** al dibujar (horizontal al dibujar

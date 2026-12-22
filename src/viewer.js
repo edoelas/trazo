@@ -1070,11 +1070,12 @@ export class Viewer {
       const w = ctx.measureText(dm.text).width + 8 * ui;
       const h = 16 * ui;
       const r = { k, x: at.x - w / 2, y: at.y - h / 2, w, h };
-      ctx.fillStyle = T.labelHalo;
+      const col = ctx.strokeStyle;
+      // las que salen en la imagen ({ print: true }): la etiqueta rellena
+      ctx.fillStyle = dm.print ? col : T.labelHalo;
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-      const col = ctx.strokeStyle;
-      ctx.fillStyle = dm.editable || dm.bad ? col : T.disabled;
+      ctx.fillStyle = dm.print ? T.labelHalo : dm.editable || dm.bad ? col : T.disabled;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(dm.text, at.x, at.y + 0.5);

@@ -1289,10 +1289,23 @@ await page.waitForTimeout(100);
   ok((await code()).includes('keepAngle([a, b], [c, d], 45, { print: true });'), 'la casilla «imprimir la cota» escribe { print: true }');
   ok(await page.evaluate(() => window.__trazo.run.scene.printDims.length === 1 && window.__trazo.run.scene.printDims[0].text === '45°'), 'la cota imprimible es parte de la escena (sale en el PNG)');
   ok(await page.isChecked('#inspector [data-cons="print"] input'), 'la casilla queda marcada');
+  // en el visor se distingue: la etiqueta de una cota imprimible va rellena (del azul de las cotas)
+  const labelFill = () =>
+    page.evaluate(() => {
+      const v = window.__trazo.viewer;
+      const k = v.dims.findIndex((d) => d.kind === 'angle');
+      const h = v._dimHits.find((x) => x.k === k);
+      const px = v.ctx.getImageData(Math.round((h.x + 2.5) * v.dpr), Math.round((h.y + 2.5) * v.dpr), 1, 1).data;
+      return [px[0], px[1], px[2]];
+    });
+  const filled = await labelFill();
+  ok(filled[2] > filled[0] + 40, `la etiqueta de la cota imprimible va rellena de azul (${filled})`);
   await page.click('#inspector [data-cons="print"] label');
   await settle();
   await settle();
   ok((await code()).includes('keepAngle([a, b], [c, d], 45);') && (await page.evaluate(() => window.__trazo.run.scene.printDims.length)) === 0, 'desmarcarla quita la opción');
+  const plain = await labelFill();
+  ok(Math.abs(plain[2] - plain[0]) < 20, `y la de una que no se imprime, sin rellenar (${plain})`);
   await page.click('#inspector [data-cons="delete"] button');
   await settle();
   ok(!(await code()).includes('keepAngle'), 'Quitar restricción borra su línea');
