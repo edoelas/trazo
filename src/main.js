@@ -16,7 +16,7 @@ import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, ne
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote, booleanMoveParts } from './core/handles.js';
-import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
+import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, solvedLiterals, constraintList, constraintMarks } from './core/sketch.js';
@@ -29,6 +29,7 @@ import { readPalette, viewerTheme, alpha } from './palette.js';
 import { drawCode, shapePreview, CONS } from './ui/draw-code.js';
 import { installKeys, keyLabel, keysHelpHtml, conflicts } from './ui/keys.js';
 import { initDocTabs } from './ui/doc-tabs.js';
+import { initConstraintTool } from './ui/constraint-tool.js';
 const $ = (sel) => document.querySelector(sel);
 
 // localStorage puede no existir o lanzar (p. ej. en un marco aislado)
@@ -129,7 +130,29 @@ const app = {
   fitOnNextRun() {
     fitNext = true;
   },
+  get viewer() {
+    return viewer;
+  },
+  get inspector() {
+    return inspector;
+  },
+  get editBlocked() {
+    return editBlocked;
+  },
+  /** Si se puede editar desde la interfaz: hay una ejecución terminada que corresponde al código. */
+  editReady: () => !!(lastRun && lastRun.scene && !editBlocked && runner.idle && lastRun.version === model.getVersionId()),
+  get currentTool() {
+    return currentTool;
+  },
+  setTool: (tool) => setTool(tool),
+  syncToolbar: () => syncToolbar(),
+  insertOffset: () => insertOffset(),
+  applyEdits: (edits, opts) => applyEdits(edits, opts),
 };
+
+// herramienta Restricción (ui/constraint-tool.js)
+const consTool = initConstraintTool(app);
+const cons = consTool.state;
 
 // ---- números que ha cambiado el motor -------------------------------------------
 // Si las restricciones mandan sobre un número escrito (el ancho de un rect, la x
@@ -230,8 +253,8 @@ const viewer = new Viewer($('#viewer'), {
     return dm.edits(v);
   }),
   toolPoints: (tool, n) => updateDrawBar(tool, n),
-  pick: (doc) => consPick(doc),
-  pickPreview: (doc) => consPreview(doc),
+  pick: (doc) => consTool.pick(doc),
+  pickPreview: (doc) => consTool.preview(doc),
   specHandles: (item) => (lastRun?.scene ? itemHandles(item, lastRun.scene) : []),
   canEdit(item, k) {
     if (editBlocked) return { ok: false, reason: editBlocked };
@@ -528,7 +551,7 @@ function onResult(run) {
   }
   lastRun = run;
   // lo elegido con la herramienta Restricción era de la ejecución anterior
-  if (typeof cons !== 'undefined' && cons && cons.picks.length && cons.version !== run.version) consReset();
+  if (cons.picks.length && cons.version !== run.version) consTool.reset();
   const errLine = run.error ? run.error.line ?? run.calls.get(run.error.loc)?.loc.start.line : null;
   setErrorMarker(editor, run.error ? { ...run.error, line: errLine } : null);
   if (run.error) markPane('code');
@@ -1204,8 +1227,8 @@ function setTool(tool) {
   if (tool !== 'select' && isMobile()) setPane('view');
   currentTool = tool;
   viewer.setTool(tool, { clicks: DRAW_TOOLS[tool]?.clicks || 0 });
-  if (typeof cons !== 'undefined' && cons) cons.fixed = null;
-  consReset();
+  cons.fixed = null;
+  consTool.reset();
   syncToolbar();
   hint(isMobile() ? TOUCH_HINTS[tool] ?? TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label : TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label);
 }
@@ -1277,7 +1300,6 @@ const toggleSetting = (key) => () => {
   applyViewOptions();
 };
 
-const NEED_NAME = { point: 'un punto', edge: 'un lado', circle: 'una circunferencia' };
 
 // Componentes de la biblioteca para el grupo «Insertar» de la barra y su menú.
 const INSERTS = [
@@ -1425,7 +1447,7 @@ const TOOLBAR = [
       label: `${c.label}: ${c.help}`,
       short: c.label,
       pressed: () => currentTool === 'constrain' && cons.fixed === k,
-      run: () => setConstraintTool(k),
+      run: () => consTool.start(k),
     })),
   ] },
   { id: 'view', title: 'Vista', items: [
@@ -1621,7 +1643,7 @@ const KEYS_EXTRA = [
   { id: 'redo', group: 'Seleccionar y editar', key: 'Ctrl+Mayús+Z', also: ['Ctrl+Y'], label: 'Rehacer', run: () => editor.trigger('trazo', 'redo', null) },
   // Intro: aplica la restricción propuesta o termina varias líneas / polígono
   { id: 'enter', group: 'Seleccionar y editar', key: 'Intro', label: 'Terminar la figura de varios puntos, o aplicar la restricción propuesta', when: () => (currentTool === 'constrain' && !!cons.pending) || viewer.toolPts.length > 0, run: () => {
-    if (currentTool === 'constrain') consChoose(cons.pending);
+    if (currentTool === 'constrain') consTool.choose(cons.pending);
     else viewer.finishTool();
   } },
   // Esc cierra de dentro hacia fuera: menús y ventanitas, el panel flotante, los puntos elegidos, la herramienta, la selección
@@ -1632,7 +1654,7 @@ const KEYS_EXTRA = [
     else if (!insertMenu.hidden) toggleInsert(false);
     else if (!variantMenu.hidden) closeVariantMenu();
     else if (open) togglePanel(open.key, false);
-    else if (currentTool === 'constrain' && cons.picks.length) consReset();
+    else if (currentTool === 'constrain' && cons.picks.length) consTool.reset();
     else if (viewer.toolPts.length) viewer.cancelTool();
     else if (currentTool !== 'select') setTool('select');
     else select(null);
@@ -2220,179 +2242,6 @@ function updateDrawBar(tool, n) {
 $('#draw-undo').addEventListener('click', () => viewer.undoToolPoint());
 $('#draw-cancel').addEventListener('click', () => viewer.cancelTool());
 $('#draw-finish').addEventListener('click', () => viewer.finishTool());
-
-// ---- herramienta Restricción ------------------------------------------------------------
-// Cada relación se escribe como una línea keep…() (ver src/core/constraints.js) y el
-// motor de restricciones (src/core/solver.js) coloca los puntos para cumplirla.
-
-var cons = { picks: [], version: null, fixed: null, pending: null };
-
-// Una herramienta de la barra (cons.fixed, ver CONSTRAINT_TOOLS): se eligen los
-// elementos que admite y, en cuanto están, se escribe la relación que toca.
-function setConstraintTool(tool) {
-  if (currentTool === 'constrain' && cons.fixed === tool) return setTool('select'); // segundo clic: la apaga
-  setTool('constrain');
-  cons.fixed = tool;
-  renderCons();
-  syncToolbar();
-  hint(`${CONSTRAINT_TOOLS[tool].label}: ${CONSTRAINT_TOOLS[tool].help}`);
-}
-const wantText = (want) => want.map((w) => NEED_NAME[w]).join(' o ');
-const NEED_TWO = { point: 'dos puntos', edge: 'dos lados', circle: 'dos circunferencias' };
-/** Lo que admite la herramienta antes de elegir nada: «un lado o dos puntos». */
-function formsText(tool) {
-  const parts = CONSTRAINT_TOOLS[tool].forms.map(([needs]) => {
-    // «dos puntos y un lado»: los repetidos, juntos
-    const count = new Map();
-    for (const x of needs.split('+')) count.set(x, (count.get(x) || 0) + 1);
-    return [...count].map(([x, n]) => (n === 2 ? NEED_TWO[x] : NEED_NAME[x])).join(' y ');
-  });
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} o ${parts.at(-1)}` : parts[0];
-}
-/** Qué se puede elegir ahora con la herramienta. */
-const nextText = (tool, picks) => (picks.length ? wantText(constraintToolStep(tool, picks).want) : formsText(tool));
-const consReady = () => lastRun && lastRun.scene && !editBlocked && runner.idle && lastRun.version === model.getVersionId();
-const consRadius = () => ((viewer.touch ? 20 : 9) * (settings.large ? 1.4 : 1)) / viewer.view.s;
-const pickShape = (p) => (p.type === 'point' ? { point: p.p.doc } : p.type === 'circle' ? { circle: p.c.c.doc, r: p.c.rDoc } : { a: p.e.a.doc, b: p.e.b.doc });
-
-function consPreview(doc) {
-  if (!consReady()) return null;
-  const p = pickAt(lastRun, doc, consRadius(), { guides: settings.showHidden || settings.showConstruction });
-  return p ? pickShape(p) : null;
-}
-
-function consPick(doc) {
-  if (!consReady()) {
-    hint(editBlocked || 'Espera a que termine la ejecución');
-    return;
-  }
-  const p = pickAt(lastRun, doc, consRadius(), { guides: settings.showHidden || settings.showConstruction });
-  if (!p) {
-    hint('Ahí no hay ningún punto ni lado');
-    return;
-  }
-  const tool = cons.fixed;
-  if (cons.version !== lastRun.version || (!tool && cons.picks.length >= 2)) {
-    cons.picks = [];
-    cons.pending = null;
-  }
-  if (tool) {
-    // otro clic en el mismo lado: lo que ya valía (su longitud)
-    if (cons.pending && sameEdge(p, cons.picks[cons.picks.length - 1])) return consChoose(cons.pending);
-    // con una herramienta, solo vale lo que admite: decide la relación al completarse
-    const next = constraintToolStep(tool, [...cons.picks, p]);
-    if (!next.kind && !next.want.length) {
-      hint(`${CONSTRAINT_TOOLS[tool].label}: elige ${nextText(tool, cons.picks)}`);
-      return;
-    }
-    cons.picks.push(p);
-    cons.version = lastRun.version;
-    if (next.kind && !next.want) return consChoose(next.kind);
-    // ya vale (un lado: su longitud) pero admite más: se aplica con Enter, otro clic en él o el botón
-    cons.pending = next.kind || null;
-    renderCons();
-    return;
-  }
-  cons.picks.push(p);
-  cons.version = lastRun.version;
-  renderCons();
-}
-
-/** Escribe la restricción elegida en el código; el motor decide qué se mueve (Ctrl+Z la quita). */
-function consChoose(kind) {
-  if (!consReady() || cons.version !== lastRun.version) return consStale();
-  let plan;
-  try {
-    plan = planConstraint(kind, cons.picks, lastRun, { at: insertOffset() })[0];
-  } catch (e) {
-    if (!(e instanceof EditNotPossible)) throw e;
-    hint(e.message);
-    inspector.setMessage(e.message);
-    renderCons();
-    return;
-  }
-  editor.pushUndoStop();
-  applyEdits(plan.edits, { pinAt: consLeaders(kind, cons.picks) });
-  editor.pushUndoStop();
-  // el cursor, tras la línea nueva: lo siguiente se escribe detrás
-  if (plan.stmt) {
-    const e = plan.stmt;
-    const shift = plan.edits.reduce((s, x) => (x !== e && x.start < e.start ? s + x.text.length - (x.end - x.start) : s), 0);
-    editor.setPosition(model.getPositionAt(e.start + shift + e.text.length));
-  }
-  const moved = plan.movedAfter ? ` · va detrás de la línea ${plan.movedAfter}: el cursor estaba antes de lo que usa` : '';
-  hint(`${CONSTRAINTS[kind].label}: ${plan.desc.charAt(0).toLowerCase() + plan.desc.slice(1)}${moved} · Ctrl+Z para deshacer`);
-  consReset();
-}
-
-function consStale() {
-  hint('El código ha cambiado: vuelve a elegir');
-  consReset();
-}
-
-// Al aplicar una restricción, lo que manda se queda quieto y se adapta lo demás,
-// como en un CAD: el punto que se pone sobre una recta o una circunferencia, o el
-// segundo elemento elegido. Devuelve dónde empiezan los point(…) que mandan.
-function consLeaders(kind, picks) {
-  if (picks.length < 2) return [];
-  const pointFirst = CONSTRAINTS[kind].needs.startsWith('point+') && CONSTRAINTS[kind].needs !== 'point+point';
-  const leaders = pointFirst ? picks.filter((p) => p.type !== 'point') : [picks[0]];
-  const pts = leaders.flatMap((p) => (p.type === 'point' ? [p.p] : p.type === 'circle' ? [p.c.c] : [p.e.a, p.e.b]));
-  return pts.map((p) => (p.src.type === 'name' && p.src.decl.init ? p.src.decl.init.start : null)).filter((x) => x != null);
-}
-
-function consReset() {
-  if (typeof cons === 'undefined') return;
-  cons.picks = [];
-  cons.pending = null;
-  renderCons();
-}
-
-/** ¿Son el mismo lado? (para el segundo clic que confirma su longitud) */
-function sameEdge(p, q) {
-  if (!p || !q || p.type !== 'edge' || q.type !== 'edge') return false;
-  const eq = (u, v) => Math.abs(u.x - v.x) < 1e-6 && Math.abs(u.y - v.y) < 1e-6;
-  return (eq(p.e.a, q.e.a) && eq(p.e.b, q.e.b)) || (eq(p.e.a, q.e.b) && eq(p.e.b, q.e.a));
-}
-
-function renderCons() {
-  const bar = $('#cons-bar');
-  if (!bar) return;
-  bar.hidden = currentTool !== 'constrain';
-  const text = $('#cons-text');
-  const acts = $('#cons-actions');
-  const btn = (label, act) => `<button type="button" class="btn" data-cons="${act}">${label}</button>`;
-  let overlay = null;
-  if (!bar.hidden && lastRun) {
-    const names = cons.picks.map((p) => escapeHtml(pickLabel(p, lastRun)));
-    if (cons.fixed) {
-      const n = cons.picks.length;
-      text.innerHTML =
-        `<b>${escapeHtml(CONSTRAINT_TOOLS[cons.fixed].label)}</b> · ` +
-        names.map((nm, i) => `<b>${i + 1}.</b> ${nm} · `).join('') +
-        (cons.pending ? `Enter o clic otra vez en el lado: <b>${escapeHtml(CONSTRAINTS[cons.pending].label.toLowerCase())}</b> · o elige ` : 'elige ') +
-        escapeHtml(nextText(cons.fixed, cons.picks));
-      acts.innerHTML = (cons.pending ? btn(CONSTRAINTS[cons.pending].label, `k:${cons.pending}`) : '') + (n ? btn('Vaciar', 'cancel') : '');
-      overlay = n ? { picks: cons.picks.map(pickShape) } : null;
-    } else if (cons.picks.length) {
-      const kinds = availableConstraints(cons.picks, lastRun);
-      text.innerHTML = names.map((n, i) => `<b>${i ? '2.' : '1.'}</b> ${n}`).join(' ') + (cons.picks.length < 2 ? ' · elige otro elemento' + (kinds.length ? ' o:' : '') : kinds.length ? ' ·' : ' · no hay ninguna relación para estos dos');
-      acts.innerHTML = kinds.map((k) => btn(CONSTRAINTS[k].label, `k:${k}`)).join('') + btn('Vaciar', 'cancel');
-      overlay = { picks: cons.picks.map(pickShape) };
-    } else {
-      text.textContent = 'Elige un punto o un lado';
-      acts.innerHTML = '';
-    }
-  }
-  viewer.setOverlay(overlay);
-}
-$('#cons-bar').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cons]');
-  if (!b) return;
-  const a = b.dataset.cons;
-  if (a === 'cancel') consReset();
-  else if (a.startsWith('k:')) consChoose(a.slice(2));
-});
 
 // Para depurar y para los tests de extremo a extremo
 window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return kbdWanted; }, get cons() { return cons; }, keyConflicts: () => conflicts(KEYMAP), get tool() { return currentTool; } };
