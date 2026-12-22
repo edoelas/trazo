@@ -2,9 +2,8 @@
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/600.css';
 import './style.css';
-import { createEditor, editorInput, setTyping, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, monaco } from './editor.js';
+import { createEditor, applyOffsetEdits, setErrorMarker, lineRangeDecoration, setEditorAppearance, monaco } from './editor.js';
 import { icon } from './icons.js';
-import { escapeHtml } from './html.js';
 import { siblings, apply, contentBounds } from './core/scene.js';
 import { previewInfo } from './core/preview.js';
 import { resolveOptions, unsetOptions, optionsEdits } from './core/options.js';
@@ -36,6 +35,9 @@ import { initToolbar } from './ui/toolbar.js';
 import { initInsertMenu } from './ui/insert-menu.js';
 import { initPrefs } from './ui/prefs.js';
 import { openHelpWindow } from './ui/help-window.js';
+import { initMobile, isMobile } from './ui/mobile.js';
+import { initReference } from './ui/reference.js';
+import { initLayout } from './ui/layout.js';
 import { TOOL_HINTS, TOUCH_HINTS, DRAW_SLOTS } from './ui/tools.js';
 import { loadSettings, saveSettingsTo } from './ui/settings.js';
 const $ = (sel) => document.querySelector(sel);
@@ -167,10 +169,18 @@ const app = {
   applyAppearance: () => applyAppearance(),
   applyViewOptions: () => applyViewOptions(),
   renderToolbarSettings: () => toolbar.renderSettings(),
+  get sceneTree() {
+    return sceneTree;
+  },
+  syncSettingsPane: () => syncSettingsPane(),
 };
 
 // barra de estado y consola (ui/status.js)
 const { hint, internalError, setStatus, setRunning, showConsole } = initStatus(app);
+
+// móvil: un panel a la vez, el teclado y la barra del trazo en curso (ui/mobile.js)
+const mobile = initMobile(app);
+const { setPane, markPane, setKeyboard, updateDrawBar } = mobile;
 
 // herramienta Restricción (ui/constraint-tool.js)
 const consTool = initConstraintTool(app);
@@ -904,106 +914,9 @@ function applyAppearance() {
 }
 systemDark.addEventListener('change', () => settings.theme === 'system' && applyAppearance());
 
-// Disposición de escritorio: el espacio de trabajo (una cabecera con los dibujos
-// y, debajo, solo el código, código | dibujo o solo el dibujo), el lateral con
-// los paneles abiertos y la barra de actividad. En el móvil manda el CSS (pestañas).
-// Paneles del lateral, de arriba abajo. Escena, Detalles y Consola se recuerdan
-// (settings); la ayuda y los ajustes empiezan cerrados. w: peso por defecto en
-// el alto: los abiertos se reparten el lateral en proporción.
-const SIDE_PANES = [
-  { key: 'tree', el: $('#tree-pane'), w: 1, label: 'la escena' },
-  { key: 'details', el: $('#details'), w: 1.7, label: 'los detalles' },
-  { key: 'quick', el: $('#quick-help'), w: 2, label: 'la ayuda rápida' },
-  { key: 'ref', el: $('#help-ref'), w: 2, label: 'la referencia' },
-  { key: 'prefs', el: $('#prefs-pane'), w: 2, label: 'los ajustes' },
-  { key: 'console', el: $('#console-pane'), w: 0.6, label: 'la consola' },
-];
-const extraOpen = { quick: false, ref: false, prefs: false };
-const isExtra = (k) => k in extraOpen;
-const paneOpen = (k) => (isExtra(k) ? extraOpen[k] : settings[k]);
-const paneW = (p) => settings.paneW?.[p.key] ?? p.w;
-// un separador encima de cada panel (salvo el primero); se ve si hay otro abierto encima
-for (const p of SIDE_PANES.slice(1)) {
-  const sp = document.createElement('div');
-  sp.id = `split-pane-${p.key}`;
-  sp.className = 'splitter h';
-  sp.setAttribute('role', 'separator');
-  sp.setAttribute('aria-orientation', 'horizontal');
-  sp.setAttribute('aria-label', `Redimensionar ${p.label}`);
-  p.el.before(sp);
-  p.split = sp;
-}
-
-function applyLayout() {
-  const main = $('main');
-  const work = settings.work;
-  const side = SIDE_PANES.some((p) => paneOpen(p.key));
-  main.style.setProperty('--left', settings.leftPct + '%');
-  main.style.setProperty('--details-w', settings.detailsW + 'px');
-  const FILL = 'minmax(0, 1fr)';
-  const code = work === 'view' ? '0' : work === 'code' ? FILL : 'var(--left)';
-  const view = work === 'code' ? '0' : FILL;
-  const split = work === 'both' ? 'var(--zone-w)' : '0'; // los separadores son la línea
-  main.style.setProperty('--cols', [code, split, view, side ? 'var(--zone-w)' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
-  main.dataset.work = work;
-  main.classList.toggle('no-side', !side);
-  const sb = $('#sidebar');
-  let above = false;
-  for (const p of SIDE_PANES) {
-    const open = paneOpen(p.key);
-    p.el.style.setProperty('--w', paneW(p));
-    if (isExtra(p.key)) p.el.hidden = !open;
-    if (p.split) p.split.hidden = !(open && above);
-    above ||= open;
-  }
-  sb.classList.toggle('has-extra', Object.values(extraOpen).some(Boolean));
-  sb.classList.toggle('no-tree', !settings.tree);
-  sb.classList.toggle('no-details', !settings.details);
-  sb.classList.toggle('no-console', !settings.console);
-  for (const b of document.querySelectorAll('#work-mode [data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === work));
-  requestAnimationFrame(() => sceneTree.render());
-  syncToolbar();
-}
-
-/** Mostrar u ocultar un panel (Escena, Detalles, Consola). */
-function setPanel(key, open) {
-  settings[key] = open;
-  saveSettings();
-  applyLayout();
-}
-
-/**
- * Mostrar u ocultar un panel de ayuda o los ajustes ('quick', 'ref', 'prefs').
- * En el móvil se ven en la pestaña Detalles.
- */
-function togglePanel(key, show = !extraOpen[key]) {
-  const el = SIDE_PANES.find((p) => p.key === key).el;
-  const had = el.contains(document.activeElement);
-  extraOpen[key] = show;
-  if (show && key === 'prefs') syncSettingsPane();
-  applyLayout();
-  if (show) {
-    if (isMobile()) setPane('details');
-    // con teclado físico, la referencia se abre lista para buscar
-    if (key === 'ref' && matchMedia('(pointer: fine)').matches) $('#ref-search').select();
-  } else if (had) document.activeElement?.blur();
-}
-
-/** Tras cambiar el tamaño de las zonas, el dibujo se vuelve a encuadrar. */
-function relayout() {
-  saveSettings();
-  applyLayout();
-  requestAnimationFrame(() => viewer.fit());
-}
-
-/** Qué se ve en el centro: 'code', 'both' o 'view'. */
-function setWork(mode) {
-  if (settings.work === mode) return;
-  settings.work = mode;
-  relayout();
-  // el editor vuelve a medir su sitio al aparecer
-  if (mode !== 'view') requestAnimationFrame(() => editor.layout());
-}
+// disposición: paneles del lateral, qué se ve en el centro y separadores (ui/layout.js)
+const layout = initLayout(app);
+const { extraOpen, applyLayout, setPanel, togglePanel, relayout, setWork, openDetails } = layout;
 
 function applyViewOptions() {
   viewer.setOptions({
@@ -1238,7 +1151,7 @@ const ACTIVITY = [
     label: 'Detalles del objeto seleccionado',
     key: 'I',
     pressed: () => settings.details,
-    run: () => (isMobile() ? setPane(pane === 'details' ? 'view' : 'details') : setPanel('details', !settings.details)),
+    run: () => (isMobile() ? setPane(mobile.pane === 'details' ? 'view' : 'details') : setPanel('details', !settings.details)),
   },
   {
     id: 'toggle-console',
@@ -1270,7 +1183,7 @@ function syncToolbar() {
 // Atajos de teclado: la tabla (ui/keys.js) junta los de los botones y los que
 // no tienen botón. Las letras solas, fuera del código y de los campos de texto;
 // con Ctrl/⌘, en todas partes salvo los que el editor ya usa (docs/DISENO.md §7).
-const floatingPanel = () => SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key] && p.el.contains(document.activeElement));
+const floatingPanel = () => layout.openExtra({ focused: true });
 const KEYS_EXTRA = [
   { id: 'select-all', group: 'Seleccionar y editar', key: 'Ctrl+A', label: 'Seleccionar todas las figuras', run: () => {
     const ids = (lastRun?.scene?.items || []).filter((it) => !it.guide && it.kind !== 'background' && it.kind !== 'point').map((it) => it.id);
@@ -1287,7 +1200,7 @@ const KEYS_EXTRA = [
   // Esc cierra de dentro hacia fuera: menús y ventanitas, el panel flotante, los puntos elegidos, la herramienta, la selección
   { id: 'close-panel', key: 'Esc', zone: 'all', when: () => !!floatingPanel(), run: () => togglePanel(floatingPanel().key, false) },
   { id: 'escape', group: 'Seleccionar y editar', key: 'Esc', label: 'Cerrar la ventanita o el panel flotante, cancelar lo que se está dibujando, volver a Seleccionar o deseleccionar', run: () => {
-    const open = SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key]);
+    const open = layout.openExtra();
     if (stylePop.open) stylePop.close();
     else if (insertMenu.open) insertMenu.toggle(false);
     else if (toolbar.variantOpen) toolbar.closeVariantMenu();
@@ -1313,25 +1226,6 @@ const KEYMAP = [...ACTIONS.filter((a) => a.key && a.dispatch !== false).map((a) 
 installKeys(() => KEYMAP);
 $('#quick-keys').innerHTML = keysHelpHtml(KEYMAP);
 
-// Columna de detalles a la derecha: se abre al seleccionar, se puede cerrar
-function openDetails(open) {
-  if (settings.details === open) return;
-  setPanel('details', open);
-}
-$('#details-close').addEventListener('click', () => (isMobile() ? setPane('view') : setPanel('details', false)));
-$('#tree-close').addEventListener('click', () => setPanel('tree', false));
-$('#console-close').addEventListener('click', () => setPanel('console', false));
-for (const b of document.querySelectorAll('#work-mode [data-mode]')) b.addEventListener('click', () => setWork(b.dataset.mode));
-// flechas dentro del selector (es un grupo de opciones)
-$('#work-mode').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const modes = ['code', 'both', 'view'];
-  const i = (modes.indexOf(settings.work) + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
-  setWork(modes[i]);
-  $(`#work-mode [data-mode="${modes[i]}"]`).focus();
-  e.preventDefault();
-});
-
 // menú Insertar (ui/insert-menu.js)
 const insertMenu = initInsertMenu(app);
 
@@ -1339,14 +1233,11 @@ const insertMenu = initInsertMenu(app);
 let fitNext = false;
 const tabs = initDocTabs(app, startDoc);
 const docName = () => tabs.docName();
-$('#quick-close').addEventListener('click', () => togglePanel('quick', false));
-$('#ref-close').addEventListener('click', () => togglePanel('ref', false));
 // «Abrir en una ventana nueva» (ui/help-window.js)
 const popout = (pane, title) => openHelpWindow(pane, title) || hint('El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página');
 $('#quick-popout').addEventListener('click', () => popout($('#quick-help'), 'Ayuda rápida'));
 $('#ref-popout').addEventListener('click', () => popout($('#help-ref'), 'Referencia de la API'));
 
-$('#prefs-close').addEventListener('click', () => togglePanel('prefs', false));
 
 // panel de Ajustes (ui/prefs.js)
 const prefs = initPrefs(app);
@@ -1398,100 +1289,11 @@ async function saveFile(blob, filename) {
   dlg.showModal();
 }
 
-// Referencia de la API (F2): generada de las declaraciones y del JSDoc
-{
-  // en las descripciones, las llamadas como point(x, y) se ven como código
-  const prose = (t) => escapeHtml(t).replace(/\b([a-zA-Z][\w.]*\((?:[^()]|\([^()]*\))*\))/g, '<code>$1</code>');
-  const entry = (e) => {
-    const args = e.params.map((p) => `<span class="${p.optional ? 'opt' : ''}">${escapeHtml(p.optional ? `[${p.name}]` : p.name)}</span>`).join(', ');
-    const search = `${e.name} ${e.description} ${e.handles}`.toLowerCase();
-    return (
-      `<div class="ref-fn" data-search="${escapeHtml(search)}">` +
-      `<code class="ref-sig"><b>${escapeHtml(e.name)}</b>(${args})</code>` +
-      (e.description ? `<p>${prose(e.description)}</p>` : '') +
-      (e.examples.length ? `<pre class="ref-ex">${escapeHtml(e.examples.join('\n'))}</pre>` : '') +
-      (e.handles ? `<p class="note ref-handles">Tiradores: ${escapeHtml(e.handles)}</p>` : '') +
-      `</div>`
-    );
-  };
-  const group = (g) => `<section class="ref-group"><h3 class="sec-title">${escapeHtml(g.title)}</h3>${g.note ? `<p class="note ref-note">${prose(g.note)}</p>` : ''}${g.entries.map(entry).join('')}</section>`;
-  $('#help-body').innerHTML = REFERENCE.map((p) => `<section class="ref-part"><h2>${p.title}</h2><p class="note ref-note">${prose(p.note)}</p>${p.groups.map(group).join('')}</section>`).join('');
-  const total = REFERENCE.reduce((n, p) => n + p.groups.reduce((m, g) => m + g.entries.length, 0), 0);
-  const count = $('#ref-count');
-  count.textContent = `${total} funciones`;
-  // buscar: cada palabra tiene que aparecer en el nombre, la descripción o los tiradores
-  $('#ref-search').addEventListener('input', (e) => {
-    const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
-    let shown = 0;
-    for (const fn of $('#help-body').querySelectorAll('.ref-fn')) {
-      const hit = words.every((w) => fn.dataset.search.includes(w));
-      fn.hidden = !hit;
-      if (hit) shown++;
-    }
-    for (const sec of $('#help-body').querySelectorAll('.ref-group, .ref-part')) sec.hidden = !sec.querySelector('.ref-fn:not([hidden])');
-    $('#help-body').classList.toggle('filtered', words.length > 0);
-    $('#ref-empty').hidden = shown > 0;
-    count.textContent = words.length ? `${shown} de ${total}` : `${total} funciones`;
-  });
-}
+// Referencia de la API (F2, ui/reference.js)
+initReference(REFERENCE);
 
 applyAppearance();
 applyViewOptions();
-
-// Separadores arrastrables (editor | visor | lateral, y escena / detalles / consola)
-function splitter(el, onMove) {
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('dragging');
-    const move = (ev) => {
-      onMove(ev);
-      applyLayout();
-    };
-    const up = () => {
-      el.classList.remove('dragging');
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      saveSettings();
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-  });
-}
-splitter($('#split'), (ev) => {
-  const r = $('main').getBoundingClientRect();
-  // ancho del código: desde el borde exterior de su zona hasta el puntero
-  const w = ev.clientX - r.left;
-  settings.leftPct = Math.min(75, Math.max(15, (w / r.width) * 100));
-});
-// doble clic en el separador: mitad y mitad
-$('#split').addEventListener('dblclick', () => {
-  const m = $('main').getBoundingClientRect();
-  const center = ($('.left').getBoundingClientRect().left + $('.right').getBoundingClientRect().right) / 2;
-  settings.leftPct = ((center - m.left) / m.width) * 100;
-  relayout();
-});
-splitter($('#split-details'), (ev) => {
-  const r = $('main').getBoundingClientRect();
-  // desde el puntero hasta la barra de actividad
-  settings.detailsW = Math.round(Math.min(r.width * 0.5, Math.max(220, $('#activity').getBoundingClientRect().left - ev.clientX)));
-});
-// Separadores del lateral: reparten entre los dos paneles que separan el alto
-// que ocupan juntos (los demás no cambian)
-for (const [i, p] of SIDE_PANES.entries()) {
-  if (!p.split) continue;
-  splitter(p.split, (ev) => {
-    const a = SIDE_PANES.slice(0, i).reverse().find((q) => paneOpen(q.key));
-    if (!a) return;
-    const ra = a.el.getBoundingClientRect();
-    const total = ra.height + p.el.getBoundingClientRect().height;
-    const MIN = 60;
-    const ha = Math.min(total - MIN, Math.max(MIN, ev.clientY - ra.top - 1));
-    const sum = paneW(a) + paneW(p);
-    const round = (x) => Math.round(x * 1000) / 1000;
-    settings.paneW = { ...settings.paneW, [a.key]: round((sum * ha) / total), [p.key]: round((sum * (total - ha)) / total) };
-  });
-}
 
 // Eliminar la geometría seleccionada (borra su sentencia del código)
 function deleteSelection() {
@@ -1560,116 +1362,7 @@ function deleteMany() {
   hint(`Eliminados ${items.length} objetos · Ctrl+Z para deshacer`);
 }
 
-// ---- móvil: un panel a la vez (Código / Dibujo / Detalles) ---------------------------------------
-
-function isMobile() {
-  return window.matchMedia('(max-width: 760px)').matches;
-}
-var pane = 'view'; // var: puede consultarse antes de llegar aquí durante el arranque
-function setPane(p) {
-  if (p !== 'code') setKeyboard(false);
-  pane = p;
-  $('main').dataset.pane = p;
-  if (p === 'details') requestAnimationFrame(() => sceneTree.render());
-  for (const b of document.querySelectorAll('#mobile-tabs [data-pane]')) {
-    b.setAttribute('aria-pressed', String(b.dataset.pane === p));
-    if (b.dataset.pane === p) delete b.dataset.dot;
-  }
-  $('#tip').hidden = true; // el tooltip (ui/toolbar.js) era de lo que ya no se ve
-}
-/** Punto en la pestaña: hay algo nuevo en ese panel (selección, error). */
-function markPane(p) {
-  if (!isMobile() || p === pane) return;
-  const b = document.querySelector(`#mobile-tabs [data-pane="${p}"]`);
-  if (b) b.dataset.dot = '';
-}
-document.querySelector('#mobile-tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-pane]');
-  if (b) setPane(b.dataset.pane);
-});
-// setPane('view') se llama al final del bloque del teclado: setKeyboard usa vv y fullH, que aún no existen
-
-// ---- teclado en el móvil: se abre y se cierra con un botón ----------------------------------------
-// En la pestaña Código el dibujo ocupa la mitad de arriba y el código la de abajo. Tocar el código
-// coloca el cursor sin abrir el teclado (campo de solo lectura); el botón lo abre. Con el teclado
-// abierto la app se ajusta a la parte visible y el código gana espacio.
-
-var kbdWanted = false;
-// var (no let/const): setPane → setKeyboard puede llegar aquí antes durante el arranque, y con
-// let/const eso es un ReferenceError en desarrollo (en la compilación minificada no se notaba)
-var fullH = 0; // alto visible sin teclado
-var vv = window.visualViewport;
-
-function keyboardShown() {
-  if (!kbdWanted) return false;
-  // sin visualViewport (o en un emulador) no se puede medir: se supone abierto
-  return !vv || vv.height < fullH - 120 || !matchMedia('(pointer: coarse)').matches;
-}
-function setKeyboard(on) {
-  const touch = matchMedia('(pointer: coarse)').matches;
-  kbdWanted = on;
-  const input = touch ? setTyping(editor, on) : editorInput(editor);
-  // el teclado solo cambia al volver a enfocar el campo (iOS lo exige dentro del toque)
-  if (input && document.activeElement === input) input.blur();
-  if (on || input) editor.focus();
-  syncKeyboard();
-  onViewport();
-}
-function syncKeyboard() {
-  const shown = keyboardShown();
-  document.body.classList.toggle('kbd', shown);
-  const b = $('#kbd-toggle');
-  b.setAttribute('aria-pressed', String(kbdWanted));
-  b.setAttribute('aria-label', kbdWanted ? 'Cerrar el teclado' : 'Abrir el teclado');
-  b.dataset.tip = b.getAttribute('aria-label');
-  if (shown) setTimeout(() => { const pos = editor.getPosition(); if (pos) editor.revealPositionInCenterIfOutsideViewport(pos); }, 60);
-}
-function onViewport() {
-  if (!vv) return;
-  if (!kbdWanted || vv.height > fullH) fullH = Math.max(vv.height, kbdWanted ? 0 : vv.height);
-  // la app ocupa exactamente la parte visible (iOS no la encoge solo al salir el teclado)
-  if (kbdWanted && vv.scale === 1) document.documentElement.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
-  else document.documentElement.style.removeProperty('--app-h');
-  const wasShown = document.body.classList.contains('kbd');
-  // el teclado se cerró con el botón Atrás del sistema
-  if (wasShown && kbdWanted && vv.height >= fullH - 120) setKeyboard(false);
-  else syncKeyboard();
-  if (document.body.classList.contains('kbd')) window.scrollTo(0, 0);
-}
-if (vv) {
-  fullH = vv.height;
-  vv.addEventListener('resize', onViewport);
-  vv.addEventListener('scroll', onViewport);
-  window.addEventListener('orientationchange', () => { fullH = 0; setTimeout(onViewport, 300); });
-  onViewport();
-}
-// pointerdown + preventDefault: el botón no roba el foco al editor
-$('#kbd-toggle').addEventListener('pointerdown', (e) => e.preventDefault());
-$('#kbd-toggle').addEventListener('click', () => setKeyboard(!kbdWanted));
-setPane('view');
-editor.onDidBlurEditorText(() => setTimeout(() => {
-  if (kbdWanted && !editor.hasTextFocus()) { kbdWanted = false; if (matchMedia('(pointer: coarse)').matches) setTyping(editor, false); syncKeyboard(); }
-}, 100));
-syncKeyboard();
-
-// ---- barra del trazo en curso: Terminar sin teclado ----------------------------------------------
-
-function updateDrawBar(tool, n) {
-  const DRAW_MIN = { line: 2, polyline: 2, polygon: 3 };
-  const bar = $('#draw-bar');
-  if (!bar) return;
-  bar.hidden = !(DRAW_MIN[tool] && n > 0);
-  if (bar.hidden) return;
-  $('#draw-count').textContent = `${n} punto${n === 1 ? '' : 's'}`;
-  $('#draw-finish').hidden = tool === 'line';
-  $('#draw-finish').disabled = n < DRAW_MIN[tool];
-  $('#draw-finish').textContent = tool === 'polygon' ? 'Terminar · close()' : 'Terminar · end()';
-}
-$('#draw-undo').addEventListener('click', () => viewer.undoToolPoint());
-$('#draw-cancel').addEventListener('click', () => viewer.cancelTool());
-$('#draw-finish').addEventListener('click', () => viewer.finishTool());
-
 // Para depurar y para los tests de extremo a extremo
-window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return kbdWanted; }, get cons() { return cons; }, keyConflicts: () => conflicts(KEYMAP), get tool() { return currentTool; } };
+window.__trazo = { editor, viewer, get run() { return lastRun; }, select, setPane, setKeyboard, get keyboard() { return mobile.keyboard; }, get cons() { return cons; }, keyConflicts: () => conflicts(KEYMAP), get tool() { return currentTool; } };
 
 requestRun(true);

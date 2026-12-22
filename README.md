@@ -927,6 +927,9 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/ui/tools.js` | Catálogo de las herramientas de dibujo (con sus variantes y atajos) y de los componentes del menú Insertar: solo datos. |
 | `src/ui/insert-menu.js` | Menú Insertar: el componente, centrado en lo que se ve del dibujo (de construcción en modo Construcción). |
 | `src/ui/prefs.js`, `src/ui/help-window.js` | Panel de Ajustes; copia de un panel de ayuda en una ventana aparte. |
+| `src/ui/layout.js` | Disposición de escritorio: paneles del lateral (los flotantes de ayuda y ajustes), qué se ve en el centro y los separadores. |
+| `src/ui/mobile.js` | Móvil: un panel a la vez, el teclado que se abre con un botón y la barra del trazo en curso. |
+| `src/ui/reference.js` | Referencia de la API (F2) generada del JSDoc, con su buscador. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 

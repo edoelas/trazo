@@ -730,8 +730,18 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   la escribe en `planConstraint`, su función `keep…()` en `runtime.js`, su
   declaración en `api.d.js` y su icono en `icons.js`. `test/kinds.test.js`
   falla si falta alguna de estas piezas. Y sus tests de comportamiento.
-- **Una herramienta del visor**: una entrada en la barra (`main.js`), su
-  traducción a código en `edits.js`/`constraints.js`, y tests e2e.
+- **Una herramienta del visor**: una entrada en la barra (la tabla `TOOLBAR`
+  de `main.js`; si es de dibujo, en el catálogo de `src/ui/tools.js`), su
+  atajo en esa misma entrada (sale solo en el tooltip y en la ayuda), su
+  traducción a código en `src/ui/draw-code.js` o `edits.js`/`constraints.js`,
+  y tests e2e.
+- **Una parte de la interfaz**: un módulo en `src/ui/` con una función
+  `init…(app)`. `app` es el objeto que crea `main.js` con lo que comparten
+  las partes (el estado vivo con getters y las acciones comunes: `hint`,
+  `applyEdits`, `setTool`…). Las partes no importan nada de `main.js`, y
+  lo que no depende de la página (el código que se escribe, los textos, la
+  carga de ajustes) va en funciones puras con tests. `main.js` solo conecta
+  las piezas: la ejecución, la selección y qué hace cada botón.
 - **Un exportador**: un módulo en `src/export/` registrado en su índice.
 - **Un ejemplo** (`src/examples.js`): los ejemplos van de menos a más
   (Primeros pasos, el dibujo con el que arranca Trazo, primero; Montañas,
