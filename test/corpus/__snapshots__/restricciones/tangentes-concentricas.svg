@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="122" viewBox="-1 -1 182 122">
+<path d="M-1 -1L181 -1L181 121L-1 121Z" fill="#ffffff"/>
+<path d="M100 60C100 82.091 82.091 100 60 100C37.909 100 20 82.091 20 60C20 37.909 37.909 20 60 20C82.091 20 100 37.909 100 60Z" fill="#bde0fe"/>
+<path d="M100 60C100 82.091 82.091 100 60 100C37.909 100 20 82.091 20 60C20 37.909 37.909 20 60 20C82.091 20 100 37.909 100 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 60C160 76.569 146.569 90 130 90C113.431 90 100 76.569 100 60C100 43.431 113.431 30 130 30C146.569 30 160 43.431 160 60Z" fill="#ffc8dd"/>
+<path d="M160 60C160 76.569 146.569 90 130 90C113.431 90 100 76.569 100 60C100 43.431 113.431 30 130 30C146.569 30 160 43.431 160 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 60C80 71.046 71.046 80 60 80C48.954 80 40 71.046 40 60C40 48.954 48.954 40 60 40C71.046 40 80 48.954 80 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

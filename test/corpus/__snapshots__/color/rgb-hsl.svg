@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="278" height="118" viewBox="-21 -21 278 118">
+<path d="M-21 -21L257 -21L257 97L-21 97Z" fill="#ffffff"/>
+<path d="M0 0L36 0L36 36L0 36Z" fill="#0064ff"/>
+<path d="M0 0L36 0L36 36L0 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 40L36 40L36 76L0 76Z" fill="hsla(0, 80%, 50%, 0.7)"/>
+<path d="M0 40L36 40L36 76L0 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 0L76 0L76 36L40 36Z" fill="#3264cd"/>
+<path d="M40 0L76 0L76 36L40 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 40L76 40L76 76L40 76Z" fill="hsla(60, 80%, 50%, 0.7)"/>
+<path d="M40 40L76 40L76 76L40 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 0L116 0L116 36L80 36Z" fill="#64649b"/>
+<path d="M80 0L116 0L116 36L80 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M80 40L116 40L116 76L80 76Z" fill="hsla(120, 80%, 50%, 0.7)"/>
+<path d="M80 40L116 40L116 76L80 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 0L156 0L156 36L120 36Z" fill="#966469"/>
+<path d="M120 0L156 0L156 36L120 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 40L156 40L156 76L120 76Z" fill="hsla(180, 80%, 50%, 0.7)"/>
+<path d="M120 40L156 40L156 76L120 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 0L196 0L196 36L160 36Z" fill="#c86437"/>
+<path d="M160 0L196 0L196 36L160 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 40L196 40L196 76L160 76Z" fill="hsla(240, 80%, 50%, 0.7)"/>
+<path d="M160 40L196 40L196 76L160 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200 0L236 0L236 36L200 36Z" fill="#fa6405"/>
+<path d="M200 0L236 0L236 36L200 36Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200 40L236 40L236 76L200 76Z" fill="hsla(300, 80%, 50%, 0.7)"/>
+<path d="M200 40L236 40L236 76L200 76Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="202" height="155" viewBox="-21 -32 202 155">
+<path d="M-21 -32L181 -32L181 123L-21 123Z" fill="#ffffff"/>
+<path d="M0 0L160 40" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M105 80C105 82.761 102.761 85 100 85C97.239 85 95 82.761 95 80C95 77.239 97.239 75 100 75C102.761 75 105 77.239 105 80Z" fill="#ff0000"/>
+<path d="M105 80C105 82.761 102.761 85 100 85C97.239 85 95 82.761 95 80C95 77.239 97.239 75 100 75C102.761 75 105 77.239 105 80Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 80C70 82.761 67.761 85 65 85C62.239 85 60 82.761 60 80C60 77.239 62.239 75 65 75C67.761 75 70 77.239 70 80Z" fill="#0000ff"/>
+<path d="M70 80C70 82.761 67.761 85 65 85C62.239 85 60 82.761 60 80C60 77.239 62.239 75 65 75C67.761 75 70 77.239 70 80Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M105 -5.923C105 -3.162 102.761 -0.923 100 -0.923C97.239 -0.923 95 -3.162 95 -5.923C95 -8.685 97.239 -10.923 100 -10.923C102.761 -10.923 105 -8.685 105 -5.923Z" fill="green"/>
+<path d="M105 -5.923C105 -3.162 102.761 -0.923 100 -0.923C97.239 -0.923 95 -3.162 95 -5.923C95 -8.685 97.239 -10.923 100 -10.923C102.761 -10.923 105 -8.685 105 -5.923Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M105 96.691C105 99.453 102.761 101.691 100 101.691C97.239 101.691 95 99.453 95 96.691C95 93.93 97.239 91.691 100 91.691C102.761 91.691 105 93.93 105 96.691Z" fill="orange"/>
+<path d="M105 96.691C105 99.453 102.761 101.691 100 101.691C97.239 101.691 95 99.453 95 96.691C95 93.93 97.239 91.691 100 91.691C102.761 91.691 105 93.93 105 96.691Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="130" viewBox="-25 -25 150 130">
+<path d="M-25 -25L125 -25L125 105L-25 105Z" fill="#ffffff"/>
+<path d="M0 0L100 0L50 80Z" fill="#eeeeee"/>
+<path d="M0 0L100 0L50 80Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M4 0C4 2.209 2.209 4 0 4C-2.209 4 -4 2.209 -4 0C-4 -2.209 -2.209 -4 0 -4C2.209 -4 4 -2.209 4 0Z" fill="#ff0000"/>
+<path d="M4 0C4 2.209 2.209 4 0 4C-2.209 4 -4 2.209 -4 0C-4 -2.209 -2.209 -4 0 -4C2.209 -4 4 -2.209 4 0Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104 0C104 2.209 102.209 4 100 4C97.791 4 96 2.209 96 0C96 -2.209 97.791 -4 100 -4C102.209 -4 104 -2.209 104 0Z" fill="#ff0000"/>
+<path d="M104 0C104 2.209 102.209 4 100 4C97.791 4 96 2.209 96 0C96 -2.209 97.791 -4 100 -4C102.209 -4 104 -2.209 104 0Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M54 80C54 82.209 52.209 84 50 84C47.791 84 46 82.209 46 80C46 77.791 47.791 76 50 76C52.209 76 54 77.791 54 80Z" fill="#ff0000"/>
+<path d="M54 80C54 82.209 52.209 84 50 84C47.791 84 46 82.209 46 80C46 77.791 47.791 76 50 76C52.209 76 54 77.791 54 80Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100 0L50 80" fill="none" stroke="#0000ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

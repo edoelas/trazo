@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="398" viewBox="-60 62 860 398">
+<path d="M-60 62L800 62L800 460L-60 460Z" fill="#ffffff"/>
+<path d="M-60 62L800 62L800 460L-60 460Z" fill="#ffe3b3"/>
+<path d="M540 240C540 289.706 499.706 330 450 330C400.294 330 360 289.706 360 240C360 190.294 400.294 150 450 150C499.706 150 540 190.294 540 240Z" fill="#ffd58a"/>
+<path d="M512 240C512 274.242 484.242 302 450 302C415.758 302 388 274.242 388 240C388 205.758 415.758 178 450 178C484.242 178 512 205.758 512 240Z" fill="#ff9f43"/>
+<path d="M555 240L585 240" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M540.933 292.5L566.913 307.5" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M502.5 330.933L517.5 356.913" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M450 345L450 375" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M397.5 330.933L382.5 356.913" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M359.067 292.5L333.087 307.5" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M345 240L315 240" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M359.067 187.5L333.087 172.5" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M397.5 149.067L382.5 123.087" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M450 135L450 105" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M502.5 149.067L517.5 123.087" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M540.933 187.5L566.913 172.5" fill="none" stroke="#ff9f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-40 400L120 230L300 400Z" fill="#b5838d"/>
+<path d="M120 230L170.4 277.6L125.4 264L113.76 274.2L75.2 277.6Z" fill="#fffaf2"/>
+<path d="M180 400L330 200L480 400Z" fill="#9d7085"/>
+<path d="M330 200L372 256L333 240L322.2 252L288 256Z" fill="#fffaf2"/>
+<path d="M380 400L560 170L780 400Z" fill="#8a6079"/>
+<path d="M560 170L621.6 234.4L568 216L554.8 229.8L509.6 234.4Z" fill="#fffaf2"/>
+<path d="M20 400L230 270L440 400Z" fill="#5f4b6e"/>
+<path d="M230 270L288.8 306.4L234.2 296L219.08 303.8L171.2 306.4Z" fill="#fffaf2"/>
+<path d="M360 400L530 290L700 400Z" fill="#4c3d5e"/>
+<path d="M530 290L577.6 320.8L533.4 312L521.16 318.6L482.4 320.8Z" fill="#fffaf2"/>
+<path d="M-40 400L780 400L780 440L-40 440Z" fill="#2f2840"/>
+<path transform="matrix(1 0 0 1 170 110)" d="M-12 0C-9 -8 -3 -8 0 0C3 -8 9 -8 12 0" fill="none" stroke="#3d3450" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0.8 0 0 0.8 210 88)" d="M-12 0C-9 -8 -3 -8 0 0C3 -8 9 -8 12 0" fill="none" stroke="#3d3450" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(1.2 0 0 1.2 255 124)" d="M-12 0C-9 -8 -3 -8 0 0C3 -8 9 -8 12 0" fill="none" stroke="#3d3450" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

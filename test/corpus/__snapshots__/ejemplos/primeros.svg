@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+<path d="M0 0L600 0L600 400L0 400Z" fill="#ffffff"/>
+<path d="M0 0L600 0L600 400L0 400Z" fill="#f4f1ea"/>
+<path d="M40 40L180 40L180 130L40 130Z" fill="#f2cc8f"/>
+<path d="M40 40L180 40L180 130L40 130Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M350 85C350 112.614 327.614 135 300 135C272.386 135 250 112.614 250 85C250 57.386 272.386 35 300 35C327.614 35 350 57.386 350 85Z" fill="#f2cc8f"/>
+<path d="M350 85C350 112.614 327.614 135 300 135C272.386 135 250 112.614 250 85C250 57.386 272.386 35 300 35C327.614 35 350 57.386 350 85Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M550 85C550 109.853 514.183 130 470 130C425.817 130 390 109.853 390 85C390 60.147 425.817 40 470 40C514.183 40 550 60.147 550 85Z" fill="#f2cc8f"/>
+<path d="M550 85C550 109.853 514.183 130 470 130C425.817 130 390 109.853 390 85C390 60.147 425.817 40 470 40C514.183 40 550 60.147 550 85Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M110 190L170.622 225L170.622 295L110 330L49.378 295L49.378 225Z" fill="#e07a5f"/>
+<path d="M110 190L170.622 225L170.622 295L110 330L49.378 295L49.378 225Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M300 185L318.809 234.111L371.329 236.824L330.434 269.889L344.084 320.676L300 292L255.916 320.676L269.566 269.889L228.671 236.824L281.191 234.111Z" fill="#81b29a"/>
+<path d="M300 185L318.809 234.111L371.329 236.824L330.434 269.889L344.084 320.676L300 292L255.916 320.676L269.566 269.889L228.671 236.824L281.191 234.111Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400 320L470 190L560 300Z" fill="#f2cc8f"/>
+<path d="M400 320L470 190L560 300Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 370L560 370" fill="none" stroke="#3d405b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

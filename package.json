@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "node scripts/e2e.mjs",
-    "e2e:mobile": "node scripts/e2e-mobile.mjs"
+    "e2e:mobile": "node scripts/e2e-mobile.mjs",
+    "corpus:galeria": "node scripts/corpus-gallery.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",

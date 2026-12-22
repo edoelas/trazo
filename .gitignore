@@ -5,3 +5,5 @@ dist/
 /nb*.png
 .DS_Store
 *.log
+# galería de la biblioteca de tests (npm run corpus:galeria)
+/test/corpus/galeria.html

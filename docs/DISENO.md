@@ -892,6 +892,20 @@ actualizados en el nivel que corresponda.
     lo que se deshace queda igual) y arrastres en bocetos con restricciones
     (todas se siguen cumpliendo). Un dibujo nuevo que dé guerra se añade a su
     conjunto; un fallo conocido sin decidir va como `it.fails`, con el motivo.
+  Y una biblioteca de programas reales:
+  - `corpus.test.js`, la **biblioteca de tests de ejecución**: cada programa
+    de `test/corpus/<área>/` (escritos a mano, uno por cosa que probar) y cada
+    ejemplo de la aplicación se ejecuta como en la aplicación. Se comprueba
+    que va sin errores ni avisos, que sus restricciones se cumplen, que es
+    determinista, que cabe en su documento y que el SVG y el PDF salen de la
+    misma lista de dibujo; y su SVG se compara con el guardado en
+    `test/corpus/__snapshots__/`. Si un cambio altera un dibujo, el test
+    falla con la diferencia; si el cambio es el que se quería, se acepta con
+    `npx vitest run test/corpus.test.js -u` y se revisa en el diff y en la
+    galería (`npm run corpus:galeria`, una página que no se sube). Un
+    comentario `// espera: error /…/`, `// espera: aviso /…/` o
+    `// espera: incumplida` en la cabecera cambia lo que se espera. Lo que
+    se arregla o se añade a la API lleva aquí su programa.
 - **De extremo a extremo, escritorio** (`scripts/e2e.mjs`, Playwright y
   Chromium a 1400×850): gestos reales en la interfaz (clics, arrastres,
   atajos) y su efecto en el código. Cada herramienta o gesto nuevo del visor

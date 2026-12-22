@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="262" height="202" viewBox="-41 -41 262 202">
+<path d="M-41 -41L221 -41L221 161L-41 161Z" fill="#ffffff"/>
+<path d="M140 60C140 104.183 104.183 140 60 140C15.817 140 -20 104.183 -20 60C-20 15.817 15.817 -20 60 -20C104.183 -20 140 15.817 140 60Z" fill="#90be6d"/>
+<path d="M140 60C140 104.183 104.183 140 60 140C15.817 140 -20 104.183 -20 60C-20 15.817 15.817 -20 60 -20C104.183 -20 140 15.817 140 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 140L200 140" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="363" height="184" viewBox="-11 -11 363 184">
+<path d="M-11 -11L352 -11L352 173L-11 173Z" fill="#ffffff"/>
+<path d="M10 10L90 10L90 60L10 60Z" fill="#f2cc8f"/>
+<path d="M10 10L90 10L90 60L10 60Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120 15L180 15L180 55L120 55Z" fill="#f2cc8f"/>
+<path d="M120 15L180 15L180 55L120 55Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212 10L268 10C274.627 10 280 15.373 280 22L280 48C280 54.627 274.627 60 268 60L212 60C205.373 60 200 54.627 200 48L200 22C200 15.373 205.373 10 212 10Z" fill="#f2cc8f"/>
+<path d="M212 10L268 10C274.627 10 280 15.373 280 22L280 48C280 54.627 274.627 60 268 60L212 60C205.373 60 200 54.627 200 48L200 22C200 15.373 205.373 10 212 10Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M70 120C70 136.569 56.569 150 40 150C23.431 150 10 136.569 10 120C10 103.431 23.431 90 40 90C56.569 90 70 103.431 70 120Z" fill="#f2cc8f"/>
+<path d="M70 120C70 136.569 56.569 150 40 150C23.431 150 10 136.569 10 120C10 103.431 23.431 90 40 90C56.569 90 70 103.431 70 120Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M175 120C175 133.807 154.853 145 130 145C105.147 145 85 133.807 85 120C85 106.193 105.147 95 130 95C154.853 95 175 106.193 175 120Z" fill="#f2cc8f"/>
+<path d="M175 120C175 133.807 154.853 145 130 145C105.147 145 85 133.807 85 120C85 106.193 105.147 95 130 95C154.853 95 175 106.193 175 120Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M220 88L247.713 104L247.713 136L220 152L192.287 136L192.287 104Z" fill="#f2cc8f"/>
+<path d="M220 88L247.713 104L247.713 136L220 152L192.287 136L192.287 104Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M300 88L308.229 108.674L330.434 110.111L313.315 124.326L318.809 145.889L300 134L281.191 145.889L286.685 124.326L269.566 110.111L291.771 108.674Z" fill="#f2cc8f"/>
+<path d="M300 88L308.229 108.674L330.434 110.111L313.315 124.326L318.809 145.889L300 134L281.191 145.889L286.685 124.326L269.566 110.111L291.771 108.674Z" fill="none" stroke="#3d405b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

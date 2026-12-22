@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="284" height="223" viewBox="-22 -2 284 223">
+<path d="M-22 -2L262 -2L262 221L-22 221Z" fill="#ffffff"/>
+<path d="M0 80C40 0 80 0 120 80C160 160 200 160 240 80" fill="none" stroke="teal" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 120C60 60 180 180 240 120L240 200L0 200Z" fill="#a8dadc"/>
+<path d="M0 120C60 60 180 180 240 120L240 200L0 200Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

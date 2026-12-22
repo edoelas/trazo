@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="183" viewBox="-11 -11 192 183">
+<path d="M-11 -11L181 -11L181 172L-11 172Z" fill="#ffffff"/>
+<path d="M110 60C110 87.614 87.614 110 60 110C32.386 110 10 87.614 10 60C10 32.386 32.386 10 60 10C87.614 10 110 32.386 110 60Z" fill="#e63946" fill-opacity="0.6"/>
+<path d="M110 60C110 87.614 87.614 110 60 110C32.386 110 10 87.614 10 60C10 32.386 32.386 10 60 10C87.614 10 110 32.386 110 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 60C160 87.614 137.614 110 110 110C82.386 110 60 87.614 60 60C60 32.386 82.386 10 110 10C137.614 10 160 32.386 160 60Z" fill="#1d3557" fill-opacity="0.6"/>
+<path d="M160 60C160 87.614 137.614 110 110 110C82.386 110 60 87.614 60 60C60 32.386 82.386 10 110 10C137.614 10 160 32.386 160 60Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M135 100C135 127.614 112.614 150 85 150C57.386 150 35 127.614 35 100C35 72.386 57.386 50 85 50C112.614 50 135 72.386 135 100Z" fill="#2a9d8f" fill-opacity="0.5"/>
+<path d="M135 100C135 127.614 112.614 150 85 150C57.386 150 35 127.614 35 100C35 72.386 57.386 50 85 50C112.614 50 135 72.386 135 100Z" fill="none" stroke="#000000" stroke-opacity="0.3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

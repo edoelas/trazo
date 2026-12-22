@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="140" viewBox="-8 -10 252 140">
+<defs>
+<clipPath id="c1"><path d="M-76 -76H196V196H-76ZM100 60C100 82.091 82.091 100 60 100C37.909 100 20 82.091 20 60C20 37.909 37.909 20 60 20C82.091 20 100 37.909 100 60Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c2"><path d="M180 10L192.5 38.349L223.301 35L205 60L223.301 85L192.5 81.651L180 110L167.5 81.651L136.699 85L155 60L136.699 35L167.5 38.349Z"/></clipPath>
+</defs>
+<path d="M-8 -10L244 -10L244 130L-8 130Z" fill="#ffffff"/>
+<path d="M100 60C100 82.091 82.091 100 60 100C37.909 100 20 82.091 20 60C20 37.909 37.909 20 60 20C82.091 20 100 37.909 100 60Z" fill="#a8dadc"/>
+<path d="M100 60C100 82.091 82.091 100 60 100C37.909 100 20 82.091 20 60C20 37.909 37.909 20 60 20C82.091 20 100 37.909 100 60Z" fill="none" stroke="#1d3557" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="16 8" clip-path="url(#c1)"/>
+<path d="M180 10L192.5 38.349L223.301 35L205 60L223.301 85L192.5 81.651L180 110L167.5 81.651L136.699 85L155 60L136.699 35L167.5 38.349Z" fill="#f1faee"/>
+<path d="M180 10L192.5 38.349L223.301 35L205 60L223.301 85L192.5 81.651L180 110L167.5 81.651L136.699 85L155 60L136.699 35L167.5 38.349Z" fill="none" stroke="#e63946" stroke-width="12" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10" clip-path="url(#c2)"/>
+</svg>

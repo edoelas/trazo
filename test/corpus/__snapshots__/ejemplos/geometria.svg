@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+<path d="M0 0L640 0L640 420L0 420Z" fill="#ffffff"/>
+<path d="M0 0L640 0L640 420L0 420Z" fill="#f6f1e7"/>
+<path d="M70 340L300 300L265.431 101.229L100 130Z" fill="#f2cc8f"/>
+<path d="M70 340L300 300L265.431 101.229L100 130Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M191 320C191 323.314 188.314 326 185 326C181.686 326 179 323.314 179 320C179 316.686 181.686 314 185 314C188.314 314 191 316.686 191 320Z" fill="#3d405b"/>
+<path d="M191 320C191 323.314 188.314 326 185 326C181.686 326 179 323.314 179 320C179 316.686 181.686 314 185 314C188.314 314 191 316.686 191 320Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M570.814 162C570.814 211.051 531.051 250.814 482 250.814C432.949 250.814 393.186 211.051 393.186 162C393.186 112.949 432.949 73.186 482 73.186C531.051 73.186 570.814 112.949 570.814 162Z" fill="#81b29a"/>
+<path d="M570.814 162C570.814 211.051 531.051 250.814 482 250.814C432.949 250.814 393.186 211.051 393.186 162C393.186 112.949 432.949 73.186 482 73.186C531.051 73.186 570.814 112.949 570.814 162Z" fill="none" stroke="#3d405b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M390 380L544.882 224.721" fill="none" stroke="#e07a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M390 380L393.195 160.706" fill="none" stroke="#e07a5f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

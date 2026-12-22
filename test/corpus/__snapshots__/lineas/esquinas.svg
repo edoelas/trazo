@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="110" viewBox="-25 -25 330 110">
+<path d="M-25 -25L305 -25L305 85L-25 85Z" fill="#ffffff"/>
+<path d="M0 60L40 0L80 60" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="10"/>
+<path d="M100 60L140 0L180 60" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200 60L240 0L280 60" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round" stroke-linejoin="bevel"/>
+</svg>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="222" viewBox="-11 -11 222 222">
+<path d="M-11 -11L211 -11L211 211L-11 211Z" fill="#ffffff"/>
+<path transform="matrix(1 0 0 1 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(0, 60%, 50%, 1)"/>
+<path transform="matrix(1 0 0 1 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0.866 0.5 -0.5 0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(30, 60%, 50%, 1)"/>
+<path transform="matrix(0.866 0.5 -0.5 0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0.5 0.866 -0.866 0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(60, 60%, 50%, 1)"/>
+<path transform="matrix(0.5 0.866 -0.866 0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0 1 -1 0 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(90, 60%, 50%, 1)"/>
+<path transform="matrix(0 1 -1 0 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(-0.5 0.866 -0.866 -0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(120, 60%, 50%, 1)"/>
+<path transform="matrix(-0.5 0.866 -0.866 -0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(-0.866 0.5 -0.5 -0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(150, 60%, 50%, 1)"/>
+<path transform="matrix(-0.866 0.5 -0.5 -0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(-1 0 0 -1 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(180, 60%, 50%, 1)"/>
+<path transform="matrix(-1 0 0 -1 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(-0.866 -0.5 0.5 -0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(210, 60%, 50%, 1)"/>
+<path transform="matrix(-0.866 -0.5 0.5 -0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(-0.5 -0.866 0.866 -0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(240, 60%, 50%, 1)"/>
+<path transform="matrix(-0.5 -0.866 0.866 -0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0 -1 1 0 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(270, 60%, 50%, 1)"/>
+<path transform="matrix(0 -1 1 0 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0.5 -0.866 0.866 0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(300, 60%, 50%, 1)"/>
+<path transform="matrix(0.5 -0.866 0.866 0.5 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path transform="matrix(0.866 -0.5 0.5 0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="hsla(330, 60%, 50%, 1)"/>
+<path transform="matrix(0.866 -0.5 0.5 0.866 100 100)" d="M40 -5L90 -5L90 5L40 5Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
