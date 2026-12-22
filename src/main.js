@@ -32,6 +32,7 @@ import { initDocTabs } from './ui/doc-tabs.js';
 import { initConstraintTool } from './ui/constraint-tool.js';
 import { initSolved } from './ui/solved.js';
 import { initStatus } from './ui/status.js';
+import { initToolbar } from './ui/toolbar.js';
 import { loadSettings, saveSettingsTo } from './ui/settings.js';
 const $ = (sel) => document.querySelector(sel);
 
@@ -155,6 +156,7 @@ const app = {
   insertOffset: () => insertOffset(),
   applyEdits: (edits, opts) => applyEdits(edits, opts),
   revealLine: (line) => revealLine(line),
+  saveSettings: () => saveSettings(),
 };
 
 // barra de estado y consola (ui/status.js)
@@ -1164,13 +1166,13 @@ function chooseVariant(slot, v) {
   if (slotVariant(slot) !== v) {
     settings.variants = { ...settings.variants, [slot.id]: v.id };
     saveSettings();
-    renderToolbar();
+    toolbar.render();
   }
   setTool(v.tool);
 }
 
-// Cada grupo se separa con una línea vertical; `key` es el atajo que se
-// muestra en el tooltip, `match` comprueba la tecla pulsada.
+// Cada grupo se separa con una línea vertical; `key` es el atajo (ui/keys.js),
+// que también sale en el tooltip y en la ayuda rápida.
 const TOOLBAR = [
   { id: 'run', title: 'Ejecutar', items: [
     { id: 'run', icon: 'play', label: 'Ejecutar', key: 'Ctrl+Intro', zone: 'all', run: () => requestRun(true) },
@@ -1299,138 +1301,18 @@ const ACTIVITY = [
   { id: 'toggle-ref', help: true, icon: 'book', label: 'Referencia de la API', key: 'F2', pressed: () => extraOpen.ref, run: () => togglePanel('ref') },
   { id: 'toggle-prefs', help: true, icon: 'gear', label: 'Ajustes', key: 'Ctrl+,', zone: 'all', pressed: () => extraOpen.prefs, run: () => togglePanel('prefs') },
 ];
-// la barra de arriba, si no cabe, se desplaza en horizontal; la rueda también la mueve
-$('#toolbar').addEventListener(
-  'wheel',
-  (e) => {
-    const t = e.currentTarget;
-    if (t.scrollWidth <= t.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    t.scrollLeft += e.deltaY;
-    e.preventDefault();
-  },
-  { passive: false },
-);
-// dos bloques, como los de la barra: los paneles del lateral y la ayuda
-const actBtn = (a) => `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${keyLabel(a.key || '')}" ${a.pressed ? 'aria-pressed="false"' : ''}>${icon(a.icon)}</button>`;
-$('#activity').innerHTML = [ACTIVITY.filter((a) => !a.help), ACTIVITY.filter((a) => a.help)].map((g) => `<div class="tb-group">${g.map(actBtn).join('')}</div>`).join('');
-
 // Atajos sin botón propio en las barras: maximizar el dibujo (también en su
 // cabecera) y el «+» de las pestañas del código
 const EXTRA_ACTIONS = [
   { id: 'work-view', group: 'Paneles', label: 'Solo el dibujo (otra vez: código y dibujo)', key: 'Mayús+F', run: () => setWork(settings.work === 'view' ? 'both' : 'view') },
   { id: 'doc-new', group: 'Dibujos', label: 'Nuevo dibujo: vacío o a partir de un ejemplo', key: 'Mayús+O', run: () => tabs.toggleNewMenu() },
 ];
-const ACTIONS = [
-  ...TOOLBAR.filter((g) => g !== 'spacer').flatMap((g) => g.items.flatMap((a) => (a.variants ? [a, ...a.variants] : [a])).map((a) => ((a.group ??= g.title), a))),
-  ...ACTIVITY.map((a) => ((a.group ??= 'Paneles'), a)),
-  ...EXTRA_ACTIONS,
-];
-
-// La barra se pinta según los ajustes: settings.tbHidden guarda los grupos y
-// botones ocultos (así los botones nuevos aparecen sin tocar nada). Los atajos
-// funcionan aunque el botón esté oculto.
-const tbVisible = (id) => !settings.tbHidden.includes(id);
-function renderToolbar(sync = true) {
-  const groups = TOOLBAR.map((g) => (g === 'spacer' || g.mobile ? g : { ...g, items: g.items.filter((a) => tbVisible(a.id)) })).filter(
-    (g) => g === 'spacer' || g.mobile || (tbVisible(g.id) && g.items.length),
-  );
-  $('#toolbar').innerHTML =
-    '<span class="brand">Traz<b>o</b></span>' +
-    groups
-      .map((g) => {
-        if (g === 'spacer') return '<span class="spacer"></span>';
-        return (
-          `<div class="tb-group${g.mobile ? ' tb-mobile' : ''}" role="group" aria-label="${g.title}" data-group="${g.id}">${g.items
-            .map((a) => {
-              const btn = `<button class="icon-btn" id="${a.id}" aria-label="${a.label}" data-tip="${a.label}" data-key="${keyLabel(a.key || '')}" ${
-                a.pressed ? 'aria-pressed="false"' : ''
-              }>${icon(a.icon)}</button>`;
-              if (!a.variants) return btn;
-              return `<div class="tb-split">${btn}<button type="button" class="tb-more" data-more="${a.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Otras formas: ${a.short}" data-tip="${a.short}: otras formas de dibujar">${icon('caret')}</button></div>`;
-            })
-            .join('')}</div>`
-        );
-      })
-      .join('');
-  if (sync) syncToolbar();
-}
-renderToolbar(false); // los menús aún no existen: syncToolbar llega después
-$('#toolbar').addEventListener('click', (e) => {
-  const more = e.target.closest('[data-more]');
-  if (more) {
-    toggleVariantMenu(more);
-    return;
-  }
-  const b = e.target.closest('button[id]');
-  const a = b && ACTIONS.find((x) => x.id === b.id);
-  if (a) a.run();
-});
-
-// Desplegable de formas de dibujar (junto a los botones con flecha)
-const variantMenu = document.createElement('div');
-variantMenu.id = 'variant-menu';
-variantMenu.className = 'menu';
-variantMenu.setAttribute('role', 'menu');
-variantMenu.hidden = true;
-document.body.appendChild(variantMenu);
-let variantFor = null;
-function closeVariantMenu() {
-  if (variantMenu.hidden) return;
-  variantMenu.hidden = true;
-  variantFor?.setAttribute('aria-expanded', 'false');
-  variantFor = null;
-}
-function toggleVariantMenu(btn) {
-  if (variantFor === btn) return closeVariantMenu();
-  closeVariantMenu();
-  const a = ACTIONS.find((x) => x.id === btn.dataset.more);
-  if (!a || !a.variants) return;
-  const cur = slotVariant(a.slot);
-  variantMenu.innerHTML = a.variants
-    .map(
-      (v) =>
-        `<button type="button" class="menu-item" role="menuitemradio" aria-checked="${v === cur}" data-variant="${v.id}">${icon(v.icon)}<b>${v.short}</b><span>${v.help}</span>${v.key ? `<kbd>${v.key}</kbd>` : ''}</button>`,
-    )
-    .join('');
-  variantMenu.hidden = false;
-  const r = btn.parentElement.getBoundingClientRect();
-  const w = variantMenu.offsetWidth;
-  variantMenu.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - w - 4))}px`;
-  variantMenu.style.top = `${r.bottom + 4}px`;
-  btn.setAttribute('aria-expanded', 'true');
-  variantFor = btn;
-  variantMenu.querySelector('[aria-checked="true"]')?.focus();
-}
-variantMenu.addEventListener('click', (e) => {
-  const it = e.target.closest('[data-variant]');
-  if (!it) return;
-  const v = ACTIONS.find((x) => x.id === it.dataset.variant);
-  closeVariantMenu();
-  v?.run();
-});
-variantMenu.addEventListener('keydown', (e) => {
-  const items = [...variantMenu.querySelectorAll('.menu-item')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    e.stopPropagation();
-    const b = variantFor;
-    closeVariantMenu();
-    b?.focus();
-  }
-});
-document.addEventListener('pointerdown', (e) => {
-  if (!variantMenu.hidden && !variantMenu.contains(e.target) && !e.target.closest('[data-more]')) closeVariantMenu();
-});
-window.addEventListener('resize', closeVariantMenu);
-for (const a of ACTIVITY) $('#' + a.id).addEventListener('click', () => a.run());
+// las barras (ui/toolbar.js): pintarlas, sus desplegables, los tooltips y su sección de Ajustes
+const toolbar = initToolbar(app, { groups: TOOLBAR, activity: ACTIVITY, extra: EXTRA_ACTIONS, slotVariant });
+const ACTIONS = toolbar.actions;
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
-
 function syncToolbar() {
-  for (const a of ACTIONS) if (a.pressed) document.getElementById(a.id)?.setAttribute('aria-pressed', String(!!a.pressed()));
+  toolbar.sync();
 }
 
 // Atajos de teclado: la tabla (ui/keys.js) junta los de los botones y los que
@@ -1456,7 +1338,7 @@ const KEYS_EXTRA = [
     const open = SIDE_PANES.find((p) => isExtra(p.key) && extraOpen[p.key]);
     if (stylePop.open) stylePop.close();
     else if (!insertMenu.hidden) toggleInsert(false);
-    else if (!variantMenu.hidden) closeVariantMenu();
+    else if (toolbar.variantOpen) toolbar.closeVariantMenu();
     else if (open) togglePanel(open.key, false);
     else if (currentTool === 'constrain' && cons.picks.length) consTool.reset();
     else if (viewer.toolPts.length) viewer.cancelTool();
@@ -1478,37 +1360,6 @@ const KEYS_EXTRA = [
 const KEYMAP = [...ACTIONS.filter((a) => a.key && a.dispatch !== false).map((a) => ({ ...a, label: a.short || a.label })), ...KEYS_EXTRA];
 installKeys(() => KEYMAP);
 $('#quick-keys').innerHTML = keysHelpHtml(KEYMAP);
-
-// Tooltip con nombre y atajo (ratón y teclado)
-const tip = $('#tip');
-function showTip(el) {
-  tip.querySelector('.tip-label').textContent = el.dataset.tip;
-  tip.querySelector('.tip-key').textContent = el.dataset.key || '';
-  tip.hidden = false;
-  const r = el.getBoundingClientRect();
-  const w = tip.offsetWidth;
-  if (el.closest('#activity')) {
-    // barra de actividad: a la izquierda del botón
-    tip.style.left = Math.max(4, r.left - w - 8) + 'px';
-    tip.style.top = r.top + r.height / 2 - tip.offsetHeight / 2 + 'px';
-    return;
-  }
-  tip.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
-  tip.style.top = r.bottom + 6 + 'px';
-}
-const hideTip = () => (tip.hidden = true);
-document.addEventListener('pointerover', (e) => {
-  if (e.pointerType === 'touch') return; // en pantallas táctiles no hay «pasar por encima»
-  const el = e.target.closest?.('[data-tip]');
-  if (el) showTip(el);
-  else hideTip();
-});
-document.addEventListener('focusin', (e) => {
-  const el = e.target.closest?.('[data-tip]');
-  if (el && el.matches(':focus-visible')) showTip(el);
-});
-document.addEventListener('focusout', hideTip);
-document.addEventListener('pointerdown', hideTip);
 
 // Columna de detalles a la derecha: se abre al seleccionar, se puede cerrar
 function openDetails(open) {
@@ -1642,44 +1493,9 @@ function syncSettingsPane() {
   $('#set-dims').value = settings.dimScale;
   $('#set-grid-size').value = String(settings.gridSize);
   $('#set-scale').value = String(settings.scale);
-  renderToolbarSettings();
+  toolbar.renderSettings();
 }
 
-// Ajustes de la barra: una casilla por sección y, dentro, una por botón
-function renderToolbarSettings() {
-  const box = $('#set-toolbar');
-  box.innerHTML = TOOLBAR.filter((g) => g !== 'spacer' && !g.mobile)
-    .map((g) => {
-      const on = tbVisible(g.id);
-      return `<div class="tb-config-group" data-tb-group="${g.id}">
-        <label class="tb-config-title"><input type="checkbox" data-tb="${g.id}" ${on ? 'checked' : ''} /> ${g.title}</label>
-        <div class="tb-config-items">${g.items
-          .map(
-            (a) =>
-              `<label class="tb-config-item" title="${a.label}"><input type="checkbox" data-tb="${a.id}" ${tbVisible(a.id) ? 'checked' : ''} ${!on ? 'disabled' : ''} />${icon(a.icon)}<span>${a.short || a.label.replace(/ \(.*\)$|:.*$/, '')}</span></label>`,
-          )
-          .join('')}</div>
-      </div>`;
-    })
-    .join('');
-}
-$('#set-toolbar').addEventListener('change', (e) => {
-  const id = e.target.dataset.tb;
-  if (!id) return;
-  const hidden = new Set(settings.tbHidden);
-  if (e.target.checked) hidden.delete(id);
-  else hidden.add(id);
-  settings.tbHidden = [...hidden];
-  saveSettings();
-  renderToolbar();
-  if (TOOLBAR.some((g) => g.id === id)) renderToolbarSettings(); // activa o desactiva sus botones
-});
-$('#reset-toolbar').addEventListener('click', () => {
-  settings.tbHidden = ['insert'];
-  saveSettings();
-  renderToolbar();
-  renderToolbarSettings();
-});
 prefsPane.querySelectorAll('[name="theme"]').forEach((r) =>
   r.addEventListener('click', () => {
     settings.theme = r.value;
@@ -1953,7 +1769,7 @@ function setPane(p) {
     b.setAttribute('aria-pressed', String(b.dataset.pane === p));
     if (b.dataset.pane === p) delete b.dataset.dot;
   }
-  hideTip();
+  $('#tip').hidden = true; // el tooltip (ui/toolbar.js) era de lo que ya no se ve
 }
 /** Punto en la pestaña: hay algo nuevo en ese panel (selección, error). */
 function markPane(p) {
