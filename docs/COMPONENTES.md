@@ -15,6 +15,9 @@ borde fino `--edge`, fondo `--field` y foco con borde `--accent`; sin sombras ni
 lo seleccionado en listas y opciones** (`docs/DISENO.md:526`). Eso choca con las botoneras, que marcan lo
 elegido con `--key-down`. Hay que decidirlo (ver §16).
 
+Líneas entre zonas (paneles, cabeceras, barras, pestañas y separadores): `--zone-w` (1 px) en `--zone`, un gris
+suave; en alto contraste, la tinta a 2 px. La tinta (`--ink`, `--strong-w`) queda para el marco de lo que flota.
+
 Nota previa: el comentario de cabecera de `style.css:5-8` sigue diciendo «teclas planas con un canto inferior» y
 «amarillo = selección y lo encendido». Ya no describe el lenguaje acordado.
 
@@ -73,13 +76,13 @@ y `.hint-act` reciben fondo `--hover` al pasar el ratón, aunque no lo declaren.
 
 | Tipo | CSS | Generado | Propiedades | Encaje |
 |---|---|---|---|---|
-| Dibujos | `#doc-tabs` `2557-2577`, `.doc-tab` `2578-2669`, `.dt-input` `2632-2641` | `renderTabs()` `main.js:1920-1937` | borde `1px var(--key-side)` (literal), radio `--r-key` arriba, fondo `--panel-2`, 0.95em; abierta con borde `--mid-w var(--ink)`, fondo `--panel`, 600; hueco de 2 px; la línea de abajo se pinta con **`linear-gradient`** (`2570`) | Cumple lo acordado. El degradado es un truco técnico (no se ve como degradado). Usa `--wh-h: 26px` literal. |
+| Dibujos | `#doc-tabs` `2557-2577`, `.doc-tab` `2578-2669`, `.dt-input` `2632-2641` | `renderTabs()` `main.js:1920-1937` | borde `1px var(--key-side)` (literal), radio `--r-key` arriba, fondo `--panel-2`, 0.95em; abierta con borde `--zone-w var(--zone)`, fondo `--panel`, 600; hueco de 2 px; la línea de abajo se pinta con **`linear-gradient`** (`2570`) | Cumple lo acordado. El degradado es un truco técnico (no se ve como degradado). Usa `--wh-h: 26px` literal. |
 | Móvil | `#mobile-tabs` `1462-1464`, `1595-1629` | `index.html:280-284` | sin borde; elegida **amarillo + sombra interior de 3 px de tinta** `1615-1619`; 0.85em; punto de aviso de 8 px `1620-1629` | **Se desvía**: amarillo y sombra interior. No se parece a las pestañas de dibujos. |
 | Leyenda de Ajustes | `.seg` (es un segmentado, §7) | | | |
 
 ## 4. Cabeceras de panel
 
-- `.pane-head` `593-604`: alto `--head-h` (`--btn + 2px`, `534`), padding `0 4px 0 10px`, línea `--mid-w var(--ink)`,
+- `.pane-head` `593-604`: alto `--head-h` (`--btn + 2px`, `534`), padding `0 4px 0 10px`, línea `--zone-w var(--zone)`,
   fondo `--panel-2`. Se usa en `index.html:29,61,71,81,182,207,267`. `#work-head` la redefine en tres bloques
   separados (`2532-2536`, `2552-2556`, `2671-2673`).
 - `.pane-title` `606-621`: 0.8em, 600, `letter-spacing: .16em`, mayúsculas. El marcador `::before` es un cuadrado de
@@ -230,7 +233,7 @@ Generado en `tree-view.js:84-99`.
 
 | Elemento | CSS | Grosor |
 |---|---|---|
-| `.splitter` (`.v`, `.h`) | `722-745`; `#sidebar > .splitter.h` `842-844`; generado en `main.js:1237-1239` | `--strong-w`, hover `--accent` |
+| `.splitter` (`.v`, `.h`) | `722-745`; `#sidebar > .splitter.h` `842-844`; generado en `main.js:1237-1239` | `--zone-w` con fondo `--zone`, hover `--accent` |
 | Entre zonas | `header` `324`, `#activity` `714`, `footer` `1245`, móvil `1541`, `1598` | `--strong-w` |
 | Bajo las cabeceras | `.pane-head` `600`, `.doc-tab.cur` `2615`, marcador `618` | `--mid-w` |
 | Dentro de los paneles | `.insp-sep` (hr) `1819-1824`, `.menu-sep` `2696`, `.insp-sec-h` `1951`, `.ref-fn` `1067`, `.ref-part > h2` `1058`, `.pane-tools` `983`, `.log` `771` (**1px literal**), `#console-pane` móvil `1588` | `--border-w` |

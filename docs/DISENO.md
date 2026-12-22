@@ -522,13 +522,13 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   (el + y los botones del selector son cuadrados y miden lo mismo). Las
   pestañas, además, bajan hasta la línea de la cabecera; todas tienen las dos
   esquinas de arriba redondeadas, con un hueco pequeño entre ellas, y la línea
-  sigue por debajo de las cerradas. La abierta tiene el borde de la misma
-  tinta que la línea y el color del panel: se une con lo que hay debajo.
+  sigue por debajo de las cerradas. La abierta tiene el borde del mismo
+  color que la línea y el color del panel: se une con lo que hay debajo.
   Descartado: pestañas sueltas sin borde (otro lenguaje que el de los
   botones), un bloque de pestañas flotando como el selector (no se veía a qué
   panel correspondían) y pestañas pegadas compartiendo borde (junto a la
   abierta, redondeada, las demás quedaban con la esquina en ángulo). Los separadores que cambian el tamaño
-  de los paneles son la propia línea de tinta, sin margen a los lados; la zona
+  de los paneles son la propia línea entre zonas, sin margen a los lados; la zona
   para agarrarlos es algo más ancha que la línea.
 - **Lateral derecho** con paneles apilados (Escena, Detalles, Ayuda rápida,
   Referencia de la API, Ajustes, Consola) y una barra de actividad para
@@ -556,8 +556,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Estilo visual retro, pero funcional.** Papel claro y neutro con tinta
   oscura (y su versión de noche en el tema oscuro), una sola familia
   monoespaciada (JetBrains Mono) en la interfaz y en el código, esquinas
-  pequeñas y fijas. Una línea de
-  tinta separa las zonas; las cabeceras de panel llevan el nombre en
+  pequeñas y fijas. Una línea fina y suave (`--zone`, 1 px; de tinta solo
+  en alto contraste) separa las zonas: paneles, cabeceras, barras y
+  pestañas. La tinta queda para el marco de lo que flota. Descartado: la
+  línea de tinta de 2 px entre zonas (llamaba más la atención que el
+  contenido); las cabeceras de panel llevan el nombre en
   versalitas y un cuadradito del color del panel. Los botones son neutros
   (sin colores), también los principales («Terminar», «Escribir en el
   código»). Los que llevan texto (`.btn`) son planos, con el borde, el
@@ -579,8 +582,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   candados o flechas. Lo seleccionado en listas, menús y opciones (Escena, variantes,
   Tema) se marca igual que un botón pulsado: algo más oscuro. Las pestañas
   son un solo componente (`.tab`), arriba para los dibujos y abajo para los
-  paneles del móvil: la elegida, del color del panel, con el borde de tinta
-  y unida a lo que muestra. El botón del teclado del móvil lleva el marco de
+  paneles del móvil: la elegida, del color del panel, con el borde de la
+  línea entre zonas y unida a lo que muestra. El botón del teclado del móvil lleva el marco de
   lo que flota. Los acentos quedan para la o del logo (coral), lo que se está
   creando en el código (amarillo) y enlaces, foco y el visor (azul). Los
   campos (texto, número, búsqueda, lista, color) llevan un borde fino y el

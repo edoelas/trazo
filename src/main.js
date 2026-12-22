@@ -1279,8 +1279,8 @@ function applyLayout() {
   const FILL = 'minmax(0, 1fr)';
   const code = work === 'view' ? '0' : work === 'code' ? FILL : 'var(--left)';
   const view = work === 'code' ? '0' : FILL;
-  const split = work === 'both' ? 'var(--strong-w)' : '0'; // los separadores son la línea
-  main.style.setProperty('--cols', [code, split, view, side ? 'var(--strong-w)' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
+  const split = work === 'both' ? 'var(--zone-w)' : '0'; // los separadores son la línea
+  main.style.setProperty('--cols', [code, split, view, side ? 'var(--zone-w)' : '0', side ? 'var(--details-w)' : '0', 'var(--act-w)'].join(' '));
   main.dataset.work = work;
   main.classList.toggle('no-side', !side);
   const sb = $('#sidebar');

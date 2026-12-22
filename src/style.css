@@ -19,7 +19,8 @@
   --field: #fffffd;
   --hover: #eceae4;
   /* líneas */
-  --ink: #2f2b27; /* entre zonas, bordes de lo que flota */
+  --ink: #2f2b27; /* bordes de lo que flota */
+  --zone: #bdb6aa; /* entre zonas: paneles, cabeceras, barras */
   --line: #d9d5cc; /* separaciones dentro de un panel */
   --edge: #aaa498; /* bordes de campos y fichas */
   /* teclas */
@@ -57,8 +58,9 @@
   --btn: 32px;
   --ctl-h: 24px; /* alto de los campos */
   --border-w: 1px;
-  --strong-w: 2px; /* líneas de tinta: entre zonas y en lo que flota */
+  --strong-w: 2px; /* líneas de tinta: lo que flota */
   --mid-w: 1.5px; /* bajo las cabeceras y en los marcos de los controles */
+  --zone-w: 1px; /* líneas entre zonas (paneles, cabeceras, barras): finas y suaves */
 
   --v-bg: #e6e3dc;
   --v-doc-border: #2f2b27;
@@ -89,6 +91,7 @@
   --field: #322f2b;
   --hover: #37332f;
   --ink: #0c0b0a;
+  --zone: #4a453f;
   --line: #433f39;
   --edge: #5c564e;
   --key-down: #2b2824; /* botón pulsado o puesto */
@@ -149,6 +152,8 @@
   --ico: #ffffff;
   --border-w: 2px;
   --mid-w: 2px;
+  --zone: var(--ink);
+  --zone-w: 2px;
   --key-down: #003a42; /* botón pulsado o puesto */
   --key: #000000;
   --key-hover: #1a1a1a;
@@ -487,7 +492,7 @@ header {
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-bottom: var(--strong-w) solid var(--ink);
+  border-bottom: var(--zone-w) solid var(--zone);
   background: var(--panel-2);
   /* una sola fila: si no caben los botones, se desplaza (la rueda también) */
   flex-wrap: nowrap;
@@ -704,7 +709,7 @@ main {
   --act-w: calc(var(--btn) + 12px);
   --head-h: calc(var(--btn) + 2px);
   display: grid;
-  grid-template-columns: var(--cols, var(--left) var(--strong-w) minmax(0, 1fr) var(--strong-w) var(--details-w) var(--act-w));
+  grid-template-columns: var(--cols, var(--left) var(--zone-w) minmax(0, 1fr) var(--zone-w) var(--details-w) var(--act-w));
   grid-template-rows: var(--head-h) minmax(0, 1fr);
   min-height: 0;
 }
@@ -768,7 +773,7 @@ main.no-side > #split-details {
   height: var(--head-h);
   min-height: var(--head-h);
   padding: 0 4px 0 10px;
-  border-bottom: var(--mid-w) solid var(--ink);
+  border-bottom: var(--zone-w) solid var(--zone);
   background: var(--panel-2);
   white-space: nowrap;
   box-sizing: border-box;
@@ -881,7 +886,7 @@ main.no-side > #split-details {
   align-items: center;
   gap: 6px;
   padding: 6px 0;
-  border-left: var(--strong-w) solid var(--ink);
+  border-left: var(--zone-w) solid var(--zone);
   background: var(--panel-2);
   min-height: 0;
 }
@@ -892,7 +897,7 @@ main.no-side > #split-details {
 .splitter {
   position: relative;
   z-index: 6;
-  background: var(--ink);
+  background: var(--zone);
   touch-action: none;
 }
 .splitter::before {
@@ -1015,7 +1020,7 @@ main.no-side > #split-details {
   outline: none;
 }
 #sidebar > .splitter.h {
-  flex: 0 0 var(--strong-w);
+  flex: 0 0 var(--zone-w);
 }
 
 /* ---- filas del árbol de la escena -------------------------------------------------------- */
@@ -1338,7 +1343,7 @@ footer {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  border-top: var(--strong-w) solid var(--ink);
+  border-top: var(--zone-w) solid var(--zone);
   padding: 3px 12px;
   background: var(--panel-2);
   color: var(--muted);
@@ -1578,7 +1583,7 @@ dialog::backdrop {
   }
   main[data-pane='code'] .left {
     grid-area: 3 / 1;
-    border-top: var(--strong-w) solid var(--ink);
+    border-top: var(--zone-w) solid var(--zone);
   }
   main[data-pane='code'] #kbd-toggle {
     display: grid;
@@ -1633,7 +1638,7 @@ dialog::backdrop {
     grid-template-columns: repeat(3, 1fr);
     gap: 2px;
     padding: 0 4px calc(4px + env(safe-area-inset-bottom));
-    border-top: var(--strong-w) solid var(--ink);
+    border-top: var(--zone-w) solid var(--zone);
     background: var(--panel-2);
   }
   #mobile-tabs .tab {
@@ -1648,8 +1653,8 @@ dialog::backdrop {
     position: relative; /* para el aviso */
   }
   #mobile-tabs .tab[aria-pressed='true'] {
-    margin-top: calc(-1 * var(--strong-w)); /* tapa la línea */
-    padding-top: calc(5px + var(--strong-w));
+    margin-top: calc(-1 * var(--zone-w)); /* tapa la línea */
+    padding-top: calc(5px + var(--zone-w));
     border-top: 0;
   }
   #mobile-tabs [data-dot]::after {
@@ -2193,7 +2198,7 @@ label.insp-row {
   /* alto de los botones de la cabecera, el margen que les queda arriba y el
      tamaño de sus botoneras (.tb-group) */
   --wh-h: 26px;
-  --wh-gap: calc((var(--head-h) - var(--mid-w) - var(--wh-h)) / 2);
+  --wh-gap: calc((var(--head-h) - var(--zone-w) - var(--wh-h)) / 2);
   --key-size: calc(var(--wh-h) - 2px);
   gap: 0;
   padding: 0 6px;
@@ -2220,13 +2225,13 @@ label.insp-row {
   align-self: flex-end;
   align-items: stretch;
   height: calc(var(--head-h) - var(--wh-gap));
-  margin-bottom: calc(-1 * var(--mid-w)); /* tapa la línea de la cabecera */
+  margin-bottom: calc(-1 * var(--zone-w)); /* tapa la línea de la cabecera */
   min-width: 0;
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
   /* la línea de la cabecera, también bajo los huecos entre pestañas */
-  background: linear-gradient(var(--ink), var(--ink)) bottom / 100% var(--mid-w) no-repeat;
+  background: linear-gradient(var(--zone), var(--zone)) bottom / 100% var(--zone-w) no-repeat;
 }
 #doc-tabs:empty {
   display: none;
@@ -2253,7 +2258,7 @@ label.insp-row {
 .tab:is(.cur, [aria-pressed='true']) {
   position: relative;
   z-index: 1;
-  border: var(--mid-w) solid var(--ink);
+  border: var(--zone-w) solid var(--zone);
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
@@ -2269,7 +2274,7 @@ label.insp-row {
   gap: 6px;
   max-width: 14em;
   padding: 0 4px 0 10px;
-  margin-bottom: var(--mid-w); /* deja ver la línea */
+  margin-bottom: var(--zone-w); /* deja ver la línea */
   border-bottom: 0;
   border-radius: var(--r-key) var(--r-key) 0 0;
 }
@@ -2284,7 +2289,7 @@ label.insp-row {
 }
 .doc-tab.cur {
   margin-bottom: 0;
-  padding-bottom: var(--mid-w); /* tapa la línea; el texto, a la altura de las demás */
+  padding-bottom: var(--zone-w); /* tapa la línea; el texto, a la altura de las demás */
   border-bottom: 0;
 }
 .doc-tab.cur .dt-ico {
