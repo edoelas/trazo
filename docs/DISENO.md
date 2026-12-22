@@ -263,6 +263,11 @@ ver §10).
 - [Vigente] Los números resueltos se escriben en su sitio, como las posiciones
   de los puntos. Si una medida se calcula, la restricción sale en rojo y dice
   qué medida es y en qué línea.
+- [Vigente] **Quitar una restricción escribe antes lo resuelto**: en la misma
+  edición que borra el `keep…()` (Supr, Detalles o Liberar) van los números
+  que el motor había cambiado. Si no, lo que la restricción corregía volvería
+  a lo escrito y el dibujo saltaría justo al quitarla. Es una edición del
+  visor, no algo que se reescriba al teclear: el código sigue mandando.
 - [Vigente] Los puntos que calcula una figura **se mueven con los puntos libres
   de los que sale** (la esquina de `rect(p, …)` sigue a `p`), con el mismo
   método: se cambia un poco la x y la y de cada punto libre y se mide.

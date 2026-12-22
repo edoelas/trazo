@@ -404,6 +404,22 @@ describe('interacción: añadir y quitar restricciones a lo dibujado', () => {
     near(s.pt('b'), P(200, 120));
   });
 
+  it('quitar la restricción sin haber escrito lo resuelto: el dibujo no salta', () => {
+    // recién abierto, el código dice b = (200, 80); el motor lo tiene en (200, 50)
+    const s = new Session('const a = point(50, 50, { fixed: true });\nconst b = point(200, 80);\nkeepHorizontal(a, b);\nline(a, b);\n', { settle: false });
+    near(s.pt('b'), P(200, 50));
+    s.unconstrain(0);
+    near(s.pt('b'), P(200, 50));
+    expect(s.code).toContain('const b = point(200, 50);');
+  });
+
+  it('liberar un punto (quitar todas sus restricciones) tampoco lo mueve', () => {
+    const s = new Session('const a = point(0, 0, { fixed: true });\nconst b = point(100, 10);\nkeepHorizontal(a, b);\nkeepDistance(a, b, 80);\ncircle(b, 3);\n', { settle: false });
+    s.constrain('free', [[80, 0]]);
+    expect(s.code).not.toMatch(/keep/);
+    near(s.pt('b'), P(80, 0));
+  });
+
   it('una restricción imposible no rompe nada: se dice que no se cumple y se puede seguir', () => {
     const s = new Session('const a = point(50, 50, { fixed: true });\nconst b = point(150, 50, { fixed: true });\nkeepDistance(a, b, 30);\nline(a, b);\n', { unmet: true });
     expect(s.constraints[0].ok).toBe(false);

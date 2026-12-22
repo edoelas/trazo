@@ -165,8 +165,13 @@ describe('restricciones: se escriben como keep…()', () => {
     const r = exec(code);
     const bx = at(r, 'b').x;
     const { code: c2 } = applyFirst(r, 'free', [pick(r, bx, 0)]);
-    expect(c2).toBe('const a = point(0, 0, { fixed: true });\nconst b = point(100, 10);\ncircle(b, 3);');
-    expect(applyEdits(code, deleteConstraintEdits(r, r.sketch.constraints[1]))).toBe(code.replace('keepDistance(a, b, 80);\n', ''));
+    // b se queda donde lo tenían las restricciones (80, 0): se escribe antes de quitarlas
+    expect(c2).toBe('const a = point(0, 0, { fixed: true });\nconst b = point(80, 0);\ncircle(b, 3);');
+    expect(applyEdits(code, deleteConstraintEdits(r, r.sketch.constraints[1]))).toBe(code.replace('keepDistance(a, b, 80);\n', '').replace('point(100, 10)', 'point(80, 0)'));
+    // sobre un código ya resuelto, solo se va la línea
+    const solved = code.replace('point(100, 10)', 'point(80, 0)');
+    const rs = exec(solved);
+    expect(applyEdits(solved, deleteConstraintEdits(rs, rs.sketch.constraints[1]))).toBe(solved.replace('keepDistance(a, b, 80);\n', ''));
   });
 
   it('un vértice deslizante se arrastra desde el polígono que lo usa', () => {

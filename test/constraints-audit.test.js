@@ -82,10 +82,21 @@ describe('auditoría: cada botón de restricción', () => {
       expect(r4.error).toBeNull();
       expect(constraintList(r4)[0].ok).toBe(true);
       expect(writeBackEdits(r4).length, code4).toBe(0);
-      // quitarla
+      // quitarla: se va su línea y lo que movía se queda donde está (se escribe
+      // antes lo resuelto); sobre el código ya escrito, vuelve justo al de partida
       const del = deleteConstraintEdits(r2, list[0].raw);
       const code5 = applyEdits(code, del);
-      expect(code5.trim()).toBe(BASE.trim());
+      expect(code5).not.toMatch(/keep/);
+      const r5 = exec(code5);
+      // (los id cambian al quitar una línea: se comparan por orden)
+      expect(r5.scene.items.length).toBe(r2.scene.items.length);
+      for (const [i, it] of r2.scene.items.entries()) {
+        const it5 = r5.scene.items[i];
+        (it.anchors || []).forEach((a, k) => {
+          expect(Math.hypot(a.x - it5.anchors[k].x, a.y - it5.anchors[k].y), `${code5}`).toBeLessThan(0.01);
+        });
+      }
+      expect(applyEdits(code4, deleteConstraintEdits(r4, constraintList(r4)[0].raw))).toBe(code4.replace(/^keep.*\n/m, ''));
     });
   }
 

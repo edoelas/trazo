@@ -22,6 +22,7 @@ import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape } from './figure.js';
 import { signedDistance } from './geom.js';
+import { writeBackEdits } from './sketch.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint, insertStatement } from './edits.js';
 
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
@@ -460,7 +461,8 @@ export function planConstraint(kind, picks, run, opts = {}) {
     const list = keepsOf(p, run);
     if (!list.length) throw new EditNotPossible(`${pointLabel(p)} no tiene ninguna restricción que quitar`);
     const edits = [];
-    for (const c of list) edits.push(...deleteConstraintEdits(run, c));
+    for (const c of list) edits.push(...constraintLineEdits(run, c));
+    edits.push(...withSolved(run, edits).slice(edits.length));
     return [{ kind, edits, desc: `Se quitan ${list.length === 1 ? 'su restricción' : `sus ${list.length} restricciones`}: ${pointLabel(p)} vuelve a ser libre` }];
   }
 
@@ -680,8 +682,23 @@ function keepsOf(p, run) {
   return sk.constraints.filter((c) => refKeys(c).includes(v.key));
 }
 
-/** Quita la línea keep…() de una restricción (si es una sentencia propia del nivel principal). */
+/**
+ * Quita la línea keep…() de una restricción (si es una sentencia propia del
+ * nivel principal). Antes escribe en el código las posiciones que ha resuelto
+ * el motor (writeBackEdits): si no, lo que la restricción corregía volvería a
+ * lo escrito y el dibujo saltaría al quitarla.
+ */
 export function deleteConstraintEdits(run, c) {
+  return withSolved(run, constraintLineEdits(run, c));
+}
+
+/** Las ediciones de quitar restricciones, más las posiciones resueltas fuera de lo que se borra. */
+function withSolved(run, edits) {
+  const solved = writeBackEdits(run).filter((w) => !edits.some((e) => w.start < e.end && e.start < w.end));
+  return [...edits, ...solved];
+}
+
+function constraintLineEdits(run, c) {
   const node = run.calls.get(c.id);
   if (!node) throw new EditNotPossible('No se encuentra la restricción en el código');
   const stmt = topStatement(node, run);

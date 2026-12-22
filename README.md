@@ -379,6 +379,9 @@ edición y esa escritura. Mientras escribes en el editor no se toca nada.
     punto libre (`rect(p, …)`), sus esquinas siguen a `p`.
 - **Fijo** añade `{ fixed: true }`; otra vez, lo quita.
 - **Liberar** quita todas las restricciones de un punto.
+- Al quitar restricciones (Supr, «Quitar restricción» en Detalles o
+  Liberar), antes se escriben en el código las posiciones resueltas: lo que
+  movían se queda donde está, no vuelve a los números de antes.
 
 | Selección | Herramientas | Código |
 | --- | --- | --- |
