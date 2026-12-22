@@ -918,6 +918,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/viewer.js`, `src/inspector.js`, `src/editor.js`, `src/main.js` | Interfaz. `main.js` conecta las piezas; las partes de la interfaz van en `src/ui/`. |
 | `src/ui/draw-code.js` | Formas dibujadas con clics: la vista previa mientras se dibujan y el código que escriben (funciones puras). |
 | `src/ui/keys.js` | Atajos de teclado: leer las teclas, la zona del foco (código, campo de texto, dibujo…), el manejador único y la ayuda que se genera de la tabla. |
+| `src/ui/doc-tabs.js` | Pestañas de dibujos: abrir, crear, cerrar y recuperar, renombrar, duplicar, abrir y descargar `.js`, soltar un archivo y los enlaces para compartir. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
