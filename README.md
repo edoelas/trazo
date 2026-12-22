@@ -930,6 +930,7 @@ código ──instrument──▶ código instrumentado ──Worker/runtime─�
 | `src/ui/layout.js` | Disposición de escritorio: paneles del lateral (los flotantes de ayuda y ajustes), qué se ve en el centro y los separadores. |
 | `src/ui/mobile.js` | Móvil: un panel a la vez, el teclado que se abre con un botón y la barra del trazo en curso. |
 | `src/ui/reference.js` | Referencia de la API (F2) generada del JSDoc, con su buscador. |
+| `src/viewer-input.js`, `src/viewer-dims.js`, `src/viewer-rulers.js`, `src/viewer-util.js` | Partes del visor, como métodos que `viewer.js` añade a su clase: los gestos (ratón, dedo, guías desde las reglas, clics de las herramientas), las cotas y marcas de las restricciones, y las reglas, la rejilla y las líneas guía. |
 | `src/palette.js` | La paleta: lee los colores de las variables CSS del tema para el visor y el editor (que no entienden variables CSS). |
 | `src/fields.js` | Campos del panel de detalles: filas, números que se arrastran, casillas, secciones plegables. |
 
@@ -962,11 +963,11 @@ flowchart TB
     edits["<b>Ediciones</b><br/>core/edits.js · core/constraints.js<br/>core/guidelines.js"]
   end
 
-  main["<b>main.js</b><br/>orquesta: estado, barra, pestañas (docs.js)<br/>atajos: ui/keys.js"]
+  main["<b>main.js</b><br/>conecta las piezas: ejecución, selección, qué hace cada botón<br/>partes de la interfaz en src/ui/ (barra, pestañas, atajos…)"]
 
   subgraph UI["Interfaz"]
     direction LR
-    viewer["<b>Visor</b><br/>viewer.js"]
+    viewer["<b>Visor</b><br/>viewer.js · viewer-input.js<br/>viewer-dims.js · viewer-rulers.js"]
     panels["<b>Paneles</b><br/>inspector.js · tree-view.js<br/>style-pop.js · ayuda"]
   end
 

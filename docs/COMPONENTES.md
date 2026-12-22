@@ -2,7 +2,9 @@
 
 Inventario de los elementos de la interfaz y propuesta de biblioteca de componentes, para unificarla, reducir
 CSS y reutilizar más. Es una foto: las referencias `archivo:línea` se tomaron en el commit `6a9b828` y pueden
-haberse movido; búscalas por el selector. Lo acordado sobre el aspecto está en `docs/DISENO.md` (§7); este
+haberse movido; búscalas por el selector. Desde entonces `main.js` y `viewer.js` se partieron: la barra
+está en `src/ui/toolbar.js`, las pestañas en `src/ui/doc-tabs.js`, la herramienta Restricción en
+`src/ui/constraint-tool.js`, la barra de estado en `src/ui/status.js` y las cotas del visor en `src/viewer-dims.js`. Lo acordado sobre el aspecto está en `docs/DISENO.md` (§7); este
 documento lo aplica elemento a elemento.
 
 Fuentes leídas: `src/style.css` (2.731 líneas, árbol de trabajo actual), `index.html`, `src/main.js`,
