@@ -26,7 +26,7 @@
   --edge: #a8a296; /* bordes de campos, botones, chips y pestañas; lo desactivado del visor */
   --muted: #827c73; /* texto secundario, números de las reglas, borde de la hoja */
   --text: #2f2b27; /* texto e iconos */
-  --ink: #2f2b27; /* marco de lo que flota (en claro, el del texto) */
+  --ink: #2f2b27; /* fondo de la ayuda emergente (en claro, el del texto) */
   /* acentos */
   --accent: #3d6690; /* foco, enlaces, selección y tiradores del visor, rejilla, nombres de la API */
   --accent-dark: #29496b; /* contorno de los tiradores, regla activa */
@@ -56,7 +56,6 @@
   --btn: 32px;
   --ctl-h: 24px; /* alto de los campos */
   --border-w: 1px;
-  --strong-w: 2px; /* líneas de tinta: lo que flota */
   --mid-w: 1.5px; /* en los marcos de los controles */
   --zone-w: 1px; /* líneas entre zonas (paneles, cabeceras, barras): finas y suaves */
   --v-line: 1; /* grosor de las líneas del visor */
@@ -600,7 +599,8 @@ header::-webkit-scrollbar {
   display: none;
 }
 
-/* ---- lo que flota sobre el resto: menús, ventanitas, diálogos, barras del visor ------ */
+/* ---- lo que flota sobre el resto: menús, ventanitas, diálogos, barras del visor ------
+   (la misma línea suave que separa las zonas; en alto contraste, la tinta) */
 
 .menu,
 #style-pop,
@@ -609,7 +609,7 @@ dialog,
 #draw-bar,
 #cons-bar,
 #kbd-toggle {
-  border: var(--strong-w) solid var(--ink);
+  border: var(--zone-w) solid var(--zone);
   border-radius: 8px;
 }
 

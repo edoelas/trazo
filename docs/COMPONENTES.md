@@ -22,7 +22,8 @@ pequeña»). Las referencias de línea de este inventario son anteriores a la pa
 están al día.
 
 Líneas entre zonas (paneles, cabeceras, barras, pestañas y separadores): `--zone-w` (1 px) en `--zone`, un gris
-suave; en alto contraste, la tinta a 2 px. La tinta (`--ink`, `--strong-w`) queda para el marco de lo que flota.
+suave; en alto contraste, la tinta a 2 px. Lo que flota (menús, ventanitas, diálogos, barras del visor) lleva la misma
+línea: un solo borde en toda la interfaz.
 
 Nota previa: el comentario de cabecera de `style.css:5-8` sigue diciendo «teclas planas con un canto inferior» y
 «amarillo = selección y lo encendido». Ya no describe el lenguaje acordado.
@@ -191,7 +192,7 @@ Son tres implementaciones del mismo elemento de menú (columna o fila, icono, t�
 
 ## 11. Lo que flota: ventanitas, diálogos, barras del visor, tooltip
 
-- Marco común `507-518`: borde `--strong-w var(--ink)`, **radio 8px literal** (no hay variable; `--r` vale 6 px),
+- Marco común `507-518`: borde `--strong-w var(--ink)` (hoy, la línea de las zonas: `--zone-w var(--zone)`), **radio 8px literal** (no hay variable; `--r` vale 6 px),
   `box-shadow: var(--shadow)` (sombra dura de 4 px). Lo usan `.pop-menu`, `#insert-menu`, `#variant-menu`, `#style-pop`,
   `dialog`, `#preview-bar`, `#draw-bar` y `#cons-bar`.
 - `#style-pop` `2329-2522`: 340 px, `8px 10px 10px`. Usa tamaños en **px fijos (11/12)** en `.sp-where`, `.sp-l`,
@@ -348,7 +349,7 @@ casilla de 1,1 em (ahora 16 px, como en Detalles).
 Pestañas del móvil y botón del teclado: hecho. `.tab` reúne lo común de `.doc-tab` (borde tenue, fondo, color, la
 elegida con el borde de tinta y el color del panel, el foco) y las pestañas del móvil la usan del revés: cuelgan de
 la línea de arriba y la elegida la tapa, en vez de un fondo gris de botón pulsado. `#kbd-toggle` deja el círculo por
-el marco de lo que flota (tinta de `--strong-w`, radio de 8 px), como los menús y las barras del visor.
+el marco de lo que flota (la línea de las zonas, radio de 8 px), como los menús y las barras del visor.
 
 1. `.tr-tag` ≈ `.tr-count` (`926-944`).
 2. `.insp-note` ≈ `.insp-why-p` (`1889-1898` / `2211-2219`).
@@ -404,7 +405,7 @@ Principios: un componente = una clase base con sus estados y modificadores. Las 
 | Tecla | `kbd.key` (un solo estilo para el tooltip, la ayuda y los menús) | `.key-inverse` (tooltip) | — | — |
 | Aviso | `.note` | `[data-kind=info|warn|error]`, `.note-plain` (texto apagado sin caja: `.pane-note`, `.ref-note`, `.help-tip`) | — | `--panel-2`, `--muted`, `--warn` |
 | Menú | `.menu` + `.menu-item` | `.menu-grid` (Insertar), `.menu-item` con icono o descripción opcionales, `.menu-label`, `.menu-sep` | hover/foco `--hover`; elegido (`aria-checked`) con el mismo criterio que la lista | `--r-chip`, `--ico-size` |
-| Flotante | `.float` (el marco de `507-518`) | `.float-bar` (barras del visor), `.float-pop` (ventanita), `dialog` | — | `--strong-w`, `--ink`, `--r-float`, `--shadow` |
+| Flotante | `.float` (el marco de `507-518`) | `.float-bar` (barras del visor), `.float-pop` (ventanita), `dialog` | — | `--zone-w`, `--zone`, `--r-float` |
 | Lista | `.list-row` (la de `.tr-row`) | `.sel`, `.group`, `.bad` | hover, seleccionada, foco | `--hover`, selección (por decidir) |
 | Separador | `.splitter` (ya existe), `hr.sep` (`.insp-sep` + `.menu-sep`) | — | — | `--line`, `--border-w` |
 

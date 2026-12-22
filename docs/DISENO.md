@@ -577,9 +577,10 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   monoespaciada (JetBrains Mono) en la interfaz y en el código, esquinas
   pequeñas y fijas. Una línea fina y suave (`--zone`, 1 px; de tinta solo
   en alto contraste) separa las zonas: paneles, cabeceras, barras y
-  pestañas. La tinta queda para el marco de lo que flota. Descartado: la
-  línea de tinta de 2 px entre zonas (llamaba más la atención que el
-  contenido); las cabeceras de panel llevan el nombre en
+  pestañas, y es también el marco de lo que flota (menús, ventanitas,
+  diálogos, barras del visor): un solo borde en toda la interfaz. Descartado: la
+  línea de tinta de 2 px entre zonas y alrededor de lo que flota (llamaba más
+  la atención que el contenido); las cabeceras de panel llevan el nombre en
   versalitas y un cuadradito del color del panel. Los botones son neutros
   (sin colores), también los principales («Terminar», «Escribir en el
   código»). Los que llevan texto (`.btn`) son planos, con el borde, el
@@ -622,7 +623,7 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   tamaños sueltos en píxeles. Las teclas de los atajos (`kbd`) son un recuadro plano de borde
   fino, el mismo en la ayuda emergente, la ayuda rápida y los menús. No hay
   sombras en ningún sitio: lo que flota (menús, ventanitas,
-  diálogos, barras del visor) se distingue por su marco de tinta. Los colores
+  diálogos, barras del visor) lleva la misma línea suave que los paneles. Los colores
   y medidas son variables CSS al principio de `src/style.css`; el alto
   contraste no cambia. Descartado: una ventana por panel, como en los
   escritorios antiguos (desperdicia espacio y confunde); el amarillo para lo
