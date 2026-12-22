@@ -47,5 +47,11 @@ export default defineConfig({
   plugins: [llms()],
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 5000 },
-  test: { include: ['test/**/*.test.js'] },
+  test: {
+    include: ['test/**/*.test.js'],
+    // con la cobertura activa (instrumentada) todo va unas tres veces más lento
+    testTimeout: 20000,
+    // npm run cobertura: cuánto del núcleo recorren los tests (informe en coverage/)
+    coverage: { provider: 'v8', include: ['src/core/**'], reporter: ['text-summary', 'html', 'json-summary'] },
+  },
 });

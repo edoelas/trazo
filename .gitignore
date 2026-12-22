@@ -7,3 +7,4 @@ dist/
 *.log
 # galería de la biblioteca de tests (npm run corpus:galeria)
 /test/corpus/galeria.html
+coverage/

@@ -57,6 +57,11 @@ describe('cotas imprimibles: la casilla escribe en el código', () => {
     expect(toggle(AB + 'measureDistance(a, b);', true)).toContain('measureDistance(a, b, { print: true });');
     // print: false ya escrito: se cambia el valor
     expect(toggle(AB + 'keepDistance(a, b, 120, { print: false });', true)).toContain('keepDistance(a, b, 120, { print: true });');
+    // unas opciones vacías se rellenan; la clave entre comillas también vale
+    expect(toggle(AB + 'keepDistance(a, b, 120, {});', true)).toContain('keepDistance(a, b, 120, { print: true });');
+    expect(toggle(AB + "keepDistance(a, b, 120, { 'print': true });", false)).toContain('keepDistance(a, b, 120);');
+    // quitarla cuando no está: nada que cambiar
+    expect(constraintList(exec(AB + 'keepDistance(a, b, 120);'))[0].printEdit(false)).toEqual([]);
   });
 
   it('unas opciones que no son un objeto escrito no se tocan', () => {

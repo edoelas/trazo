@@ -125,3 +125,37 @@ describe('rectCenter', () => {
     expect(applyEdits(r.code, handleEdits(it, 'h1', { x: 160, y: 80 }, r))).toBe('rectCenter([100, 50], 120, 60);');
   });
 });
+
+describe('un punto colocado con pointOn()', () => {
+  const CODE = 'const a = point(0, 0);\nconst b = point(100, 0);\nconst c = pointOn(circle(a, 80, { construction: true }), 90);\npolygon([a, b, c]);\nconst k = 2;\nconst d = pointOn(offset(lineThrough(a, b), k * 15), 10);';
+  const onItems = (r) => r.scene.items.filter((it) => it.handleCall != null && r.scene.hcalls[it.handleCall].fn === 'pointOn');
+
+  it('sus valores llevan el nombre de lo que miden y se escriben en el código', () => {
+    const r = exec(CODE);
+    const g = geometryParams(onItems(r)[0], r);
+    expect(g.rows.map((x) => [x.key, x.label])).toEqual([
+      ['c.circle', 'distancia'],
+      ['h0', 'ángulo'],
+    ]);
+    expect(g.rows[0].fields[0]).toMatchObject({ v: 80, editable: true, min: 0 });
+    expect(applyEdits(CODE, g.rows[0].edits([120]))).toContain('pointOn(circle(a, 120, { construction: true }), 90)');
+  });
+
+  it('un valor calculado se ve, pero solo se cambia en el editor', () => {
+    const r = exec(CODE);
+    const g = geometryParams(onItems(r)[1], r);
+    expect(g.rows.map((x) => x.label)).toEqual(['distancia', 'posición']);
+    expect(g.rows[0].fields[0]).toMatchObject({ editable: false });
+    expect(g.rows[0].fields[0].reason).toMatch(/línea 6/);
+    expect(g.rows[0].edits).toBeNull();
+  });
+
+  it('como vértice de otra figura: no se mueve a mano y lleva debajo sus valores', () => {
+    const r = exec(CODE);
+    const poly = shapes(r).find((it) => it.kind === 'path' && r.scene.hcalls[it.handleCall]?.fn === 'polygon');
+    const g = geometryParams(poly, r);
+    const v3 = g.rows.find((x) => x.key === 'h0.2');
+    expect(v3.fields.every((f) => !f.editable && /Punto deslizante: lo coloca pointOn\(\)/.test(f.reason))).toBe(true);
+    expect(g.rows.map((x) => x.label).slice(3)).toEqual(['punto 3 · distancia', 'punto 3 · ángulo']);
+  });
+});

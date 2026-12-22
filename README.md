@@ -12,6 +12,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # tests del núcleo (vitest)
 npm run corpus:galeria   # página con lo que dibuja cada programa de test/corpus/
+npm run cobertura   # cuánto del núcleo (src/core) recorren los tests; informe en coverage/
 npm run build && npx vite preview --port 4173 & npm run e2e   # prueba en Chromium
 npm run e2e:mobile   # la misma, en un teléfono emulado (táctil)
 ```

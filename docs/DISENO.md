@@ -943,6 +943,10 @@ actualizados en el nivel que corresponda.
     figura de los programas de la biblioteca y de los ejemplos que tienen
     restricciones. Es donde el motor suele fallar: cada fallo suyo lleva aquí
     su escena.
+  - **Cobertura** (`npm run cobertura`): cuánto de `src/core` recorren los
+    tests (en diciembre de 2026, el 98 % de las líneas y el 86 % de las
+    ramas). No es una meta en sí: sirve para encontrar lo que nadie prueba.
+    Una función sin recorrer o se prueba o, si nadie la usa, se quita.
 - **De extremo a extremo, escritorio** (`scripts/e2e.mjs`, Playwright y
   Chromium a 1400×850): gestos reales en la interfaz (clics, arrastres,
   atajos) y su efecto en el código. Cada herramienta o gesto nuevo del visor
