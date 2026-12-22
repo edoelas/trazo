@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 // Playwright puede estar instalado globalmente: require() lo encuentra también ahí
 const { chromium } = createRequire(import.meta.url)('playwright');
+import { EXAMPLES } from '../src/examples.js';
 
 const url = process.argv[2] || 'http://localhost:4173/';
 const shots = process.env.SHOTS || null;
@@ -18,6 +19,14 @@ const ok = (cond, msg) => {
 
 await page.goto(url);
 await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
+ok((await page.evaluate(() => window.__trazo.editor.getValue())).startsWith('// Primeros pasos'), 'el dibujo con el que arranca es «Primeros pasos»');
+// el resto usa «Montañas al atardecer» (y sus números de línea): se carga como dibujo inicial
+await page.evaluate((c) => {
+  localStorage.clear();
+  localStorage.setItem('trazo.code', c);
+}, EXAMPLES.find((e) => e.id === 'montanas').code);
 await page.reload();
 await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
 const code = () => page.evaluate(() => window.__trazo.editor.getValue());
@@ -339,8 +348,8 @@ ok(opts[0] === 'empty' && opts.includes('ex:casitas'), 'la lista empieza por «V
 await page.click('[data-new="ex:casitas"]');
 await page.waitForTimeout(300);
 await settle();
-ok((await code()).includes('function casa(') && !(await page.isVisible('#new-menu')), 'elegir «Casitas» lo abre y cierra el menú');
-ok((await tabNames()).length === tabsBefore + 1 && (await curTab()) === 'Casitas', 'el ejemplo se abre en una pestaña nueva, a la derecha');
+ok((await code()).includes('function casa(') && !(await page.isVisible('#new-menu')), 'elegir «Funciones» (las casitas) lo abre y cierra el menú');
+ok((await tabNames()).length === tabsBefore + 1 && (await curTab()) === 'Funciones', 'el ejemplo se abre en una pestaña nueva, a la derecha');
 ok((await page.evaluate(() => window.__trazo.run.scene.items.length)) === 28, 'el ejemplo se ejecuta (28 objetos)');
 p = await toScreen(110, 180);
 await page.mouse.click(p.x, p.y);

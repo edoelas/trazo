@@ -595,10 +595,15 @@ ligaduras.
 ## Ejemplos
 
 El **+** de las pestañas de los dibujos (Mayús+O) ofrece empezar un dibujo vacío o
-copiar uno de estos ejemplos: Montañas al atardecer, Texto, Geometría,
-Biblioteca estándar, Primeros pasos, Casitas, Rosetón y Noche estrellada. Cada
-uno se abre en una pestaña nueva, sin pisar tus dibujos. Están en
-`src/examples.js`.
+copiar un ejemplo. Van de menos a más y cada parte importante tiene el suyo:
+Primeros pasos (formas básicas y cómo se edita desde el visor; es el dibujo
+con el que arranca Trazo), Trazos y curvas, Color y estilo, Líneas,
+Funciones, Bucles y transformaciones, Azar, Booleanas, Texto, Geometría,
+Restricciones, Plano acotado (cotas en la imagen y `options()`) y, al final,
+Montañas al atardecer, que lo junta todo. Cada uno se abre en una pestaña
+nueva, sin pisar tus dibujos. Están en `src/examples.js`; las pruebas
+comprueban que todos se ejecutan sin avisos, que sus restricciones se
+cumplen y que entre todos usan cada función importante.
 
 ## Funciones del usuario
 

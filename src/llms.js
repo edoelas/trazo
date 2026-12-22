@@ -70,7 +70,7 @@ const README_SECTIONS = [
 ];
 
 // Ejemplos completos que enseñan lo esencial
-const EXAMPLE_IDS = ['primeros', 'geometria', 'restricciones'];
+const EXAMPLE_IDS = ['primeros', 'trazos', 'booleanas', 'geometria', 'restricciones', 'plano'];
 
 /**
  * Una sección de un Markdown: desde su título hasta el siguiente del mismo

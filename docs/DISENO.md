@@ -717,6 +717,12 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - **Una herramienta del visor**: una entrada en la barra (`main.js`), su
   traducción a código en `edits.js`/`constraints.js`, y tests e2e.
 - **Un exportador**: un módulo en `src/export/` registrado en su índice.
+- **Un ejemplo** (`src/examples.js`): los ejemplos van de menos a más
+  (Primeros pasos, el dibujo con el que arranca Trazo, primero; Montañas,
+  que lo junta todo, al final) y cada parte importante tiene el suyo. Una
+  función nueva importante sale en alguno: `test/examples.test.js` lleva la
+  lista y falla si falta, si un ejemplo deja avisos en la consola o si sus
+  restricciones no se cumplen.
 - **Siempre**: tests (vitest para el núcleo, `scripts/e2e.mjs` y
   `scripts/e2e-mobile.mjs` para la interfaz), `npm run build` sin errores, y
   el `README.md` (y este documento, si cambia una decisión) al día. Las

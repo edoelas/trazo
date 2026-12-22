@@ -1,6 +1,7 @@
 // Prueba en un teléfono emulado (pantalla táctil): node scripts/e2e-mobile.mjs [url]
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { EXAMPLES } from '../src/examples.js';
 
 const url = process.argv[2] || 'http://localhost:4173/';
 const shots = process.env.SHOTS || null;
@@ -17,6 +18,14 @@ const ok = (cond, msg) => {
 
 await page.goto(url);
 await page.evaluate(() => localStorage.clear());
+await page.reload();
+await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
+ok((await page.evaluate(() => window.__trazo.editor.getValue())).startsWith('// Primeros pasos'), 'el dibujo con el que arranca es «Primeros pasos»');
+// el resto usa «Montañas al atardecer» (y sus números de línea): se carga como dibujo inicial
+await page.evaluate((c) => {
+  localStorage.clear();
+  localStorage.setItem('trazo.code', c);
+}, EXAMPLES.find((e) => e.id === 'montanas').code);
 await page.reload();
 await page.waitForFunction(() => window.__trazo?.run?.scene, null, { timeout: 15000 });
 await page.waitForTimeout(300);

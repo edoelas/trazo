@@ -12,8 +12,33 @@ describe('ejemplos', () => {
       const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
       expect(userError(res.error, ins.lib)).toBeNull();
       expect(buildScene(res.trace, { lib: ins.lib.ids }).items.length).toBeGreaterThan(5);
+      // sin avisos en la consola y, si es un boceto, con todas las restricciones cumplidas
+      // (Texto enseña a propósito el aviso de un texto que no cabe)
+      const warns = res.logs.filter((l) => l.level !== 'log').map((l) => l.text);
+      expect(ex.id === 'texto' ? warns.filter((w) => !/no cabe/.test(w)) : warns).toEqual([]);
+      if (res.sketch) {
+        expect(res.sketch.unstable).toBe(false);
+        expect(res.sketch.constraints.filter((c) => !c.ok).map((c) => c.kind)).toEqual([]);
+      }
     });
   }
+
+  it('van de menos a más: el primero es Primeros pasos y el último, el que lo junta todo', () => {
+    expect(EXAMPLES[0].id).toBe('primeros');
+    expect(EXAMPLES.at(-1).id).toBe('montanas');
+    expect(new Set(EXAMPLES.map((e) => e.id)).size).toBe(EXAMPLES.length);
+  });
+
+  it('cada parte importante de la API sale en algún ejemplo', () => {
+    const all = EXAMPLES.map((e) => e.code).join('\n');
+    const used = (name) => new RegExp(`\\b${name}\\(`).test(all);
+    const must = ['size', 'background', 'options', 'fill', 'stroke', 'strokeWidth', 'dash', 'lineCap', 'lineJoin', 'push', 'pop', 'translate', 'rotate', 'scale',
+      'begin', 'lineTo', 'curveTo', 'end', 'close', 'union', 'subtract', 'intersection', 'exclude', 'point', 'keepDistance', 'keepAngle', 'keepHorizontal',
+      'keepVertical', 'keepPerpendicular', 'keepOnLine', 'keepOnCircle', 'keepEqual', 'keepMidpoint', 'keepSymmetric', 'measureDistance', 'textBox', 'text',
+      'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'regularPolygon', 'star', 'roundRect', 'line', 'rgb', 'hsl', 'random', 'pick', 'lerp', 'polar',
+      'parallel', 'perpendicular', 'intersectionPoint', 'midpoint', 'circleThrough', 'tangents'];
+    expect(must.filter((n) => !used(n))).toEqual([]);
+  });
 });
 
 import { API_DTS, REFERENCE, signature, coreGroups } from '../src/api.d.js';

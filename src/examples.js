@@ -1,14 +1,14 @@
-// Ejemplos que se cargan desde el botón «Ejemplos».
-//
-// «Primeros pasos» usa solo el núcleo; el resto combina el núcleo, la
-// biblioteca estándar (circle, rect, lerp…) y funciones propias.
+// Ejemplos que se abren desde el + de las pestañas, de menos a más: lo
+// básico, el estilo, funciones y bucles, y después cada parte grande (texto,
+// booleanas, geometría, restricciones, planos). El primero es el dibujo con
+// el que arranca Trazo. Cada función importante sale en alguno.
 
-const montanas = `// Trazo: el código genera la imagen, el visor edita el código.
-//  · Clic en un objeto: ves de qué línea viene y puedes cambiar su color.
-//  · Arrastra los puntos azules: cambian los números del código.
-//  · Herramientas Punto / Línea / Varias líneas / Polígono: añaden código.
-//  · Supr borra lo seleccionado. Si lo dibujó una función, se borra la
-//    llamada a la función; la función se conserva.
+const montanas = `// Todo junto: funciones propias y de la biblioteca, bucles, curvas y
+// transformaciones en un paisaje.
+//  · Las montañas y los pájaros son funciones: al arrastrar una cima o
+//    cambiar un color se edita la llamada, no la función.
+//  · Supr sobre una montaña borra su llamada; la función se conserva.
+//  · El sol es un point() (H lo enseña): arrástralo y los rayos lo siguen.
 
 // Sin size() el lienzo ocupa todo el visor y el PNG se ajusta al dibujo.
 background("#ffe3b3");
@@ -81,38 +81,8 @@ pajaro(210, 88, 0.8);
 pajaro(255, 124, 1.2);
 `;
 
-const biblioteca = `// La biblioteca estándar: funciones frecuentes hechas con el núcleo.
-// La lista completa está en la referencia (F2).
-//  · Usan el estilo global (fill, stroke…). El último parámetro, opcional,
-//    es un estilo propio: «Solo este objeto» lo escribe ahí.
-//  · Supr borra la llamada. La biblioteca nunca se modifica.
-size(640, 420);
-background("#fbf8f3");
-stroke("#3d405b");
-strokeWidth(3);
-
-// Formas
-fill("#f2cc8f");
-rect([40, 40], 140, 90);
-circle([290, 85], 50);
-ellipse([450, 85], 80, 45, { fill: "#81b29a" });
-regularPolygon([110, 250], 6, 65, { fill: "#e07a5f" });
-star([290, 250], 5, 70, 30, { fill: "#f4f1de" });
-
-// Líneas: los puntos escritos con números se pueden arrastrar
-line([400, 190], [600, 190]);
-polyline([[400, 300], [450, 230], [500, 300], [550, 230], [600, 300]], { fill: null });
-polygon([[40, 360], [180, 340], [150, 400]], { fill: "#3d405b" });
-
-// Cálculos: colores, interpolación y azar
-stroke(null);
-for (let i = 0; i < 8; i++) {
-  const c = lerp([230, 370], [600, 370], i / 7);
-  circle(c, 10 + random(4, 12), { fill: hsl(20 + i * 25, 70, 60) });
-}
-`;
-
-const primerosPasos = `// Primeros pasos: todo se dibuja con trazos.
+const trazos = `// Trazos y curvas: todas las figuras están hechas con trazos, y tú también
+// puedes hacerlos.
 //   begin(p) … lineTo(p) / curveTo(c1, c2, p) … end()    → línea abierta
 //   begin(p) … lineTo(p) / curveTo(c1, c2, p) … close()  → forma cerrada
 // Un punto se escribe [x, y], {x, y} o point(x, y).
@@ -235,8 +205,9 @@ for (let i = 0; i < 12; i++) {
 }
 `;
 
-const noche = `// Azar con semilla: Math.random() da los mismos números en cada
-// ejecución, así cada estrella conserva su identidad y se puede elegir.
+const noche = `// Azar con semilla: Math.random(), random(min, max) y pick(lista) dan los
+// mismos números en cada ejecución, así cada estrella conserva su identidad
+// y se puede elegir. El mismo código da siempre la misma imagen.
 size(640, 400);
 background("#0b1d3a");
 stroke(null);
@@ -255,8 +226,8 @@ function estrella(x, y, r) {
   close();
 }
 
-fill("#fff6d5");
 for (let i = 0; i < 90; i++) {
+  fill(pick(["#fff6d5", "#ffe1a8", "#d6e6ff"])); // pick(): uno de la lista, al azar
   estrella(Math.random() * 640, Math.random() * 300, 1.5 + Math.random() * 4);
 }
 
@@ -448,7 +419,7 @@ const restricciones = `// Restricciones: el dibujo entero es un boceto, como en 
 // Los números de point(x, y) son solo la posición de partida.
 //  · Arrastra un punto: los demás se mueven para seguir cumpliéndolo todo.
 //  · Clic en una cota (o en Restricciones, en el árbol) para cambiar su valor.
-//  · Un punto verde ya no se puede mover: está definido del todo.
+//  · Un punto relleno de azul oscuro ya no se puede mover: está definido del todo.
 //  · Los botones de la sección Restricciones escriben estas líneas por ti.
 //  · Con Construcción (C), lo que dibujas lleva { construction: true }:
 //    es geometría de apoyo. Se restringe igual, pero no se pinta.
@@ -457,7 +428,7 @@ background("#f4efe6");
 stroke("#3d405b");
 strokeWidth(3);
 
-// 1. Una casa definida del todo: todos sus puntos quedan en verde.
+// 1. Una casa definida del todo: todos sus puntos quedan rellenos.
 // Cambia el ancho (200) o el ángulo del tejado (-35) y se redibuja.
 const a = point(60, 380, { fixed: true });
 const b = point(250, 385);
@@ -560,15 +531,178 @@ line([50, 400], [570, 400]);
 dash(null);                      // vuelve a continua
 `;
 
+const primeros = `// Primeros pasos. En Trazo el código dibuja y el visor edita el código:
+//  · Haz clic en una figura: se marca su línea del código y en Detalles
+//    ves su geometría y su estilo, que puedes cambiar ahí mismo.
+//  · Arrastra los puntos de la figura elegida: cambian los números del código.
+//  · Las herramientas de la barra (Dibujo) escriben código nuevo;
+//    Supr borra lo elegido.
+//  · F2 abre la referencia con todas las funciones.
+// Las coordenadas van en píxeles y la y crece hacia abajo: [x, y].
+size(600, 400); // tamaño del dibujo y del PNG que se exporta
+background("#f4f1ea");
+
+// El estilo se aplica a todo lo que se dibuja después
+fill("#f2cc8f");
+stroke("#3d405b");
+strokeWidth(3);
+
+rect([40, 40], 140, 90); // esquina, ancho y alto
+circle([300, 85], 50); // centro y radio
+ellipse([470, 85], 80, 45); // centro y los dos radios
+
+// Un estilo como último argumento vale solo para esa figura
+regularPolygon([110, 260], 6, 70, { fill: "#e07a5f" });
+star([300, 260], 5, 75, 32, { fill: "#81b29a" });
+polygon([[400, 320], [470, 190], [560, 300]]);
+
+// Una línea: dos puntos (no tiene relleno)
+line([40, 370], [560, 370], { strokeWidth: 6 });
+`;
+
+const color = `// Color y estilo.
+//  · Un color se escribe "#rrggbb", "#rgb", con su nombre en inglés ("tomato"),
+//    rgb(rojo, verde, azul, opacidad) o hsl(tono, saturación, luz).
+//  · fill(), stroke() y strokeWidth() valen para todo lo que viene después;
+//    null quiere decir «sin relleno» o «sin borde».
+//  · push() guarda el estilo y pop() lo recupera: lo de en medio no se escapa.
+//  · Los botones Relleno y Trazo de la barra escriben el estilo por ti.
+size(620, 420);
+background("#fbf8f3");
+stroke("#3d405b");
+strokeWidth(3);
+
+// Cinco formas de escribir un color
+const colores = ["#e07a5f", "#3d405b", "tomato", rgb(129, 178, 154), hsl(40, 85, 70)];
+colores.forEach((c, i) => circle([70 + i * 120, 70], 40, { fill: c }));
+
+// Opacidad: el cuarto número de rgb() (o de hsl())
+for (let i = 0; i < 5; i++) {
+  rect([40 + i * 55, 140], 120, 80, { fill: rgb(61, 102, 144, 0.25) });
+}
+
+// push() / pop(): el borde grueso y rojo solo vale entre los dos
+push();
+fill(null);
+stroke("#e07a5f");
+strokeWidth(10);
+circle([500, 180], 50);
+pop();
+circle([500, 180], 18, { fill: "#3d405b" });
+
+// Una gama: el tono de hsl() en un bucle, sin borde
+stroke(null);
+for (let i = 0; i < 12; i++) {
+  rect([40 + i * 45, 260], 40, 40, { fill: hsl(i * 30, 70, 60) });
+}
+
+// Sin relleno y sin borde
+rect([40, 330], 250, 60, { fill: null, stroke: "#3d405b" });
+rect([330, 330], 250, 60, { fill: "#f2cc8f" });
+`;
+
+const booleanas = `// Operaciones booleanas: union, subtract, intersection y exclude combinan
+// figuras cerradas.
+//  · Las figuras de entrada pasan a ser de construcción: no se pintan, pero
+//    siguen ahí (H las enseña en discontinua) y se pueden mover y restringir.
+//  · Arrastra un resultado: se mueven a la vez todas sus figuras de entrada.
+//  · Elige dos figuras (Mayús+clic) y usa un botón de Combinar: escribe la
+//    operación por ti.
+size(640, 440);
+background("#f6f1e7");
+stroke("#3d405b");
+strokeWidth(3);
+fill("#f2cc8f");
+const rotulo = (x, t) => text([x, 165], t, { size: 14, align: "center", fill: "#6b5b4b" });
+
+// Las cuatro operaciones con las mismas dos figuras
+union(rect([30, 40], 80, 80), circle([110, 80], 40));
+rotulo(85, "union");
+subtract(rect([185, 40], 80, 80), circle([265, 80], 40));
+rotulo(240, "subtract");
+intersection(rect([340, 40], 80, 80), circle([420, 80], 40));
+rotulo(395, "intersection");
+exclude(rect([495, 40], 80, 80), circle([575, 80], 40));
+rotulo(550, "exclude");
+
+// Una pieza: a la placa se le quitan todas las demás (dos taladros y una ranura)
+const placa = roundRect([40, 220], 300, 160, 24);
+const taladro1 = circle([95, 300], 20);
+const taladro2 = circle([285, 300], 20);
+const ranura = roundRect([150, 285], 80, 30, 15);
+subtract(placa, taladro1, taladro2, ranura, { fill: "#81b29a" });
+
+// Se encadenan: una nube (la unión de cuatro figuras) con un agujero.
+// El resultado son piezas: u.pieces, que se pueden contar y recorrer.
+const nube = union(
+  circle([430, 320], 40),
+  circle([490, 295], 55),
+  circle([555, 325], 40),
+  rect([430, 320], 125, 45),
+);
+const u = subtract(nube, circle([490, 310], 20), { fill: "#a8dadc" });
+text([492, 410], \`\${u.pieces.length} pieza\`, { size: 14, align: "center", fill: "#6b5b4b" });
+`;
+
+const plano = `// Plano acotado: un dibujo técnico con cotas que salen en la imagen.
+//  · { print: true } en keepDistance, keepAngle o measure… pinta la cota en el
+//    PNG; en el visor se reconoce por la etiqueta rellena.
+//  · measureDistance y measureAngle miden sin imponer: cotas de referencia.
+//  · options() fija en el código los ajustes que cambian la imagen, así el
+//    mismo código da el mismo PNG en cualquier navegador. Lo que no fije
+//    sale de Ajustes.
+//  · Sin size(), el documento es lo dibujado (cotas incluidas) más el margen.
+options({ margin: 30, dimScale: 1, pngScale: 2 });
+background("#ffffff");
+stroke("#1d1d1f");
+strokeWidth(2);
+fill("#e3e9f0");
+
+// La placa: un rectángulo definido del todo por sus restricciones
+const a = point(0, 0, { fixed: true });
+const b = point(240, 0);
+const c = point(240, 140);
+const d = point(0, 140);
+keepHorizontal(a, b);
+keepVertical(a, d);
+keepVertical(b, c);
+keepHorizontal(d, c);
+keepDistance(a, b, 240, { print: true });
+keepDistance(a, d, 140, { print: true });
+const placa = polygon([a, b, c, d]);
+
+// Los taladros: el primero, a una distancia de dos bordes; el segundo,
+// simétrico respecto al eje de la placa (que pasa por los puntos medios)
+const m1 = point(120, 0);
+const m2 = point(120, 140);
+keepMidpoint(m1, [a, b]);
+keepMidpoint(m2, [d, c]);
+const t1 = point(50, 70);
+const t2 = point(190, 70);
+keepDistance(t1, [a, d], 50, { print: true });
+keepDistance(t1, [a, b], 70, { print: true });
+keepSymmetric(t1, t2, [m1, m2]);
+measureDistance(t1, t2, { print: true });
+
+subtract(placa, circle(t1, 18), circle(t2, 18));
+
+// Eje de simetría, de construcción: no se pinta
+line(m1, m2, { construction: true });
+text([0, 215], "Placa de anclaje · acero, 3 mm", { size: 13, fill: "#1d1d1f" });
+`;
+
 export const EXAMPLES = [
-  { id: 'montanas', title: 'Montañas al atardecer', text: 'Funciones propias y de la biblioteca, bucles y curvas', code: montanas },
-  { id: 'texto', title: 'Texto', text: 'textBox: tamaño, saltos de línea, alineación, fit, overflow, marcado, iconos y medidas', code: texto },
-  { id: 'restricciones', title: 'Restricciones', text: 'Boceto con keepDistance, keepAngle…: arrastra y el motor mantiene las relaciones', code: restricciones },
+  { id: 'primeros', title: 'Primeros pasos', text: 'Formas básicas, estilo y cómo se edita desde el visor', code: primeros },
+  { id: 'trazos', title: 'Trazos y curvas', text: 'begin, lineTo, curveTo, close y puntos arrastrables', code: trazos },
+  { id: 'color', title: 'Color y estilo', text: 'Colores, opacidad, fill, stroke, push y pop', code: color },
   { id: 'lineas', title: 'Líneas', text: 'dash(), lineCap(), lineJoin() y strokeAlign(): discontinuas, extremos, esquinas y posición', code: lineas },
+  { id: 'casitas', title: 'Funciones', text: 'Casitas: una función llamada muchas veces, con el estilo como parámetro', code: casitas },
+  { id: 'roseton', title: 'Bucles y transformaciones', text: 'Rosetón: translate(), rotate(), push() y pop() dentro de un bucle', code: roseton },
+  { id: 'noche', title: 'Azar', text: 'Noche estrellada: Math.random() y pick() con semilla', code: noche },
+  { id: 'booleanas', title: 'Booleanas', text: 'union, subtract, intersection y exclude; piezas y encadenadas', code: booleanas },
+  { id: 'texto', title: 'Texto', text: 'textBox: tamaño, saltos de línea, alineación, fit, overflow, marcado, iconos y medidas', code: texto },
   { id: 'geometria', title: 'Geometría', text: 'Paralelas, perpendiculares, cortes y tangentes que se recalculan', code: geometria },
-  { id: 'biblioteca', title: 'Biblioteca estándar', text: 'circle, rect, star, polygon, lerp, hsl, random…', code: biblioteca },
-  { id: 'primeros', title: 'Primeros pasos', text: 'Líneas, polígonos, curvas y puntos arrastrables', code: primerosPasos },
-  { id: 'casitas', title: 'Casitas', text: 'Una función llamada muchas veces; estilo como parámetro', code: casitas },
-  { id: 'roseton', title: 'Rosetón', text: 'rotate(), push() y pop() dentro de un bucle', code: roseton },
-  { id: 'noche', title: 'Noche estrellada', text: 'Math.random() con semilla y curvas', code: noche },
+  { id: 'restricciones', title: 'Restricciones', text: 'Boceto con keepDistance, keepAngle…: arrastra y el motor mantiene las relaciones', code: restricciones },
+  { id: 'plano', title: 'Plano acotado', text: 'Cotas que salen en la imagen, medidas de referencia y options()', code: plano },
+  { id: 'montanas', title: 'Montañas al atardecer', text: 'Todo junto: funciones, bucles, curvas y transformaciones', code: montanas },
 ];
