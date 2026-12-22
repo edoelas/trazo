@@ -56,19 +56,32 @@ describe('SVG', () => {
 
   it('línea por dentro o por fuera: el doble de gruesa, recortada', () => {
     const inside = svg('rect([0, 0], 100, 50, { fill: null, stroke: "black", strokeWidth: 4, strokeAlign: "inside" });');
-    expect(inside).toMatch(/<clipPath id="c1"><path d="M0 0L100 0[^"]*"\/><\/clipPath>/);
-    expect(inside).toMatch(/stroke-width="8"[^>]*clip-path="url\(#c1\)"/);
+    expect(inside).toMatch(/<clipPath id="t[0-9a-z]+-1"><path d="M0 0L100 0[^"]*"\/><\/clipPath>/);
+    expect(inside).toMatch(/stroke-width="8"[^>]*clip-path="url\(#t[0-9a-z]+-1\)"/);
     const outside = svg('rect([0, 0], 100, 50, { fill: null, stroke: "black", strokeWidth: 4, strokeAlign: "outside" });');
     // el rectángulo que contiene la línea entera (con las esquinas en punta), menos la figura
-    expect(outside).toMatch(/<clipPath id="c1"><path d="M-48 -48H148V98H-48ZM0 0[^"]*" clip-rule="evenodd"\/>/);
+    expect(outside).toMatch(/<clipPath id="t[0-9a-z]+-1"><path d="M-48 -48H148V98H-48ZM0 0[^"]*" clip-rule="evenodd"\/>/);
   });
 
   it('la matriz de cada objeto y el recorte de un texto que no cabe', () => {
     const s = svg('push();\ntranslate(10, 20);\nrect([0, 0], 10, 10, { fill: "red" });\npop();');
     expect(s).toContain('transform="matrix(1 0 0 1 10 20)"');
     const t = svg('textBox([0, 0, 200, 50], "Uno\\nDos\\nTres", { size: 20, overflow: "clip", warn: false, fill: "black" });');
-    expect(t).toMatch(/<clipPath id="c1"><rect x="0" y="0" width="200" height="50"\/><\/clipPath>/);
-    expect(t).toMatch(/<g[^>]* clip-path="url\(#c1\)"><path d="M/);
+    expect(t).toMatch(/<clipPath id="t[0-9a-z]+-1"><rect x="0" y="0" width="200" height="50"\/><\/clipPath>/);
+    expect(t).toMatch(/<g[^>]* clip-path="url\(#t[0-9a-z]+-1\)"><path d="M/);
+  });
+
+  it('los id de los recortes no se repiten entre dibujos, y el mismo dibujo da el mismo SVG', () => {
+    const ids = (s) => [...s.matchAll(/<clipPath id="([^"]+)"/g)].map((m) => m[1]);
+    const a = svg('rect([0, 0], 100, 50, { fill: null, stroke: "black", strokeWidth: 4, strokeAlign: "inside" });\ncircle([50, 25], 10, { fill: null, stroke: "black", strokeAlign: "outside" });');
+    const b = svg('rect([0, 0], 80, 50, { fill: null, stroke: "black", strokeWidth: 4, strokeAlign: "inside" });');
+    expect(ids(a)).toHaveLength(2);
+    expect(new Set(ids(a)).size).toBe(2);
+    expect(ids(a).some((id) => ids(b).includes(id))).toBe(false);
+    expect(svg('rect([0, 0], 80, 50, { fill: null, stroke: "black", strokeWidth: 4, strokeAlign: "inside" });')).toBe(b);
+    // cada url(#…) apunta a un recorte del propio SVG; no queda ninguna marca provisional
+    for (const m of a.matchAll(/url\(#([^)]+)\)/g)) expect(ids(a)).toContain(m[1]);
+    expect(a).not.toContain('\u0000');
   });
 
   it('las cotas imprimibles, con el número como contornos (sin <text>)', () => {

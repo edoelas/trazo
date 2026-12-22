@@ -44,7 +44,7 @@ const cards = [...groups]
       items
         .map(
           (it) =>
-            // cada dibujo como imagen aparte: dentro de la página, los id de sus clipPath se pisarían
+            // cada dibujo como imagen aparte, como se verá al exportarlo
             `<figure><div class="pic"><img src="__snapshots__/${esc(it.name)}.svg" alt=""></div><figcaption>${esc(it.name)}</figcaption>` +
             (it.code ? `<details><summary>código</summary><pre>${esc(it.code)}</pre></details>` : '') +
             `</figure>`,

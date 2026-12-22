@@ -20,6 +20,17 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 const hex = ({ r, g, b }) => '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 
+/** Resumen corto (FNV-1a de 32 bits, en base 36) de un texto. */
+export function shortHash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+// marca provisional de los id de los recortes; se cambia al final por un
+// prefijo sacado del contenido (los trazados solo llevan números y letras M/L/C/Z/H/V)
+const ID = '\u0000';
+
 const isIdentity = (m) => m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0;
 
 /**
@@ -42,7 +53,7 @@ export function sceneToSvg(scene, { color = parseColor } = {}) {
   const body = [];
   let ids = 0;
   const clipPath = (inner) => {
-    const id = `c${++ids}`;
+    const id = `${ID}${++ids}`;
     defs.push(`<clipPath id="${id}">${inner}</clipPath>`);
     return id;
   };
@@ -70,11 +81,15 @@ export function sceneToSvg(scene, { color = parseColor } = {}) {
       body.push(`<g${tf} clip-path="url(#${id})"><path d="${d}" ${attrs}/></g>`);
     } else body.push(`<path${tf} d="${d}" ${attrs}/>`);
   }
+  // id únicos entre dibujos (al meter varios SVG en una página no se pisan los
+  // recortes) y fijos para el mismo dibujo: el prefijo es un resumen del contenido
+  const prefix = `t${shortHash(defs.join('\n') + body.join('\n'))}-`;
+  const withIds = (s) => s.split(ID).join(prefix);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(b.w)}" height="${num(b.h)}" viewBox="${num(b.x)} ${num(b.y)} ${num(b.w)} ${num(b.h)}">`,
-    ...(defs.length ? ['<defs>', ...defs, '</defs>'] : []),
-    ...body,
+    ...(defs.length ? ['<defs>', ...defs.map(withIds), '</defs>'] : []),
+    ...body.map(withIds),
     '</svg>',
     '',
   ].join('\n');

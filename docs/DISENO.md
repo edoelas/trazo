@@ -480,7 +480,11 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   se escriben a mano, sin bibliotecas (unas 100 líneas cada uno). Unidades: en
   el SVG 1 px = 1 px; en el PDF 1 px = 0,75 pt (96 ppp, como en CSS). Las
   letras van como contornos: se ven igual en todas partes y no hay que
-  incrustar fuentes, a cambio de que el texto no se pueda seleccionar.
+  incrustar fuentes, a cambio de que el texto no se pueda seleccionar. Los
+  id de los recortes del SVG llevan un prefijo sacado del contenido
+  (`t1k9x3a-1`): varios SVG en la misma página no se pisan los recortes, y
+  el mismo dibujo da siempre el mismo archivo. Descartado un contador global
+  o un id al azar (cambiarían en cada exportación).
   Descartado incrustar las fuentes (el PDF y el SVG pesan más y dependen de
   cómo cada programa las trate). El botón recuerda el último formato, como
   los de dibujo; descartado un diálogo de exportación (un paso más para lo
