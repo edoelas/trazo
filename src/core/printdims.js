@@ -114,7 +114,9 @@ export function printDimLayout(dm, k = 1, fonts = null) {
     out = { kind: 'linear', a2, b2, off, short, refs, ext: dm.ext || [], at, angle };
   } else if (dm.kind === 'angle') {
     const c = dm.c;
-    const r = Math.max(14 * k, Math.min(40 * k, (dm.len || 0) * 0.5));
+    let r = Math.max(14 * k, Math.min(40 * k, (dm.len || 0) * 0.5));
+    // un ángulo estrecho, con el arco más abierto: que quepan sus flechas (como mucho, 100)
+    r = Math.max(r, Math.min(100 * k, (3 * L) / Math.max(1e-3, Math.abs(dm.a1 - dm.a0))));
     const mid = (dm.a0 + dm.a1) / 2;
     // fuera del arco, en la bisectriz: tan lejos como mide el número en esa dirección
     const lr = r + 3 * k + Math.abs(Math.cos(mid)) * (tw / 2) + Math.abs(Math.sin(mid)) * (F / 2);

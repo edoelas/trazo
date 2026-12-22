@@ -80,13 +80,14 @@ describe('restricciones: se escriben como keep…()', () => {
   it('distancia y ángulo usan el valor medido: no se mueve nada', () => {
     const r = exec('const a = point(0, 0);\nconst b = point(100, 0);\nconst c = point(100, 0);\nconst d = point(150, 50);\nline(a, b);\nline(c, d);');
     const { code, r2 } = applyFirst(r, 'angle', [pick(r, 50, 0), pick(r, 140, 40)]);
-    expect(code).toContain('const d = point(150, 50);\nkeepAngle([a, b], [c, d], 45);');
+    // cada lado, desde el cruce (100, 0) hacia su segmento: la esquina que se ve, 135°
+    expect(code).toContain('const d = point(150, 50);\nkeepAngle([c, d], [b, a], 135);');
     expect(at(r2, 'd')).toEqual({ x: 150, y: 50 });
     // cambiar el valor: el motor gira el lado
-    const r3 = exec(code.replace(', 45);', ', 90);'));
+    const r3 = exec(code.replace(', 135);', ', 90);'));
     const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((n) => at(r3, n));
-    const deg = ((Math.atan2(D.y - C.y, D.x - C.x) - Math.atan2(B.y - A.y, B.x - A.x)) * 180) / Math.PI;
-    expect(close(deg, 90, 1e-2)).toBe(true);
+    const deg = ((Math.atan2(A.y - B.y, A.x - B.x) - Math.atan2(D.y - C.y, D.x - C.x)) * 180) / Math.PI;
+    expect(close(((deg % 360) + 360) % 360, 90, 1e-2)).toBe(true);
   });
 
   it('cada herramienta decide la relación según lo elegido', () => {

@@ -268,11 +268,17 @@ function printOptionEdits(node, idx, on, code) {
 
 /**
  * Dónde dibujar la cota de un ángulo, como en un plano. El vértice es el cruce
- * de las dos rectas (A→B y C→P). Cada lado se ve como un rayo que sale del
- * vértice hacia su segmento; el arco va entre esos dos rayos si abarcan el
- * valor, o entre el primero y la prolongación del segundo si el valor es el
- * suplementario (lados orientados en sentidos opuestos). Si el cruce cae lejos
- * (casi paralelas), la cota se pone en C. `ext`: prolongaciones a trazos.
+ * de las dos rectas, y **el orden de los puntos decide el sector**: el arco va
+ * del rayo A→B al rayo C→P, los dos saliendo del cruce. En el cruce de dos
+ * rectas hay cuatro sectores (dos y dos miden lo mismo); cada uno es un orden
+ * de los puntos de cada lado, y el número de la cota es siempre el del sector
+ * que se dibuja (el ángulo de A→B a C→P). Para cambiarla de sector se
+ * reescribe el orden (angleSideEdits).
+ *
+ * Si el cruce cae lejos (casi paralelas), la cota se pone en C. `ext`:
+ * prolongaciones a trazos (de un lado que no llega al cruce, y del rayo que no
+ * pasa por su lado). `sector`: { c, u, v }, el cruce y los dos rayos
+ * (unitarios), para elegir otro sector desde el visor; null si no hay cruce.
  */
 export function angleGeometry(A, B, C, P, deg) {
   const u = { x: B.x - A.x, y: B.y - A.y };
@@ -292,40 +298,90 @@ export function angleGeometry(A, B, C, P, deg) {
   const a0u = Math.atan2(u.y, u.x);
   if (!X) {
     const a1 = a0u + (deg * Math.PI) / 180;
-    return { c: C, a0: a0u, a1, len: lv, ext: [{ a: C, b: { x: C.x + Math.cos(a0u) * lv * 0.5, y: C.y + Math.sin(a0u) * lv * 0.5 } }] };
+    return { c: C, a0: a0u, a1, len: lv, ext: [{ a: C, b: { x: C.x + Math.cos(a0u) * lv * 0.5, y: C.y + Math.sin(a0u) * lv * 0.5 } }], sector: null };
   }
-  // rayo desde el vértice hacia cada segmento (hacia su parte más lejana)
-  const ray = (p, q, w, lw) => {
-    const m = mid(p, q);
-    const sgn = (m.x - X.x) * w.x + (m.y - X.y) * w.y >= 0 ? 1 : -1;
-    return { x: (sgn * w.x) / lw, y: (sgn * w.y) / lw };
-  };
-  const r1 = ray(A, B, u, lu);
-  let r2 = ray(C, P, v, lv);
-  const target = Math.min(Math.abs(deg) % 360, 360 - (Math.abs(deg) % 360)); // 0..180
-  const theta = (Math.acos(Math.max(-1, Math.min(1, r1.x * r2.x + r1.y * r2.y))) * 180) / Math.PI;
-  const ext = [];
+  // los dos rayos, en el sentido en que están escritos los lados
+  const r1 = { x: u.x / lu, y: u.y / lu };
+  const r2 = { x: v.x / lv, y: v.y / lv };
   const reach = Math.min(Math.hypot(mid(A, B).x - X.x, mid(A, B).y - X.y), Math.hypot(mid(C, P).x - X.x, mid(C, P).y - X.y));
   const len = Math.max(reach, size * 0.15);
-  if (Math.abs(180 - theta - target) < Math.abs(theta - target)) {
-    // el valor es el del ángulo con la prolongación del segundo lado
-    r2 = { x: -r2.x, y: -r2.y };
-    ext.push({ a: X, b: { x: X.x + r2.x * len * 0.9, y: X.y + r2.y * len * 0.9 } });
-  }
-  // los lados que no llegan al vértice, prolongados hasta él
-  for (const [p, q] of [
-    [A, B],
-    [C, P],
+  const ext = [];
+  for (const [p, q, r] of [
+    [A, B, r1],
+    [C, P, r2],
   ]) {
+    // el lado que no llega al cruce, prolongado hasta él
     const dx = q.x - p.x;
     const dy = q.y - p.y;
     const t = ((X.x - p.x) * dx + (X.y - p.y) * dy) / (dx * dx + dy * dy || 1);
     if (t < -0.01) ext.push({ a: X, b: p });
     else if (t > 1.01) ext.push({ a: X, b: q });
+    // el rayo no pasa por su lado (el lado queda al otro lado del cruce): a trazos
+    const ahead = Math.max((p.x - X.x) * r.x + (p.y - X.y) * r.y, (q.x - X.x) * r.x + (q.y - X.y) * r.y);
+    if (ahead < len * 0.5) ext.push({ a: X, b: { x: X.x + r.x * len * 0.9, y: X.y + r.y * len * 0.9 } });
   }
   const a0 = Math.atan2(r1.y, r1.x);
   const delta = Math.atan2(r1.x * r2.y - r1.y * r2.x, r1.x * r2.x + r1.y * r2.y);
-  return { c: X, a0, a1: a0 + delta, len, ext };
+  return { c: X, a0, a1: a0 + delta, len, ext, sector: { c: X, u: r1, v: r2 } };
+}
+
+/**
+ * En qué sector del cruce cae un punto: { su, sv }, el sentido (+1 o −1) de
+ * cada rayo que lo encierra (ver angleGeometry). null si no hay cruce.
+ */
+export function angleSectorAt(sector, p) {
+  if (!sector) return null;
+  const { c, u, v } = sector;
+  const det = u.x * v.y - u.y * v.x;
+  if (Math.abs(det) < 1e-9) return null;
+  const dx = p.x - c.x;
+  const dy = p.y - c.y;
+  const alpha = (dx * v.y - dy * v.x) / det;
+  const beta = (u.x * dy - u.y * dx) / det;
+  return { su: alpha < 0 ? -1 : 1, sv: beta < 0 ? -1 : 1 };
+}
+
+/**
+ * Lleva la cota de un ángulo (keepAngle o measureAngle; c, de constraintList)
+ * a otro sector: su = −1 invierte el primer lado ([a, b] → [b, a]) y sv = −1
+ * el segundo. En keepAngle el número pasa a ser el del sector nuevo (θ o
+ * 180° − θ), y los lados se intercambian si hace falta para que salga
+ * positivo. Los lados tienen que estar escritos como [a, b].
+ */
+export function angleSideEdits(run, c, su, sv) {
+  if (su > 0 && sv > 0) return [];
+  const node = run.calls.get(c.raw.id);
+  if (!node || node.type !== 'CallExpression' || node.arguments.length < 2) throw new EditNotPossible('No encuentro la cota en el código');
+  if (run.sketch.constraints.filter((x) => x.id === c.raw.id).length > 1) throw new EditNotPossible('Se repite en un bucle o una función: cámbiala en el código');
+  const code = run.code;
+  const args = node.arguments;
+  const sideText = (arg, flip) => {
+    if (!flip) return code.slice(arg.start, arg.end);
+    if (arg.type !== 'ArrayExpression' || arg.elements.length !== 2 || arg.elements.some((e) => !e || e.type === 'SpreadElement')) {
+      throw new EditNotPossible(`Para cambiar la cota de lado, escribe ese lado como [a, b] (línea ${lineOf(node)})`);
+    }
+    const [e0, e1] = arg.elements;
+    return code.slice(arg.start, e0.start) + code.slice(e1.start, e1.end) + code.slice(e0.end, e1.start) + code.slice(e0.start, e0.end) + code.slice(e1.end, arg.end);
+  };
+  let t0 = sideText(args[0], su < 0);
+  let t1 = sideText(args[1], sv < 0);
+  // el ángulo del sector nuevo, de -180 a 180; si sale negativo, se cambian los lados
+  let v = (c.signed ?? 0) + 180 * ((su < 0 ? 1 : 0) + (sv < 0 ? 1 : 0));
+  v = ((((v % 360) + 540) % 360) - 180);
+  if (v < 0) {
+    [t0, t1] = [t1, t0];
+    v = -v;
+  }
+  const edits = [
+    { start: args[0].start, end: args[0].end, text: t0 },
+    { start: args[1].start, end: args[1].end, text: t1 },
+  ];
+  if (!c.driven) {
+    const lit = args[2];
+    if (!lit || numericLiteral(lit) == null) throw new EditNotPossible(`El ángulo se calcula en la línea ${lineOf(node)}: cámbialo en el editor`);
+    edits.push({ start: lit.start, end: lit.end, text: formatNumber(v) });
+  }
+  return edits.filter((e) => code.slice(e.start, e.end) !== e.text);
 }
 
 /**
@@ -405,7 +461,8 @@ export function sketchDims(run, list = constraintList(run)) {
     } else if (c.kind === 'angle') {
       const [A, B, C, D] = [P(R[0].a), P(R[0].b), P(R[1].a), P(R[1].b)];
       if (!A || !B || !C || !D) continue;
-      out.push({ kind: 'angle', ...angleGeometry(A, B, C, D, c.signed), ...base });
+      // sideEdits: llevarla a otro sector (arrastrando su número en el visor)
+      out.push({ kind: 'angle', ...angleGeometry(A, B, C, D, c.signed), ...base, sideEdits: (su, sv) => angleSideEdits(run, c, su, sv) });
     }
   }
   return out;

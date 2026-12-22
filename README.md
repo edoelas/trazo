@@ -253,7 +253,7 @@ polygon([a, b, c]);
 | `keepHorizontal(a, b)` / `keepVertical(a, b)` | dos puntos a la misma altura / en la misma vertical; con un lado, `keepHorizontal(lado)` |
 | `keepCoincident(a, b)` | los dos puntos en el mismo sitio |
 | `keepDistance(a, b, d)` | distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia) |
-| `keepAngle(lado1, lado2, grados)` | ángulo del primer lado al segundo (sentido horario, como `rotate`) |
+| `keepAngle(lado1, lado2, grados)` | ángulo del primer lado al segundo (sentido horario, como `rotate`); el orden de los puntos de cada lado elige el sector del cruce donde va la cota |
 | `keepParallel(l1, l2)` / `keepPerpendicular(l1, l2)` | lados paralelos / perpendiculares |
 | `keepOnLine(p, lado)` / `keepOnCircle(p, c)` | el punto sobre la recta del lado / sobre la circunferencia |
 | `keepEqual(l1, l2)` | los dos lados miden lo mismo |
@@ -415,9 +415,19 @@ lados.
 - Se colocan como en un plano: las distancias, por fuera de la figura (si dos
   cotas se pisan, una se aleja); las cortas, con las flechas por fuera. La
   distancia de un punto a una recta va sobre la perpendicular, con la recta
-  prolongada a trazos si hace falta. El ángulo, en el vértice y entre los dos
-  lados. El botón Ángulo, si los lados se tocan, los orienta desde el vértice
-  común para medir el ángulo interior (`keepAngle([b, a], [b, c], 120)`).
+  prolongada a trazos si hace falta. El ángulo, en el cruce de los dos lados
+  (prolongados a trazos si no llegan) y con el arco más abierto si el ángulo
+  es estrecho, para que quepan las flechas.
+- **En qué sector va la cota de ángulo.** Dos rectas que se cruzan hacen
+  cuatro sectores (dos con un valor y dos con el otro). Lo decide el orden de
+  los puntos de cada lado: el arco va del rayo `[p, q]` del primer lado (de
+  p hacia q) al del segundo. El botón Ángulo orienta cada lado desde el cruce
+  hacia el propio segmento, así la cota cae en el hueco entre los dos trazos
+  (`keepAngle([b, a], [b, c], 120)` si se tocan en `b`), y escribe siempre
+  un número positivo. Para cambiarla de sector, **arrastra su número** al
+  sector que quieras: se reescribe el orden de los puntos (y, en un
+  `keepAngle`, el número, para que no se mueva nada). Solo se puede con
+  lados escritos como `[a, b]`.
 - La cota se ve en rojo si la restricción no se cumple, en gris si su valor se
   calcula (`k * 10`) y entre paréntesis si es de referencia.
 - Vista → Restricciones en el dibujo (D) las oculta, junto con las marcas.

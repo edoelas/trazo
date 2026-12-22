@@ -220,7 +220,8 @@ describe('auditoría: ángulo entre lados que se tocan', () => {
     // lados a-b y b-c del polígono: el interior en b es 120°
     const plans = planConstraint('angle', [pick(r, 50, 0), pick(r, 125, 43)], r);
     const c2 = applyEdits(code, plans[0].edits);
-    expect(c2).toMatch(/keepAngle\(\[b, a\], \[b, c\], -?120\)/);
+    // desde el vértice común, y el número positivo (los lados, en sentido horario)
+    expect(c2).toContain('keepAngle([b, c], [b, a], 120)');
     expect(writeBackEdits(exec(c2)).length).toBe(0);
   });
 });

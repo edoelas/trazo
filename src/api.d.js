@@ -259,7 +259,7 @@ declare function keepVertical(a: Point | Side, b?: Point): void;
 interface DimOptions { print?: boolean }
 /** Distancia entre dos puntos (una circunferencia cuenta por su centro), de un punto a un lado, o entre dos lados (quedan paralelos a esa distancia). */
 declare function keepDistance(a: Point | Circle | Side, b: Point | Circle | Side, distancia: number, opciones?: DimOptions): void;
-/** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). */
+/** Ángulo del primer lado al segundo, en grados (sentido horario, como rotate). El orden de los puntos de cada lado ([p, q]: de p hacia q) decide en cuál de los cuatro sectores del cruce va la cota. */
 declare function keepAngle(lado1: Side, lado2: Side, grados: number, opciones?: DimOptions): void;
 /** Los dos lados son paralelos. */
 declare function keepParallel(lado1: Side, lado2: Side): void;

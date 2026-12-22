@@ -240,6 +240,15 @@ export const dimsMethods = {
     };
     this.dims.forEach((dm, k) => {
       if (this._dimInput && this._dimInput.k === k) return;
+      // arrastrando el número de un ángulo: se ve en el sector de debajo del puntero
+      const dd = this._dimDrag;
+      if (dd && dd.k === k && dm.kind === 'angle' && dm.sector) {
+        const u = { x: dd.su * dm.sector.u.x, y: dd.su * dm.sector.u.y };
+        const v = { x: dd.sv * dm.sector.v.x, y: dd.sv * dm.sector.v.y };
+        const a0 = Math.atan2(u.y, u.x);
+        const delta = Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y);
+        dm = { ...dm, a0, a1: a0 + delta, ext: [], text: `${fmt(Math.round(Math.abs(delta) * 1800 / Math.PI) / 10)}°` };
+      }
       // en conflicto: rojo; elegida: color de selección y más gruesa
       const col = dm.bad ? T.overflow : dm.cons && dm.cons === this.selectedDim ? T.accent : color;
       ctx.strokeStyle = col;
@@ -307,12 +316,16 @@ export const dimsMethods = {
       } else if (dm.kind === 'angle') {
         const C = S(dm.c);
         let r = Math.max(22 * ui, Math.min(48 * ui, dm.len * s * 0.6));
+        // un ángulo estrecho, con el arco más abierto: que se vea (como mucho, 120 px)
+        r = Math.max(r, Math.min(120 * ui, (28 * ui) / Math.max(1e-3, Math.abs(dm.a1 - dm.a0))));
         const ccw = dm.a1 < dm.a0;
         const mid = (dm.a0 + dm.a1) / 2;
-        // la etiqueta, en la bisectriz; si cae sobre otra, el arco se abre más
+        // la etiqueta, en la bisectriz y fuera del arco (tan lejos como mide en esa
+        // dirección, para no taparlo); si cae sobre otra, el arco se abre más
+        const half = boxAt(dm, { x: 0, y: 0 });
         let at = null;
         for (let step = 0; step < 5; step++) {
-          const lr = r + 14 * ui;
+          const lr = r + 4 * ui + Math.abs(Math.cos(mid)) * (half.w / 2) + Math.abs(Math.sin(mid)) * (half.h / 2);
           at = { x: C.x + lr * Math.cos(mid), y: C.y + lr * Math.sin(mid) };
           if (!clash(boxAt(dm, at))) break;
           r += 16 * ui;

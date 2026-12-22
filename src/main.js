@@ -197,6 +197,18 @@ const viewer = new Viewer($('#viewer'), {
   // líneas guía: arrastrar desde una regla escribe guideX / guideY (luego son construcción)
   guideAdd: (axis, v) => guideOp((run) => addGuideLineEdits(axis, v, run, 2, insertOffset())),
   dimSelect: (dm) => dm.cons && selectConstraint(dm.cons),
+  // el número de un ángulo, arrastrado a otro sector: se reescribe el orden de sus lados
+  dimSide(k, su, sv) {
+    let changed = false;
+    const r = guideOp((run) => {
+      const dm = constraintDims(run)[k];
+      if (!dm || !dm.sideEdits) throw new EditNotPossible('Esta cota no se puede cambiar de lado');
+      const edits = dm.sideEdits(su, sv);
+      changed = edits.length > 0;
+      return edits;
+    });
+    return { ...r, changed };
+  },
   consSelect: (key) => selectConstraint(key),
   // cotas de las restricciones: el valor se escribe en su literal del código
   dimEdit: (k, v) => guideOp((run) => {

@@ -504,6 +504,17 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   sobre la hoja blanca). Descartado: `printDimensions()`
   para todas (no deja elegir), un tamaño fijo en unidades del documento y,
   como ajuste manual, un tamaño absoluto (dejaría de adaptarse al dibujo).
+- **El sector de una cota de ángulo lo dice el código**: el arco va del rayo
+  `[p, q]` del primer lado (de p hacia q) al del segundo, así que el orden de
+  los puntos elige cuál de los cuatro sectores del cruce se acota. El botón
+  Ángulo orienta los lados desde el cruce hacia sus segmentos (la cota cae en
+  el hueco entre los trazos) y escribe un número positivo; arrastrar el número
+  a otro sector reescribe ese orden (y el número de un `keepAngle`, para que
+  no se mueva nada). Un lado que no llega al cruce se prolonga a trazos. Un
+  ángulo estrecho lleva el arco más abierto para que quepan las flechas.
+  Descartado que el visor elija solo el sector «visible» (el código y el plano
+  dirían cosas distintas, y elegir el más interesante no siempre se acierta)
+  y una opción `{ arc }` en la cota (repite lo que ya dice el orden).
 - **Las marcas y cotas siempre se ven** (solo se ocultan con el botón D) y se
   colocan sin taparse entre sí. En el visor son azules (`--dim`), un azul
   más vivo que el de la selección; antes eran coral, el color del logo.

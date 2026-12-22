@@ -3,6 +3,7 @@
 // desde las reglas y los clics de las herramientas de dibujo. Métodos de Viewer
 // (viewer.js los añade a la clase): this es el visor.
 import { apply, invert } from './core/scene.js';
+import { angleSectorAt } from './core/sketch.js';
 import { HIT_R, MULTI } from './viewer-util.js';
 
 export const inputMethods = {
@@ -111,16 +112,16 @@ export const inputMethods = {
       }
       const dh = this.tool === 'select' ? this._dimHit(local(e)) : null;
       if (dh) {
-        // clic: elige la cota; en el número de la ya elegida (o doble clic), se edita.
-        // Tras el pointerdown el lienzo recupera el foco: el campo se abre después
+        // clic: elige la cota; en el número de la ya elegida (o doble clic), se edita
+        // al soltar (si no se ha arrastrado). Arrastrar el número de un ángulo lo
+        // lleva a otro sector del cruce (ver angleSideEdits)
         e.preventDefault();
         const dm = this.dims[dh.k];
-        down = { mode: 'none' };
         const again = dh.label && dm.cons && dm.cons === this.selectedDim;
-        if (again || (dh.label && e.detail >= 2)) setTimeout(() => this.editDim(dh.k), 0);
-        else {
+        down = { mode: 'dim', k: dh.k, x: e.clientX, y: e.clientY, label: dh.label, edit: again || (dh.label && e.detail >= 2) };
+        if (!down.edit) {
           this.cb.dimSelect?.(dm);
-          this.cb.status(dm.editable ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla` : dm.reason || `Cota ${dm.text}`);
+          this.cb.status(dm.editable ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla${dm.sideEdits ? '; arrástralo para cambiarla de lado' : ''}` : dm.reason || `Cota ${dm.text}`);
         }
         return;
       }
@@ -260,6 +261,21 @@ export const inputMethods = {
         this.cb.drag(this.drag, local);
         return;
       }
+      if (down && down.mode === 'dim') {
+        // el número de un ángulo, arrastrado: el arco se ve en el sector de debajo
+        const dm = this.dims[down.k];
+        const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > (e.pointerType === 'touch' ? 10 : 4);
+        if (dm && dm.kind === 'angle' && dm.sector && dm.sideEdits && down.label && (moved || this._dimDrag)) {
+          const sec = angleSectorAt(dm.sector, doc);
+          if (sec) {
+            this._dimDrag = { k: down.k, ...sec };
+            c.style.cursor = 'grabbing';
+            this.cb.status('Suelta para poner la cota en este sector (se reescribe el orden de los puntos de sus lados)');
+            this.draw();
+          }
+        }
+        return;
+      }
       if (down && down.mode === 'none') return; // conserva el aviso del clic
       if (this.tool === 'select') {
         const ch = this._consAt(local(e));
@@ -286,7 +302,8 @@ export const inputMethods = {
             this.hoverHandle = null;
             this.draw();
           }
-          this.cb.status(!dm.editable ? dm.reason : sel ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla` : `Cota ${dm.text} (línea ${dm.line}): clic para elegirla, doble clic en el número para cambiarla`);
+          const side = dm.sideEdits ? '; arrastra el número para cambiarla de lado' : '';
+          this.cb.status(!dm.editable ? dm.reason : sel ? `Cota ${dm.text} (línea ${dm.line}): clic en el número para cambiarla${side}` : `Cota ${dm.text} (línea ${dm.line}): clic para elegirla, doble clic en el número para cambiarla${side}`);
           return;
         }
         const h = this._handleAt(doc);
@@ -340,6 +357,19 @@ export const inputMethods = {
         if (dbl && MULTI[this.tool] && this.toolPts.length) this._finishMulti();
         else this._toolClick(down.p, down.raw);
         this.mouseSnap = null;
+      }
+      if (down.mode === 'dim') {
+        const dd = this._dimDrag;
+        this._dimDrag = null;
+        const k = down.k;
+        if (dd && e.type === 'pointerup') {
+          const r = this.cb.dimSide ? this.cb.dimSide(dd.k, dd.su, dd.sv) : { ok: false, reason: '' };
+          this.cb.status(r.ok ? (r.changed ? `Cota cambiada de lado: se ha reescrito el orden de los puntos (línea ${this.dims[k]?.line}) · Ctrl+Z para deshacer` : 'La cota ya estaba en ese sector') : r.reason);
+        } else if (!dd && down.edit && e.type === 'pointerup') {
+          // tras soltar, el lienzo recupera el foco: el campo se abre después
+          setTimeout(() => this.editDim(k), 0);
+        }
+        this.draw();
       }
       if (down.mode === 'maybe-pan') {
         const item = this.itemAt(down.doc);

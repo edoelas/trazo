@@ -541,16 +541,41 @@ export function planConstraint(kind, picks, run, opts = {}) {
       break;
     }
     case 'angle': {
-      // si los lados se tocan, los dos salen del vértice común: se mide el ángulo
-      // que se ve entre ellos (el interior), no el de sus direcciones
+      // El orden de los puntos decide en qué sector del cruce va la cota (ver
+      // angleGeometry): cada lado se escribe desde el cruce hacia su segmento,
+      // así la cota sale en la esquina que se ve, como en un plano. Si los lados
+      // se tocan, los dos salen del vértice común (el ángulo interior).
       let [ea, eb] = [A.e, B.e];
-      const flip = (e) => ({ ...e, a: e.b, b: e.a, entity: null });
+      // (al invertirlo se escribe [b, a]: ni su nombre ni r.sides[i], que van en el otro sentido)
+      const canFlip = (e) => !e.entity && !e.guide;
+      const flip = (e) => ({ ...e, a: e.b, b: e.a, entity: null, side: null });
       const touch = (e, f) => (same(e.a, f.a) ? 'aa' : same(e.a, f.b) ? 'ab' : same(e.b, f.a) ? 'ba' : same(e.b, f.b) ? 'bb' : null);
       const t = touch(ea, eb);
-      if (t && t[0] === 'b' && !ea.entity) ea = flip(ea);
-      if (t && t[1] === 'b' && !eb.entity) eb = flip(eb);
+      if (t) {
+        if (t[0] === 'b' && canFlip(ea)) ea = flip(ea);
+        if (t[1] === 'b' && canFlip(eb)) eb = flip(eb);
+      } else {
+        const ux = ea.b.x - ea.a.x;
+        const uy = ea.b.y - ea.a.y;
+        const vx = eb.b.x - eb.a.x;
+        const vy = eb.b.y - eb.a.y;
+        const cr = ux * vy - uy * vx;
+        if (Math.abs(cr) > 1e-9) {
+          const k = ((eb.a.x - ea.a.x) * vy - (eb.a.y - ea.a.y) * vx) / cr;
+          const X = { x: ea.a.x + k * ux, y: ea.a.y + k * uy };
+          // del cruce hacia el medio del segmento: si el lado va al revés, se invierte
+          const away = (e) => (e.b.x - e.a.x) * ((e.a.x + e.b.x) / 2 - X.x) + (e.b.y - e.a.y) * ((e.a.y + e.b.y) / 2 - X.y) >= 0;
+          if (!away(ea) && canFlip(ea)) ea = flip(ea);
+          if (!away(eb) && canFlip(eb)) eb = flip(eb);
+        }
+      }
       let deg = ((ang(eb) - ang(ea)) * 180) / Math.PI;
       deg = Math.round((((deg % 360) + 540) % 360) - 180);
+      // el número, positivo: del lado que va antes al que va después (en sentido horario)
+      if (deg < 0) {
+        [ea, eb] = [eb, ea];
+        deg = -deg;
+      }
       text = `${fn}(${w.side(ea)}, ${w.side(eb)}, ${deg})`;
       desc = `ángulo ${Math.abs(deg)}°`;
       break;

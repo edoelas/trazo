@@ -1328,7 +1328,7 @@ await page.waitForTimeout(100);
   await page.mouse.click(q.x, q.y);
   await settle();
   await settle();
-  ok((await code()).includes('keepAngle([a, b], [c, d], 53);'), `Ángulo escribe keepAngle (${(await code()).split('\n').filter((l) => l.includes('keepAngle')).join('')})`);
+  ok((await code()).includes('keepAngle([c, d], [b, a], 127);'), `Ángulo escribe keepAngle, con los lados desde el cruce y el número positivo (${(await code()).split('\n').filter((l) => l.includes('keepAngle')).join('')})`);
   // fijo: a deja de arrastrarse
   const aNow = await page.evaluate(() => window.__trazo.run.scene.items.filter((i) => i.kind === 'path')[0].segs[0].p);
   await page.click('#cons-fixed');
@@ -1372,11 +1372,11 @@ await page.waitForTimeout(100);
   await page.keyboard.press('Enter');
   await settle();
   await settle();
-  ok((await code()).includes('keepAngle([a, b], [c, d], 60);'), 'editar la cota en el visor cambia el ángulo en el código');
+  ok((await code()).includes('keepAngle([c, d], [b, a], 60);'), 'editar la cota en el visor cambia el ángulo en el código');
   const ang = await page.evaluate(() => {
     const [l1, l2] = window.__trazo.run.scene.items.filter((i) => i.kind === 'path');
     const t = (it) => Math.atan2(it.segs[1].p.y - it.segs[0].p.y, it.segs[1].p.x - it.segs[0].p.x);
-    return ((t(l2) - t(l1)) * 180) / Math.PI;
+    return ((((t(l1) + Math.PI - t(l2)) * 180) / Math.PI) % 360 + 360) % 360; // de C→D a B→A
   });
   ok(Math.abs(ang - 60) < 0.01, `el motor gira el lado hasta 60° (${ang.toFixed(3)})`);
   // Detalles: cambiar el valor y quitar la restricción
@@ -1385,12 +1385,12 @@ await page.waitForTimeout(100);
   await inp.press('Enter');
   await settle();
   await settle();
-  ok((await code()).includes('keepAngle([a, b], [c, d], 45);'), 'el valor también se cambia en Detalles');
+  ok((await code()).includes('keepAngle([c, d], [b, a], 45);'), 'el valor también se cambia en Detalles');
   // imprimir la cota: { print: true } en la llamada; se pinta en el dibujo
   await page.click('#inspector [data-cons="print"] label');
   await settle();
   await settle();
-  ok((await code()).includes('keepAngle([a, b], [c, d], 45, { print: true });'), 'la casilla «imprimir la cota» escribe { print: true }');
+  ok((await code()).includes('keepAngle([c, d], [b, a], 45, { print: true });'), 'la casilla «imprimir la cota» escribe { print: true }');
   ok(await page.evaluate(() => window.__trazo.run.scene.printDims.length === 1 && window.__trazo.run.scene.printDims[0].text === '45°'), 'la cota imprimible es parte de la escena (sale en el PNG)');
   ok(await page.isChecked('#inspector [data-cons="print"] input'), 'la casilla queda marcada');
   // en el visor se distingue: la etiqueta de una cota imprimible va rellena (del azul de las cotas)
@@ -1407,9 +1407,26 @@ await page.waitForTimeout(100);
   await page.click('#inspector [data-cons="print"] label');
   await settle();
   await settle();
-  ok((await code()).includes('keepAngle([a, b], [c, d], 45);') && (await page.evaluate(() => window.__trazo.run.scene.printDims.length)) === 0, 'desmarcarla quita la opción');
+  ok((await code()).includes('keepAngle([c, d], [b, a], 45);') && (await page.evaluate(() => window.__trazo.run.scene.printDims.length)) === 0, 'desmarcarla quita la opción');
   const plain = await labelFill();
   ok(Math.abs(plain[2] - plain[0]) < 20, `y la de una que no se imprime, sin rellenar (${plain})`);
+  // arrastrar el número al sector opuesto del cruce: se reescribe el orden de los puntos de los dos lados
+  const swap = await page.evaluate(() => {
+    const v = window.__trazo.viewer;
+    const k = v.dims.findIndex((d) => d.kind === 'angle');
+    const h = v._dimHits.find((x) => x.k === k);
+    const c = v.dims[k].sector.c;
+    return { lx: h.x + h.w / 2, ly: h.y + h.h / 2, cx: v.view.ox + c.x * v.view.s, cy: v.view.oy + c.y * v.view.s };
+  });
+  await page.mouse.move(cr.x + swap.lx, cr.y + swap.ly);
+  await page.mouse.down();
+  await page.mouse.move(cr.x + 2 * swap.cx - swap.lx, cr.y + 2 * swap.cy - swap.ly, { steps: 8 });
+  await page.mouse.up();
+  await settle();
+  await settle();
+  ok((await code()).includes('keepAngle([d, c], [a, b], 45);') && !(await page.$('.dim-input')), `arrastrar la cota al sector opuesto le da la vuelta a los dos lados (${(await code()).split('\n').filter((l) => l.includes('keepAngle')).join('')})`);
+  const st = (await page.textContent('#status')) + ' | ' + (await page.textContent('#hint'));
+  ok(/cambiada de lado/.test(st), `la barra de estado dice que la cota ha cambiado de lado (${st})`);
   await page.click('#inspector [data-cons="delete"] button');
   await settle();
   ok(!(await code()).includes('keepAngle'), 'Quitar restricción borra su línea');
