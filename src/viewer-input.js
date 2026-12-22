@@ -125,6 +125,12 @@ export const inputMethods = {
         }
         return;
       }
+      if (this.tool === 'shapes') {
+        // Construir formas: clic elige o quita la región; arrastrar sigue igual
+        this.cb.shapes?.down(doc, e.altKey);
+        down = { mode: 'shapes' };
+        return;
+      }
       if (this.tool !== 'select') {
         this._toolClick(this.snap(doc, e), doc);
         return;
@@ -276,6 +282,10 @@ export const inputMethods = {
         }
         return;
       }
+      if (down && down.mode === 'shapes') {
+        this.cb.shapes?.paint(doc); // arrastrar por encima: más regiones (o quitarlas)
+        return;
+      }
       if (down && down.mode === 'none') return; // conserva el aviso del clic
       if (this.tool === 'select') {
         const ch = this._consAt(local(e));
@@ -329,6 +339,7 @@ export const inputMethods = {
         }
       } else {
         if (this.tool === 'constrain' && this.cb.pickPreview) this.hoverPick = this.cb.pickPreview(doc);
+        if (this.tool === 'shapes') this.cb.shapes?.hover(doc);
         this.draw(); // cursor de la herramienta
       }
     });
@@ -344,6 +355,7 @@ export const inputMethods = {
         if (!this.touch) return;
       }
       if (!down) return;
+      if (down.mode === 'shapes') this.cb.shapes?.up();
       if (down.mode === 'guide') {
         this._endGuide(e.type === 'pointerup');
         down = null;
@@ -437,6 +449,12 @@ export const inputMethods = {
   _toolClick(p, raw = p) {
     if (this.tool === 'constrain') {
       this.cb.pick?.(raw);
+      return;
+    }
+    if (this.tool === 'shapes') {
+      // con el dedo: un toque elige o quita la región
+      this.cb.shapes?.down(raw, false);
+      this.cb.shapes?.up();
       return;
     }
     if (this.tool === 'point') {

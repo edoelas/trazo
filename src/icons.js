@@ -93,6 +93,8 @@ const CONS_ICONS = {
   boolSubtract: sv('<path class="af" opacity="0.55" d="M36 36H156V100H100V156H36Z"/><path d="M36 36H156V100H100V156H36Z"/><rect x="100" y="100" width="120" height="120" stroke-width="10" stroke-dasharray="16 14"/>'),
   boolIntersection: sv('<path class="af" opacity="0.55" d="M100 100H156V156H100Z"/><rect x="36" y="36" width="120" height="120" stroke-width="10"/><rect x="100" y="100" width="120" height="120" stroke-width="10"/>'),
   boolExclude: sv('<path class="af" opacity="0.55" d="M36 36H156V156H36Z M100 100H220V220H100Z" fill-rule="evenodd"/><rect x="36" y="36" width="120" height="120" stroke-width="10"/><rect x="100" y="100" width="120" height="120" stroke-width="10"/>'),
+  // Construir formas: dos círculos, una región elegida y el puntero
+  boolBuild: sv('<path class="af" opacity="0.55" d="M128 64A70 70 0 0 1 128 192A70 70 0 0 1 128 64Z"/><circle cx="100" cy="128" r="70" stroke-width="10"/><circle cx="156" cy="128" r="70" stroke-width="10"/><path d="M176 168V232L192 216L206 244L220 238L206 210L228 210Z" fill="currentColor" stroke-width="6" stroke-linejoin="round"/>'),
   toolPoint: sv('<line x1="128" y1="36" x2="128" y2="92"/><line x1="128" y1="164" x2="128" y2="220"/><line x1="36" y1="128" x2="92" y2="128"/><line x1="164" y1="128" x2="220" y2="128"/><circle class="k" cx="128" cy="128" r="19"/>'),
   toolLine: sv('<line x1="56" y1="200" x2="200" y2="56"/><circle class="k" cx="56" cy="200" r="19"/><circle class="k" cx="200" cy="56" r="19"/>'),
   toolPolyline: sv('<polyline points="40,200 100,92 158,164 216,58"/><circle class="k" cx="40" cy="200" r="19"/><circle class="k" cx="100" cy="92" r="19"/><circle class="k" cx="158" cy="164" r="19"/><circle class="k" cx="216" cy="58" r="19"/>'),

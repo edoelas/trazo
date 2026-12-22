@@ -1702,6 +1702,67 @@ await page.waitForTimeout(100);
   await page.evaluate(() => window.__trazo.select(null));
 }
 
+// Construir formas: se eligen regiones con clics y se escribe la booleana más corta
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nrect([50, 50], 150, 100, { fill: "tomato" });\nrect([150, 100], 150, 100);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  const at = async (x, y, mods = []) => {
+    const p = await toScreen(x, y);
+    for (const m of mods) await page.keyboard.down(m);
+    await page.mouse.click(p.x, p.y);
+    for (const m of mods) await page.keyboard.up(m);
+    await page.waitForTimeout(120);
+  };
+  await page.click('#bool-build');
+  await page.waitForTimeout(120);
+  ok(/dos o más figuras/.test(await page.textContent('#hint')), `sin figuras elegidas, Construir formas avisa: ${await page.textContent('#hint')}`);
+  await at(80, 80);
+  await at(270, 170, ['Shift']);
+  await page.click('#bool-build');
+  await page.waitForTimeout(150);
+  const on = await page.evaluate(() => ({ pressed: document.querySelector('#bool-build').getAttribute('aria-pressed'), sel: window.__trazo.viewer.selectedId }));
+  ok(on.pressed === 'true' && !on.sel, `Construir formas se activa y quita la selección: ${JSON.stringify(on)}`);
+  // la región solo del primero y la común; luego Alt+clic quita la común
+  await at(80, 80);
+  await at(175, 125);
+  ok(/2 regiones · const u1 = r1|2 regiones · const u1 = .*r1/.test(await page.textContent('#hint')), `la pista dice cuántas regiones y lo que se escribiría: ${await page.textContent('#hint')}`);
+  await at(175, 125, ['Alt']);
+  ok(/1 región · const u1 = subtract\(r1, r2\) ·/.test(await page.textContent('#hint')), `Alt+clic quita una región: ${await page.textContent('#hint')}`);
+  // un clic fuera de las figuras no elige nada
+  await at(350, 250);
+  ok(/ninguna de las figuras/.test(await page.textContent('#hint')), `fuera de las figuras, avisa: ${await page.textContent('#hint')}`);
+  await page.keyboard.press('Enter');
+  await settle();
+  const c = await code();
+  ok(c.includes('const r1 = rect([50, 50], 150, 100, { fill: "tomato" });') && c.includes('const r2 = rect([150, 100], 150, 100);') && c.includes('const u1 = subtract(r1, r2);'), `Intro escribe la booleana con las figuras nombradas: ${c.split('\n').slice(1).join(' ')}`);
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => {
+    const items = window.__trazo.run.scene.items;
+    return { piece: items.find((i) => i.boolean)?.style?.fill || null, cons: items.filter((i) => i.kind === 'path' && !i.boolean && i.construction).length, pressed: document.querySelector('#bool-build').getAttribute('aria-pressed') };
+  });
+  ok(st.cons === 2 && st.pressed !== 'true', `las entradas pasan a construcción y la herramienta se apaga: ${JSON.stringify(st)}`);
+  // Esc sale sin escribir nada
+  await page.evaluate(() => window.__trazo.editor.trigger('t', 'undo'));
+  await settle();
+  ok(!(await code()).includes('subtract('), 'Ctrl+Z deshace la booleana de una vez');
+  await at(80, 80);
+  await at(270, 170, ['Shift']);
+  await page.click('#bool-build');
+  await page.waitForTimeout(120);
+  await at(80, 80);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  ok(/clic en las regiones/.test(await page.textContent('#hint')), `el primer Esc vacía las regiones elegidas: ${await page.textContent('#hint')}`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  ok((await page.getAttribute('#bool-build', 'aria-pressed')) !== 'true' && !(await code()).includes('u1'), 'el segundo Esc sale sin escribir nada');
+  await page.evaluate(() => window.__trazo.select(null));
+}
+
 // Botones Relleno y Trazo: siempre escriben en el código el estilo de lo que se dibuje después
 {
   await page.evaluate(() => window.__trazo.select(null));

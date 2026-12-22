@@ -11,6 +11,7 @@ export const TOOL_HINTS = {
   polyline: 'Clics para los puntos; Intro o doble clic para terminar (pone end()) · Retroceso quita el último · Esc cancela',
   polygon: 'Clics para los vértices; Intro o doble clic para terminar (pone close(), no hace falta volver al primero) · Retroceso quita el último · Esc cancela',
   constrain: 'Elige uno o dos elementos (puntos o lados) y la relación · se escribe una línea keep…() y el motor la cumple · Esc vacía la selección',
+  shapes: 'Construir formas: clic en las regiones con las que te quedas (arrastra para varias; Alt+clic quita) · Intro escribe · Esc sale',
 };
 /** Lo mismo en una pantalla táctil. */
 export const TOUCH_HINTS = {
@@ -19,6 +20,7 @@ export const TOUCH_HINTS = {
   polyline: 'Un toque por punto; «Terminar» o doble toque ponen end()',
   polygon: 'Un toque por vértice; «Terminar» o doble toque ponen close()',
   constrain: 'Toca uno o dos elementos y elige la relación: se escribe una línea keep…()',
+  shapes: 'Construir formas: toca las regiones con las que te quedas (otro toque la quita) · Intro escribe',
 };
 
 /** Componentes de la biblioteca para el menú Insertar: el código, centrado en [x, y]. */

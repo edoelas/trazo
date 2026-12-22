@@ -904,9 +904,10 @@ export const BOOLEAN_OPS = {
  * subtract, a la primera se le quitan las demás). Las que no tienen nombre lo
  * reciben (const r1 = rect(…)); una pieza de otra booleana se escribe u.pieces[i]
  * si hay más de una. La sentencia va donde está el cursor (at) o, si ahí no se ven
- * las entradas, detrás de la última.
+ * las entradas, detrás de la última. build(refs), si se da, escribe la expresión
+ * con los nombres de las figuras, en su orden (Construir formas).
  */
-export function booleanEdits(op, items, run, at = null) {
+export function booleanEdits(op, items, run, at = null, build = null) {
   if (!BOOLEAN_OPS[op]) throw new EditNotPossible(`Operación desconocida: ${op}`);
   if (!run.ast) throw new EditNotPossible('El código tiene errores');
   const w = new KeepWriter(run, at);
@@ -929,8 +930,10 @@ export function booleanEdits(op, items, run, at = null) {
     if (!refs.includes(ref)) refs.push(ref);
   }
   if (refs.length < 2) throw new EditNotPossible(`Elige al menos dos figuras para la ${BOOLEAN_OPS[op].verb} (Mayús+clic añade a la selección)`);
+  // con build, la expresión usa las figuras por su posición: no puede haber repetidas
+  if (build && refs.length !== found.length) throw new EditNotPossible('Hay una figura repetida en la selección');
   const name = nextName(run.code + w.taken, 'u');
-  const edits = w.finish(`const ${name} = ${op}(${refs.join(', ')});`);
+  const edits = w.finish(`const ${name} = ${build ? build(refs) : `${op}(${refs.join(', ')})`};`);
   return { edits, name, stmt: w.stmtEdit };
 }
 

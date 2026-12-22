@@ -122,6 +122,15 @@ export class Viewer {
     this.draw();
   }
 
+  /**
+   * Regiones de Construir formas: { items (las figuras, en orden), sigs (las
+   * elegidas: bit i = dentro de la figura i), hover (la del puntero) } o null.
+   */
+  setRegions(r) {
+    this.regions = r;
+    this.draw();
+  }
+
   setHighlight(ids) {
     this.highlight = ids;
     this.draw();
@@ -639,8 +648,9 @@ export class Viewer {
       for (const p of this.toolPts) this._dot(apply(base, p), this.theme.accent);
     }
     this._drawOverlay(base);
-    if (this.mouseSnap?.snap && (this.drag || (this.tool !== 'select' && this.tool !== 'constrain'))) this._snapMark(this.mouseSnap.snap, base);
-    else if (this.tool !== 'select' && this.tool !== 'constrain' && this.mouseSnap) {
+    const picking = this.tool === 'constrain' || this.tool === 'shapes'; // eligen, no ponen puntos: sin imán
+    if (this.mouseSnap?.snap && (this.drag || (this.tool !== 'select' && !picking))) this._snapMark(this.mouseSnap.snap, base);
+    else if (this.tool !== 'select' && !picking && this.mouseSnap) {
       const q = apply(base, this.mouseSnap);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.strokeStyle = this.theme.accent;
@@ -726,8 +736,60 @@ export class Viewer {
       ctx.setLineDash([]);
     };
     if (this.tool === 'constrain' && this.hoverPick) shape(this.hoverPick, T.accent, 2 * T.line, [4, 3]);
+    if (this.tool === 'shapes' && this.regions) this._drawRegions(base);
     if (!o) return;
     for (const s of o.picks || []) shape(s, T.accent, 4 * T.line);
+  }
+
+  /**
+   * Construir formas: las regiones elegidas, rellenas del color de acento; la
+   * del puntero, más suave; y el contorno de las figuras, discontinuo. Cada
+   * región se pinta recortando: dentro de las figuras de su firma y fuera de
+   * las demás.
+   */
+  _drawRegions(base) {
+    const { items, sigs, hover } = this.regions;
+    const { ctx, canvas } = this;
+    const T = this.theme;
+    const paths = items.map((it) => {
+      const path = it && hitPath(it);
+      if (!path) return null;
+      const p = new Path2D();
+      p.addPath(path, new DOMMatrix(multiply(base, it.matrix)));
+      return p;
+    });
+    const fill = (sig, alpha, color = T.accent) => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      paths.forEach((p, i) => {
+        if (!p) return;
+        if (sig & (1 << i)) ctx.clip(p, 'nonzero');
+        else {
+          // fuera de la figura: el lienzo entero menos ella
+          const out = new Path2D();
+          out.rect(0, 0, canvas.width, canvas.height);
+          out.addPath(p);
+          ctx.clip(out, 'evenodd');
+        }
+      });
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    };
+    // velo sobre lo que no se ha elegido, para que lo elegido se vea con su
+    // color; las regiones no se solapan, así que el velo no se acumula
+    const all = (1 << paths.length) - 1;
+    for (let s = 1; s <= all; s++) if (!sigs.includes(s)) fill(s, 0.6, T.bg);
+    for (const s of sigs) fill(s, 0.2);
+    if (hover) fill(hover, sigs.includes(hover) ? 0.3 : 0.4);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.strokeStyle = T.accent;
+    ctx.lineWidth = T.line * this.dpr;
+    ctx.setLineDash([4 * this.dpr, 3 * this.dpr]);
+    for (const p of paths) if (p) ctx.stroke(p);
+    ctx.restore();
   }
 
   /** Texto que no cabe: caja en rojo (si está seleccionado) y un «+» en su esquina. */

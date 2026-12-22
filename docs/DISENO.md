@@ -437,6 +437,34 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   cerradas, o con una que se dibuja en una función o un bucle, avisan y no
   escriben nada. Descartado: un solo botón con flecha que recuerde la última
   operación (como los de Dibujo): las cuatro son igual de habituales.
+- [Vigente] **Construir formas** (como el Shape Builder de Illustrator): con
+  2–6 figuras seleccionadas se eligen con clics las regiones en que se cortan,
+  y se escribe **la booleana más corta** que da exactamente esas regiones. El
+  código sigue mandando: lo escrito es una booleana corriente, sin estado
+  oculto ni una orden nueva.
+  - Una región es su **firma**: dentro de qué figuras está (regla nonzero de
+    cada figura). Dos trozos separados con la misma firma van siempre juntos:
+    una booleana de esas figuras no los puede distinguir.
+  - Se busca así (`src/core/regions.js`): minimización de Quine–McCluskey
+    con cobertura exacta acotada, sacar factor común, detectar `exclude`, el
+    caso «unión de unas menos el resto» y, para hasta cinco figuras, una
+    búsqueda de abajo arriba que solo acepta algo estrictamente más corto. El
+    resultado es siempre exacto; **el más corto está garantizado hasta tres
+    figuras** (comprobado contra fuerza bruta); con cuatro o cinco la búsqueda
+    está acotada para no tardar, y con seis solo se minimiza.
+  - Coste: cada llamada cuenta 1 y `exclude` 2, porque
+    `union(exclude(…), exclude(…))` es difícil de leer; cada figura cuenta 1.
+  - Las firmas que no existen en el dibujo **no** se usan como «da igual»:
+    darían expresiones más cortas que cambian de significado en cuanto se
+    arrastra una figura y aparece esa región.
+  - Mientras se eligen, lo no elegido se vela con el fondo, para que lo
+    elegido se vea con su color, y se quita la selección (asas y Detalles
+    estorban). Si las figuras cambian en el código, hay que volver a
+    elegirlas.
+  - Descartado por ahora: una orden `regions(figs, firmas)` que guarde lo
+    elegido en el código (se lee peor que la booleana y obliga a otra orden)
+    y que la herramienta combine o parta figuras en su sitio, como
+    Illustrator (sería estado oculto).
 - [Vigente] **Librería: path-bool**
   ([PathBool.js](https://github.com/r-flash/PathBool.js), MIT, la booleana del
   editor Graphite pasada a TypeScript por su autor). Trabaja con las Bézier sin

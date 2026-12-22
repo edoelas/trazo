@@ -29,6 +29,7 @@ import { drawCode, shapePreview } from './ui/draw-code.js';
 import { installKeys, keysHelpHtml, conflicts } from './ui/keys.js';
 import { initDocTabs } from './ui/doc-tabs.js';
 import { initConstraintTool } from './ui/constraint-tool.js';
+import { initShapeBuilder } from './ui/shape-builder.js';
 import { initSolved } from './ui/solved.js';
 import { initStatus } from './ui/status.js';
 import { initToolbar } from './ui/toolbar.js';
@@ -120,6 +121,12 @@ const app = {
   store,
   editor,
   model,
+  /** Lo seleccionado, en el orden en que se eligió (el principal es el último: Mayús+clic). */
+  selectionOrder: () => selectionOrder(),
+  /** Quita la selección (las asas y Detalles estorban al elegir regiones). */
+  clearSelection: () => select(null),
+  /** Escribe una booleana: make(run) da { edits, name, stmt } (ver booleanEdits). */
+  writeBoolean: (make, label) => writeBoolean(make, label),
   get lastRun() {
     return lastRun;
   },
@@ -186,6 +193,9 @@ const { setPane, markPane, setKeyboard, updateDrawBar } = mobile;
 const consTool = initConstraintTool(app);
 const cons = consTool.state;
 
+// herramienta Construir formas (ui/shape-builder.js)
+const shapeTool = initShapeBuilder(app);
+
 // ---- números que ha cambiado el motor (ui/solved.js) -------------------------------------
 const solved = initSolved(app);
 
@@ -219,6 +229,7 @@ const viewer = new Viewer($('#viewer'), {
   toolPoints: (tool, n) => updateDrawBar(tool, n),
   pick: (doc) => consTool.pick(doc),
   pickPreview: (doc) => consTool.preview(doc),
+  shapes: { down: (doc, alt) => shapeTool.down(doc, alt), paint: (doc) => shapeTool.paint(doc), up: () => shapeTool.up(), hover: (doc) => shapeTool.hover(doc) },
   specHandles: (item) => (lastRun?.scene ? itemHandles(item, lastRun.scene) : []),
   canEdit(item, k) {
     if (editBlocked) return { ok: false, reason: editBlocked };
@@ -533,6 +544,7 @@ function onResult(run) {
   viewer.setScene(run.scene, { stale: !!run.stale || (!!run.error && !run.trace.length) });
   viewer.setDims(run.scene && !run.error ? constraintDims(run) : []);
   viewer.setConstraints(run.scene && !run.error ? constraintMarks(run) : {});
+  if (currentTool === 'shapes') shapeTool.render(); // las regiones, con las figuras de esta ejecución
   viewer.setSnapTargets(run.scene && run.trace?.length ? snapTargets(run, { guides: settings.showHidden || settings.showConstruction }) : []);
   if (writeBackDue && !dragging && run.version === model.getVersionId()) writeBack(run);
   solved.mark(run);
@@ -747,15 +759,31 @@ const BOOL_HELP = {
  * seleccionado el resultado.
  */
 function runBoolean(op) {
-  // en el orden en que se eligieron: el principal es el último (Mayús+clic)
+  const items = selectionOrder();
+  writeBoolean((run) => booleanEdits(op, items, run, insertOffset()), BOOLEAN_OPS[op].label);
+}
+
+/** Lo seleccionado, en el orden en que se eligió: el principal es el último (Mayús+clic). */
+function selectionOrder() {
   const sc = lastRun?.scene;
-  const items = sc ? [...multiSel, selectedId].map((id) => id && sc.byId.get(id)).filter(Boolean) : [];
+  return sc ? [...multiSel, selectedId].map((id) => id && sc.byId.get(id)).filter(Boolean) : [];
+}
+
+/**
+ * Escribe una booleana (make(run) da { edits, name, stmt }) y deja el cursor
+ * detrás y el resultado seleccionado. Devuelve lo que dice la barra de estado
+ * si se ha escrito; si no, null (y la barra dice por qué).
+ */
+function writeBoolean(make, label) {
   let res = null;
   const r = guideOp((run) => {
-    res = booleanEdits(op, items, run, insertOffset());
+    res = make(run);
     return res.edits;
   });
-  if (!r.ok) return hint(r.reason);
+  if (!r.ok) {
+    hint(r.reason);
+    return null;
+  }
   // dónde queda la sentencia nueva en el código ya cambiado
   const s = res.stmt;
   let d = 0;
@@ -765,7 +793,9 @@ function runBoolean(op) {
   const end = model.getPositionAt(s.start + d + s.text.length);
   editor.setPosition(end);
   editor.revealLineInCenterIfOutsideViewport(end.lineNumber);
-  hint(`${BOOLEAN_OPS[op].label}: const ${res.name} = ${op}(…) · las entradas pasan a construcción · Ctrl+Z para deshacer`);
+  const text = `${label}: ${s.text.trim().replace(/;$/, '')} · las entradas pasan a construcción · Ctrl+Z para deshacer`;
+  hint(text);
+  return text;
 }
 
 function deleteConstraint(key) {
@@ -987,6 +1017,7 @@ function setTool(tool) {
   viewer.setTool(tool, { clicks: DRAW_TOOLS[tool]?.clicks || 0 });
   cons.fixed = null;
   consTool.reset();
+  shapeTool.reset();
   syncToolbar();
   hint(isMobile() ? TOUCH_HINTS[tool] ?? TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label : TOOL_HINTS[tool] ?? DRAW_TOOLS[tool]?.label);
 }
@@ -1171,6 +1202,7 @@ const TOOLBAR = [
       short: b.label,
       run: () => runBoolean(op),
     })),
+    { id: 'bool-build', icon: 'boolBuild', label: 'Construir formas: con dos o más figuras seleccionadas, clic en las regiones con las que te quedas (arrastra para varias; Alt+clic quita) · Intro escribe la booleana más corta', short: 'Construir formas', pressed: () => currentTool === 'shapes', run: () => shapeTool.start() },
   ] },
   // Restricciones, a la derecha del dibujo: un botón por herramienta (decide la
   // relación según se elijan puntos, lados o circunferencias)
@@ -1265,8 +1297,9 @@ const KEYS_EXTRA = [
   { id: 'undo', group: 'Seleccionar y editar', key: 'Ctrl+Z', label: 'Deshacer, también lo hecho desde el dibujo', run: () => editor.trigger('trazo', 'undo', null) },
   { id: 'redo', group: 'Seleccionar y editar', key: 'Ctrl+Mayús+Z', also: ['Ctrl+Y'], label: 'Rehacer', run: () => editor.trigger('trazo', 'redo', null) },
   // Intro: aplica la restricción propuesta o termina varias líneas / polígono
-  { id: 'enter', group: 'Seleccionar y editar', key: 'Intro', label: 'Terminar la figura de varios puntos, o aplicar la restricción propuesta', when: () => (currentTool === 'constrain' && !!cons.pending) || viewer.toolPts.length > 0, run: () => {
+  { id: 'enter', group: 'Seleccionar y editar', key: 'Intro', label: 'Terminar la figura de varios puntos, aplicar la restricción propuesta o escribir las formas construidas', when: () => (currentTool === 'constrain' && !!cons.pending) || currentTool === 'shapes' || viewer.toolPts.length > 0, run: () => {
     if (currentTool === 'constrain') consTool.choose(cons.pending);
+    else if (currentTool === 'shapes') shapeTool.write();
     else viewer.finishTool();
   } },
   // Esc cierra de dentro hacia fuera: menús y ventanitas, el panel flotante, los puntos elegidos, la herramienta, la selección
@@ -1278,6 +1311,7 @@ const KEYS_EXTRA = [
     else if (toolbar.variantOpen) toolbar.closeVariantMenu();
     else if (open) togglePanel(open.key, false);
     else if (currentTool === 'constrain' && cons.picks.length) consTool.reset();
+    else if (currentTool === 'shapes' && shapeTool.state.sigs.size) shapeTool.clear();
     else if (viewer.toolPts.length) viewer.cancelTool();
     else if (currentTool !== 'select') setTool('select');
     else select(null);

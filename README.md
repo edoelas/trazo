@@ -524,6 +524,14 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   elegiste: en Restar, a la primera se le quitan las demás. Las que no tienen
   nombre lo reciben (`const r1 = rect(…)`); una pieza de otra booleana se
   escribe `u.pieces[i]` si hay varias. Ctrl+Z lo deshace de una vez.
+- **Construir formas** (último botón de **Combinar**): con dos a seis figuras
+  seleccionadas, el visor marca las regiones en que se cortan. Haz clic en las
+  que quieres quedarte (arrastra para elegir varias; Alt+clic quita una; en
+  el móvil, otro toque la quita): lo que no eliges se vela y la barra de
+  abajo dice qué se escribiría. **Intro** escribe la booleana más corta que da
+  justo esas regiones, por ejemplo `const u1 = subtract(union(r1, k1), r2);`.
+  **Esc** vacía lo elegido y, otra vez, sale sin escribir nada. Lo escrito es
+  una booleana normal: se lee, se cambia y se arrastra como las demás.
 
 ## Texto
 
@@ -692,7 +700,7 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
 - **Barra de herramientas**, de izquierda a derecha: ejecución;
   edición (Seleccionar, Eliminar); **Dibujo**, con lo básico y la biblioteca
   estándar juntos; **Estilo** (Relleno y Trazo); **Combinar** (las cuatro
-  booleanas con lo seleccionado); **Restricciones**, un botón por relación;
+  booleanas con lo seleccionado y Construir formas); **Restricciones**, un botón por relación;
   vista y exportar. La ayuda, la referencia y los ajustes están
   en la barra de actividad (en el móvil, que no la tiene, al final de esta
   barra).

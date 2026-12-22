@@ -9,6 +9,7 @@ import { attachHandles, booleanInputs, booleanMoveParts, movablePoints, moveEdit
 import { apply } from '../src/core/scene.js';
 import { applyEdits } from '../src/core/edits.js';
 import { booleanEdits, nameFigureEdits } from '../src/core/constraints.js';
+import { regionsExpr, exprCode } from '../src/core/regions.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -181,5 +182,35 @@ describe('ponerle nombre a un objeto desde el árbol', () => {
     expect(() => nameFigureEdits(a, r)).toThrow('Ya se llama a');
     expect(() => nameFigureEdits(c, r)).toThrow('bucle');
     expect(() => nameFigureEdits(t, r)).toThrow('otra expresión');
+  });
+});
+
+describe('Construir formas: de las regiones elegidas al código', () => {
+  const src = 'rect([0, 0], 100, 100);\ncircle([100, 50], 40);\nconst c = rect([80, 0], 40, 30);\n';
+  // escribe la booleana más corta que da las regiones de las firmas sigs
+  const build = (r, sigs) => {
+    const items = figs(r);
+    const e = regionsExpr(items.length, sigs);
+    return booleanEdits('union', items, r, null, (refs) => exprCode(e, refs));
+  };
+
+  it('nombra las figuras y escribe la expresión con sus nombres', () => {
+    const r = exec(src);
+    // la unión de las dos primeras menos la tercera: firmas con bit 0 o 1, sin el 2
+    const s = build(r, [0b001, 0b010, 0b011]);
+    const code = applyEdits(r.code, s.edits);
+    expect(code).toBe('const r1 = rect([0, 0], 100, 100);\nconst k1 = circle([100, 50], 40);\nconst c = rect([80, 0], 40, 30);\nconst u1 = subtract(union(r1, k1), c);\n');
+    expect(s.stmt.text.trim()).toBe('const u1 = subtract(union(r1, k1), c);');
+    const r2 = exec(code);
+    expect(r2.error).toBeNull();
+    expect(figs(r2).every((i) => i.construction)).toBe(true);
+    // el resultado ocupa lo elegido: dentro de r1, fuera de c
+    expect(pieces(r2).length).toBeGreaterThan(0);
+  });
+
+  it('una figura repetida en la selección no se puede construir', () => {
+    const r = exec(src);
+    const [a, b] = figs(r);
+    expect(() => booleanEdits('union', [a, b, a], r, null, (refs) => refs.join(' + '))).toThrow(/figura repetida/);
   });
 });
