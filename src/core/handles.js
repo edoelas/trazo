@@ -382,3 +382,59 @@ export function moveEdits(item, pts, d, run, decimals = 0) {
     return true;
   });
 }
+
+/**
+ * Las figuras de las que sale el resultado de una booleana (las del código,
+ * también las de las booleanas que tenga dentro), sin repetir; [] si `item` no
+ * es una booleana. Mover el resultado entero es moverlas todas lo mismo.
+ */
+export function booleanInputs(item, run) {
+  const out = [];
+  const seen = new Set();
+  const visit = (it) => {
+    if (seen.has(it.id)) return;
+    seen.add(it.id);
+    if (!it.boolean) {
+      out.push(it);
+      return;
+    }
+    // la acción 'consumed' de la booleana va justo antes de sus piezas
+    const e = it.parts?.[0];
+    let c = e - (it.piece || 0) - 1;
+    if (run.trace[c]?.op !== 'consumed') for (c = e - 1; c >= 0 && run.trace[c].op !== 'consumed'; c--);
+    if (c < 0) return;
+    for (const inp of run.scene.items) if (inp.consumedBy === c) visit(inp);
+  };
+  if (item.boolean) visit(item);
+  return out;
+}
+
+/**
+ * Lo que hay que mover para mover entero el resultado de una booleana: cada
+ * figura de entrada con sus puntos (movablePoints). Si alguna solo puede ir en
+ * horizontal o en vertical, todas van así (si no, la figura se deformaría).
+ * Si una no se puede mover, el error lleva `input` (cuál es).
+ */
+export function booleanMoveParts(item, run) {
+  const inputs = booleanInputs(item, run);
+  if (!inputs.length) throw new EditNotPossible('No se encuentran las figuras de las que sale esta booleana');
+  const parts = inputs.map((inp) => {
+    try {
+      return { item: inp, pts: movablePoints(inp, run) };
+    } catch (e) {
+      if (e instanceof EditNotPossible) e.input = inp;
+      throw e;
+    }
+  });
+  const axes = new Set(parts.map((p) => p.pts.axis).filter(Boolean));
+  if (axes.size > 1) throw new EditNotPossible('No se puede mover entera: unas figuras de entrada solo se mueven en horizontal y otras solo en vertical (tienen una coordenada calculada); se deformaría');
+  if (axes.size) {
+    const axis = [...axes][0];
+    const note = parts.find((p) => p.pts.note).pts.note;
+    for (const p of parts) {
+      p.pts.axis = axis;
+      p.pts.note = note;
+    }
+  }
+  return parts;
+}

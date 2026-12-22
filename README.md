@@ -470,6 +470,11 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   «Resta · pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
   solo se tocan en un punto son piezas separadas. Cuántas hay puede cambiar al
   mover las entradas, así que se recorren: `for (const p of u.pieces)`.
+- **Arrastrar el resultado lo mueve entero**: en el visor se mueven lo mismo
+  todas sus figuras de entrada (también las de las booleanas que tenga
+  dentro), con un solo Ctrl+Z. Si una entrada solo puede ir en horizontal o en
+  vertical (tiene una coordenada calculada), todas van así; si alguna no se
+  puede mover, se dice cuál.
 - **Se encadenan**: el resultado entero es entrada de otra booleana,
   `subtract(union(a, b), c)`.
 - `subtract(a, b, c)` es `a` menos todas las demás; `exclude` deja lo que

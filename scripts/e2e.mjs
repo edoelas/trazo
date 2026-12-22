@@ -1717,6 +1717,14 @@ await page.waitForTimeout(100);
   await settle();
   await drag(100, 150, 130, 180);
   ok((await code()).includes('circle([100 + i * 150, 180], 40);') && /La x se calcula \(línea 3\): solo se mueve en vertical/.test(await page.textContent('#hint')), `con la x calculada, solo baja y lo avisa (${await page.textContent('#hint')})`);
+  // el resultado de una booleana: se mueven lo mismo todas sus figuras de entrada
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = rect([40, 40], 160, 100);\nconst b = circle([200, 90], 30);\nsubtract(a, b, { fill: "#f2cc8f" });\n'));
+  await settle();
+  await drag(70, 70, 100, 90);
+  ok((await code()).includes('rect([70, 60], 160, 100);') && (await code()).includes('circle([230, 110], 30);'), `arrastrar el resultado de una booleana mueve a la vez sus figuras de entrada (${(await code()).split('\n').slice(1, 3).join(' ')})`);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  await settle();
+  ok((await code()).includes('rect([40, 40], 160, 100);') && (await code()).includes('circle([200, 90], 30);'), 'y Ctrl+Z lo deshace de una vez');
 }
 
 // Selección múltiple: Mayús+clic, marco, Ctrl+A; mover, estilo y borrar a la vez

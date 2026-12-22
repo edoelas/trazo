@@ -5,7 +5,8 @@ import { compile, userError } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
-import { attachHandles } from '../src/core/handles.js';
+import { attachHandles, booleanInputs, booleanMoveParts, movablePoints, moveEdits } from '../src/core/handles.js';
+import { apply } from '../src/core/scene.js';
 import { applyEdits } from '../src/core/edits.js';
 import { booleanEdits } from '../src/core/constraints.js';
 
@@ -83,5 +84,76 @@ describe('booleanas desde el visor', () => {
     expect(() => booleanEdits('union', [a, a], r)).toThrow(/al menos dos figuras/);
     const loop = exec('for (let i = 0; i < 2; i++) rect([i * 50, 0], 40, 40);\n');
     expect(() => booleanEdits('union', figs(loop), loop)).toThrow(/función o un bucle/);
+  });
+});
+
+// Mover el resultado de una booleana: como hace el visor, se mueven lo mismo
+// todas sus figuras de entrada (d en el documento, pasado a lo local de cada una)
+function moveBoolean(r, item, d) {
+  const all = [];
+  for (const { item: inp, pts } of booleanMoveParts(item, r)) {
+    const m = inp.matrix;
+    const det = m[0] * m[3] - m[1] * m[2] || 1;
+    const local = { x: (m[3] * d.x - m[2] * d.y) / det, y: (-m[1] * d.x + m[0] * d.y) / det };
+    all.push(...moveEdits(inp, pts, local, r, 9)); // sin redondear: se comprueba la cuenta
+  }
+  const seen = new Set();
+  return applyEdits(r.code, all.filter((e) => !seen.has(`${e.start}:${e.end}`) && seen.add(`${e.start}:${e.end}`)));
+}
+const docPts = (it) => it.anchors.map((a) => apply(it.matrix, a));
+function expectShifted(before, after, d) {
+  // el corte puede empezar por otro vértice: se comparan los puntos ordenados
+  const key = (p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`;
+  const a = docPts(before).map((p) => key({ x: p.x + d.x, y: p.y + d.y })).sort();
+  const b = docPts(after).map(key).sort();
+  expect(b).toEqual(a);
+}
+
+describe('mover el resultado de una booleana', () => {
+  it('sus entradas son las figuras del código, también las de booleanas anidadas, sin repetir', () => {
+    const r = exec('const a = rect([0, 0], 100, 100);\nconst b = circle([100, 50], 30);\nconst c = rect([20, 20], 10, 10);\nconst u = subtract(union(a, b), c);\n');
+    expect(r.error).toBeNull();
+    const [res] = pieces(r).filter((p) => !p.construction);
+    expect(booleanInputs(res, r).map((i) => i.id).sort()).toEqual(figs(r).map((i) => i.id).sort());
+    expect(booleanInputs(figs(r)[0], r)).toEqual([]);
+  });
+
+  it('mover todas las entradas desplaza el resultado lo mismo (anidadas, con translate y con un bucle)', () => {
+    const cases = [
+      'const a = rect([0, 0], 100, 100);\nconst b = circle([100, 50], 30);\nsubtract(a, b);\n',
+      'const a = rect([0, 0], 100, 100);\nconst b = circle([100, 50], 30);\nconst c = rect([20, 20], 10, 10);\nsubtract(union(a, b), c);\n',
+      'push();\ntranslate(200, 50);\nrotate(30);\nconst a = rect([0, 0], 80, 60);\npop();\nconst b = circle([230, 80], 25);\nunion(a, b);\n',
+    ];
+    for (const code of cases) {
+      const r = exec(code);
+      expect(r.error, code).toBeNull();
+      const res = pieces(r).find((p) => !p.construction);
+      const d = { x: 17, y: -9 };
+      const r2 = exec(moveBoolean(r, res, d));
+      expect(r2.error, code).toBeNull();
+      expectShifted(res, pieces(r2).find((p) => p.piece === res.piece && !p.construction), d);
+    }
+  });
+
+  it('si una entrada solo va en un eje (coordenada calculada), todas van así, con aviso', () => {
+    const r = exec('const hs = [];\nfor (let i = 0; i < 3; i++) hs.push(circle([40 + i * 50, 50], 15));\nsubtract(rect([0, 0], 200, 100), ...hs);\n');
+    const res = pieces(r)[0];
+    const parts = booleanMoveParts(res, r);
+    expect(parts).toHaveLength(4);
+    expect(parts.every((p) => p.pts.axis === 'y' && /vertical/.test(p.pts.note))).toBe(true);
+    const r2 = exec(moveBoolean(r, res, { x: 17, y: -9 }));
+    expectShifted(res, pieces(r2)[0], { x: 0, y: -9 });
+  });
+
+  it('si una entrada no se puede mover, se dice cuál', () => {
+    const r = exec('const w = 100;\nconst a = rect([0, 0], w, w);\nconst b = circle([w, w / 2], 30);\nsubtract(a, b);\n');
+    let err = null;
+    try {
+      booleanMoveParts(pieces(r)[0], r);
+    } catch (e) {
+      err = e;
+    }
+    expect(err?.message).toMatch(/No se puede mover/);
+    expect(figs(r)).toContain(err.input);
   });
 });

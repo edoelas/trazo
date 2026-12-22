@@ -15,7 +15,7 @@ import { exporters, download } from './export/index.js';
 import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, nextName, formatNumber, deleteItemEdits, outerCall, EditNotPossible } from './core/edits.js';
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
-import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote } from './core/handles.js';
+import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote, booleanMoveParts } from './core/handles.js';
 import { pickAt, availableConstraints, planConstraint, pickLabel, CONSTRAINTS, CONSTRAINT_TOOLS, constraintToolStep, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
@@ -244,14 +244,23 @@ const viewer = new Viewer($('#viewer'), {
     const inSel = id === selectedId || multiSel.has(id);
     const items = inSel ? [item, ...selectedItems().filter((it) => it.id !== id)] : [item];
     const parts = [];
+    // el resultado de una booleana se mueve moviendo lo mismo todas sus figuras de entrada
+    const booleans = items.filter((it) => it.boolean);
+    const moved = new Set();
     for (const it of items) {
       if (it.kind === 'background') continue;
+      let found;
       try {
-        parts.push({ id: it.id, pts: movablePoints(it, lastRun) });
+        found = it.boolean ? booleanMoveParts(it, lastRun) : [{ item: it, pts: movablePoints(it, lastRun) }];
       } catch (e) {
         if (!(e instanceof EditNotPossible)) throw e;
-        const who = items.length > 1 ? ` (${inspector.title(it, lastRun)})` : '';
+        const who = e.input ? ` (figura de entrada: ${inspector.title(e.input, lastRun)})` : items.length > 1 ? ` (${inspector.title(it, lastRun)})` : '';
         return { ok: false, reason: e.message + who };
+      }
+      for (const p of found) {
+        if (moved.has(p.item.id)) continue;
+        moved.add(p.item.id);
+        parts.push({ id: p.item.id, pts: p.pts });
       }
     }
     moving = { id, parts };
@@ -261,9 +270,13 @@ const viewer = new Viewer($('#viewer'), {
       const it = lastRun.scene.byId.get(pa.id);
       return pa.pts.map((p) => apply(it.matrix, p));
     });
+    // el imán atrae los puntos que se ven: los de la booleana, no los de sus entradas
+    const shown = booleans.flatMap((it) => (it.anchors || []).map((a) => apply(it.matrix, a)));
+    const ref = item.boolean && shown.length ? shown[0] : docs[0];
     const note = parts.map((pa) => pa.pts.note).find(Boolean);
-    hint(note ? `Moviendo: ${note}` : `Moviendo${parts.length > 1 ? ` ${parts.length} objetos` : ''}: Alt desactiva el imán · Ctrl+Z deshace todo el movimiento`);
-    return { ok: true, ref: docs[0], points: docs, itemIds: parts.map((pa) => pa.id) };
+    const what = booleans.length ? ` con sus ${parts.length} figuras de entrada` : parts.length > 1 ? ` ${parts.length} objetos` : '';
+    hint(note ? `Moviendo: ${note}` : `Moviendo${what}: Alt desactiva el imán · Ctrl+Z deshace todo el movimiento`);
+    return { ok: true, ref, points: [...docs, ...shown], itemIds: [...parts.map((pa) => pa.id), ...booleans.map((it) => it.id)] };
   },
   move(id, d) {
     if (!moving || moving.id !== id) return;

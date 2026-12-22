@@ -375,6 +375,13 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
 - [Vigente] **Las figuras de entrada no desaparecen: pasan a ser de construcción.** Su
   geometría sigue ahí, se puede elegir y restringir, y el motor puede moverla.
   El resultado se recalcula en cada ejecución.
+- [Vigente] **Arrastrar el resultado mueve sus entradas.** Sus puntos son
+  cortes calculados y no están en el código, así que mover el resultado entero
+  es mover lo mismo todas sus figuras de entrada, también las de booleanas
+  anidadas (`booleanMoveParts` en `src/core/handles.js`). Todas siguen la
+  misma restricción de eje: si una tiene una coordenada calculada, todas se
+  mueven solo por la otra, porque si no la figura se deformaría. Arrastrar un
+  vértice suelto del resultado sigue sin poderse (se avisa).
 - [Vigente] **Las restricciones apuntan a las entradas**, que tienen un nombre fijo en el
   código. Así se evita el problema clásico de los CAD de que las referencias
   cambien cuando cambia el resultado.
