@@ -65,6 +65,9 @@
               <button type="button" id="tree-close" class="icon-btn small" aria-label="Cerrar la escena" data-tip="Cerrar la escena" data-key="E" data-icon="close"></button>
             </span>
           </div>
+          <div class="pane-tools tree-tools">
+            <input type="search" id="tree-search" placeholder="Buscar: nombre, puntos, no se cumple…" aria-label="Buscar en la escena" autocomplete="off" spellcheck="false" />
+          </div>
           <div id="scene-tree"></div>
         </section>
         <section id="details" class="side-pane" aria-label="Detalles">
@@ -286,6 +289,7 @@
 
     <div id="new-menu" class="menu" role="menu" aria-label="Nuevo dibujo" hidden></div>
     <div id="tab-menu" class="menu" role="menu" aria-label="Opciones del dibujo" hidden></div>
+    <div id="tree-menu" class="menu" role="menu" aria-label="Opciones de la fila" hidden></div>
     <div id="insert-menu" class="menu menu-grid" role="menu" aria-label="Insertar" hidden></div>
     <div id="tip" role="tooltip" hidden><span class="tip-label"></span><kbd class="tip-key"></kbd></div>
 

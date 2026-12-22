@@ -887,3 +887,26 @@ export function booleanEdits(op, items, run, at = null) {
   const edits = w.finish(`const ${name} = ${op}(${refs.join(', ')});`);
   return { edits, name, stmt: w.stmtEdit };
 }
+
+// ---- dar nombre a un objeto desde el árbol ----------------------------------------------
+
+/**
+ * Le da nombre a la llamada que dibuja un objeto: rect(…) pasa a
+ * const r1 = rect(…), para poder usarlo después (r1.points[0], subtract(r1, …)).
+ * Una pieza de una booleana nombra la booleana. Solo si la llamada es una
+ * sentencia propia del nivel principal (fuera de funciones y bucles).
+ * @returns {{ edits: Array, name: string }}
+ */
+export function nameFigureEdits(item, run) {
+  if (!run.ast) throw new EditNotPossible('El código tiene errores');
+  const node = run.calls.get(item.userLoc ?? item.loc);
+  if (!node || node.type !== 'CallExpression' || node.callee.type !== 'Identifier') throw new EditNotPossible('No encuentro en el código la llamada que lo dibuja');
+  const fn = node.callee.name;
+  const have = callName(node, run);
+  if (have) throw new EditNotPossible(`Ya se llama ${have}`);
+  if (inFunction(node, run) || inLoop(node, run)) throw new EditNotPossible(`Se dibuja dentro de una función o un bucle: no se le puede poner nombre desde aquí`);
+  const stmt = topStatement(node, run);
+  if (!stmt || stmt.type !== 'ExpressionStatement' || stmt.expression !== node) throw new EditNotPossible(`${fn}(…) es parte de otra expresión: escribe const … = a mano`);
+  const name = nextName(run.code, FIG_PREFIX[fn] || (fn === 'point' || fn === 'fixed' ? 'p' : 'f'));
+  return { edits: [{ start: node.start, end: node.start, text: `const ${name} = ` }], name };
+}

@@ -15,7 +15,7 @@ import { setStyleLocal, setStyleAtOrigin, constructionEdits, insertStatement, de
 import { REFERENCE } from './api.d.js';
 import { constraintKey } from './core/solver.js';
 import { itemHandles, handleTargets, handleEdits, anchorTarget, anchorEdits, movablePoints, moveEdits, dragNote, booleanMoveParts } from './core/handles.js';
-import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS } from './core/constraints.js';
+import { CONSTRAINT_TOOLS, deleteConstraintEdits, booleanEdits, BOOLEAN_OPS, nameFigureEdits } from './core/constraints.js';
 import { addGuideLineEdits } from './core/guidelines.js';
 import { geometryParams, constraintDims } from './core/params.js';
 import { writeBackEdits, constraintList, constraintMarks } from './core/sketch.js';
@@ -669,7 +669,26 @@ const sceneTree = new SceneTree($('#scene-tree'), {
   onReveal: (line) => revealLine(line),
   onConstraint: (node) => selectConstraint(node.consKey),
   onConstraintDelete: (node) => deleteConstraint(node.consKey),
-});
+  onSelectMany: (ids) => selectMany(ids),
+  onName: (id) => nameItem(id),
+  onDelete: (id) => {
+    select(id);
+    deleteSelection();
+  },
+}, { search: $('#tree-search'), menu: $('#tree-menu') });
+
+/** «Ponerle nombre» (menú del árbol): rect(…) pasa a const r1 = rect(…). */
+function nameItem(id) {
+  let name = '';
+  const r = guideOp((run) => {
+    const item = run.scene.byId.get(id);
+    if (!item) throw new EditNotPossible('Ese objeto ya no está');
+    const res = nameFigureEdits(item, run);
+    name = res.name;
+    return res.edits;
+  });
+  hint(r.ok ? `Ahora se llama ${name} · Ctrl+Z para deshacer` : r.reason);
+}
 
 // ---- restricciones del boceto (keep…()) -----------------------------------------------
 
@@ -865,6 +884,7 @@ function updateHighlightFromCursor() {
   if (!lastRun || !lastRun.scene || editBlocked || lastRun.version !== model.getVersionId() || !editor.hasTextFocus()) {
     // sin cursor en el código: lo que resalte el grupo elegido en el árbol
     viewer.setHighlight(new Set(sceneTree.activeNode?.ids ?? []));
+    sceneTree.setCursor(null);
     return;
   }
   const offset = model.getOffsetAt(editor.getPosition());
@@ -879,6 +899,7 @@ function updateHighlightFromCursor() {
     }
   }
   viewer.setHighlight(ids);
+  sceneTree.setCursor(ids);
 }
 editor.onDidChangeCursorPosition(updateHighlightFromCursor);
 editor.onDidBlurEditorText(updateHighlightFromCursor);

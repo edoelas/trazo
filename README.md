@@ -758,6 +758,16 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   seleccionar en el visor, el árbol se despliega hasta él). Clic en un grupo:
   se resaltan todos sus objetos. Doble clic o Intro: va a la línea. Flechas
   para moverse; → y ← despliegan y pliegan. Se puede plegar y cambiar de alto.
+  Arriba, un **buscador** filtra las filas por lo que dicen, sin distinguir
+  mayúsculas ni tildes: el nombre («barra»), el tipo («puntos»,
+  «restricciones») o sus marcas («construcción», «no se cumple», «fijo»).
+  Quedan las que coinciden, con los grupos que las contienen desplegados; Esc
+  borra la búsqueda. **Clic derecho** en una fila (o la tecla de menú, o
+  Mayús+F10) abre su menú: ir al código, ir a lo que enlaza, seleccionar los
+  objetos de un grupo, **ponerle nombre** a una figura que no lo tiene
+  (`rect(…)` pasa a `const r1 = rect(…)`, para usarla después) y eliminar.
+  Con el cursor en el código, las filas de lo que dibuja esa línea llevan una
+  raya a la izquierda (si están plegadas, la lleva su grupo).
 - **Panel de detalles** plegable, que se abre al seleccionar. El nombre del
   objeto va en la cabecera («Detalles · circle()»); arriba solo salen los
   avisos que importan (una edición que falló, un texto que no cabe) y debajo

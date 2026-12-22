@@ -541,6 +541,14 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   vez de como hermanas sueltas; una restricción enlaza a lo que relaciona, y
   cada objeto, a sus restricciones. Las partes se
   calculan al desplegar, para que un árbol grande siga siendo rápido.
+  El buscador filtra por el texto de las filas, marcas incluidas, así que
+  sirve también para filtrar por tipo («puntos», «no se cumple») sin un
+  segundo control; las partes de un objeto no se buscan (el objeto ya dice qué
+  es). El menú de una fila solo ofrece ediciones de texto mínimas: «Ponerle
+  nombre» antepone `const r1 = ` a la llamada, y solo si es una sentencia
+  propia del nivel principal (dentro de una función o un bucle no tendría un
+  único objeto al que nombrar). El cursor del editor marca sus filas igual que
+  resalta en el visor.
   Descartado: sacar cada punto dentro de la primera figura que lo usa (no
   coincide con el código y obliga a repetirlo en las demás).
 
@@ -716,8 +724,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
      puntos que se están eligiendo, la herramienta (vuelve a Seleccionar) y,
      por último, la selección.
   4. Las pestañas y los menús usan sus propias teclas (flechas, Intro, Supr
-     cierra la pestaña, F2 la renombra); el árbol solo las flechas e Intro, y
-     ahí siguen los demás atajos.
+     cierra la pestaña, F2 la renombra); el árbol solo las flechas, Intro y
+     la tecla de menú (o Mayús+F10), y ahí siguen los demás atajos.
   5. **Ctrl+Mayús+D** lleva del código al dibujo (y vuelta) sin ratón, para
      usar las letras.
 - **Documentación para asistentes de IA**: `llms.txt` y `llms-full.txt` en la

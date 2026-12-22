@@ -54,7 +54,7 @@ export function keyHtml(spec) {
 // usan las letras, Intro, Supr, F2, Esc… a su manera (pestañas, menús, Relleno y Trazo). El
 // árbol solo usa flechas e Intro: ahí siguen funcionando los atajos (Supr borra).
 const TEXT = 'input, textarea, select, [contenteditable]';
-const OWN = '#doc-tabs, #new-menu, #tab-menu, #variant-menu, #insert-menu, #style-pop';
+const OWN = '#doc-tabs, #new-menu, #tab-menu, #tree-menu, #variant-menu, #insert-menu, #style-pop';
 
 /**
  * Dónde está el foco: 'editor' (el código), 'text' (un campo), 'own' (un widget

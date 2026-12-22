@@ -1132,6 +1132,41 @@ await page.waitForTimeout(100);
   await page.locator('#scene-tree .tr-row.link', { hasText: 'restricción' }).first().click();
   await page.waitForTimeout(200);
   ok((await page.textContent('#details-what')).startsWith('Restricción · Horizontal'), 'árbol: el enlace a una restricción la elige');
+  // buscar: quedan las filas que coinciden y sus grupos
+  await page.fill('#tree-search', 'rectangulos');
+  await page.waitForTimeout(150);
+  const found = await page.$$eval('#scene-tree .tr-row', (rs) => rs.map((r) => r.className.includes('hit') + ':' + r.querySelector('.tr-label').textContent));
+  ok(found.length >= 2 && found.every((t) => !t.startsWith('true') || t.includes('Rectángulo')) && found.some((t) => t.startsWith('false:Resta')), `árbol: buscar «rectangulos» deja los rectángulos y su booleana (${found.join('|')})`);
+  await page.fill('#tree-search', 'zzz');
+  await page.waitForTimeout(150);
+  ok((await page.textContent('#scene-tree')).includes('Nada coincide con «zzz»'), 'árbol: sin resultados lo dice');
+  await page.focus('#tree-search');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  ok((await page.inputValue('#tree-search')) === '' && (await page.$$('#scene-tree .tr-row:not([aria-level="2"]):not([aria-level="3"])')).length >= 4, 'árbol: Esc borra la búsqueda y vuelve el árbol entero');
+  // menú contextual: ponerle nombre a una figura sin nombre
+  await page.evaluate(() => window.__trazo.editor.setValue('rect([20, 20], 100, 40);\ncircle([200, 100], 30);\n'));
+  await settle();
+  await page.waitForFunction(() => document.querySelectorAll('#scene-tree .tr-row').length === 2);
+  await page.locator('#scene-tree .tr-row', { hasText: 'Circunferencia' }).click({ button: 'right' });
+  await page.waitForTimeout(150);
+  const menuItems = await page.$$eval('#tree-menu button', (bs) => bs.map((b) => b.textContent));
+  ok(await page.isVisible('#tree-menu') && menuItems.some((t) => t.startsWith('Ir al código')) && menuItems.some((t) => t.startsWith('Ponerle nombre')), `árbol: clic derecho abre el menú de la fila (${menuItems.join(' | ')})`);
+  await page.keyboard.press('Escape');
+  ok(!(await page.isVisible('#tree-menu')), 'árbol: Esc cierra el menú');
+  await page.locator('#scene-tree .tr-row', { hasText: 'Circunferencia' }).click({ button: 'right' });
+  await page.locator('#tree-menu button', { hasText: 'Ponerle nombre' }).click();
+  await settle();
+  ok((await code()).includes('const k1 = circle([200, 100], 30);'), 'árbol: «Ponerle nombre» escribe const k1 = …');
+  // el cursor del editor marca las filas de su línea
+  await page.evaluate(() => {
+    const ed = window.__trazo.editor;
+    ed.focus();
+    ed.setPosition({ lineNumber: 1, column: 3 });
+  });
+  await page.waitForTimeout(200);
+  const at = await page.$$eval('#scene-tree .tr-row.at', (rs) => rs.map((r) => r.querySelector('.tr-label').textContent));
+  ok(at.length === 1 && at[0].startsWith('Rectángulo'), `árbol: el cursor del editor marca las filas de su línea (${at.join('|')})`);
   if (shots) await page.screenshot({ path: `${shots}/9-arbol.png` });
 }
 

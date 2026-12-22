@@ -8,7 +8,7 @@ import { buildScene } from '../src/core/scene.js';
 import { attachHandles, booleanInputs, booleanMoveParts, movablePoints, moveEdits } from '../src/core/handles.js';
 import { apply } from '../src/core/scene.js';
 import { applyEdits } from '../src/core/edits.js';
-import { booleanEdits } from '../src/core/constraints.js';
+import { booleanEdits, nameFigureEdits } from '../src/core/constraints.js';
 
 function exec(code) {
   const ins = compile(code);
@@ -155,5 +155,31 @@ describe('mover el resultado de una booleana', () => {
     }
     expect(err?.message).toMatch(/No se puede mover/);
     expect(figs(r)).toContain(err.input);
+  });
+});
+
+describe('ponerle nombre a un objeto desde el árbol', () => {
+  const name = (r, item) => applyEdits(r.code, nameFigureEdits(item, r).edits);
+
+  it('const r1 = … delante de la llamada, con el prefijo de su tipo', () => {
+    const r = exec('rect([0, 0], 100, 100);\nconst r1 = rect([0, 0], 5, 5);\ncircle([0, 0], 10);\npoint(3, 4);\n');
+    const [a, , c] = r.scene.items.filter((i) => i.kind === 'path');
+    expect(name(r, a)).toBe('const r2 = rect([0, 0], 100, 100);\nconst r1 = rect([0, 0], 5, 5);\ncircle([0, 0], 10);\npoint(3, 4);\n');
+    expect(nameFigureEdits(c, r).name).toBe('k1');
+    expect(nameFigureEdits(r.scene.items.find((i) => i.kind === 'point'), r).name).toBe('p1');
+  });
+
+  it('una pieza de una booleana nombra la booleana', () => {
+    const r = exec('const a = rect([0, 0], 100, 100);\nconst b = rect([40, -10], 20, 120);\nsubtract(a, b);\n');
+    expect(pieces(r)).toHaveLength(2);
+    expect(name(r, pieces(r)[1])).toContain('const u1 = subtract(a, b);');
+  });
+
+  it('no se puede: ya tiene nombre, dentro de un bucle o parte de otra expresión', () => {
+    const r = exec('const a = rect([0, 0], 10, 10);\nfor (let i = 0; i < 2; i++) circle([i * 20, 0], 5);\nconst t = [rect([0, 0], 1, 1)];\n');
+    const [a, c, , t] = r.scene.items.filter((i) => i.kind === 'path');
+    expect(() => nameFigureEdits(a, r)).toThrow('Ya se llama a');
+    expect(() => nameFigureEdits(c, r)).toThrow('bucle');
+    expect(() => nameFigureEdits(t, r)).toThrow('otra expresión');
   });
 });

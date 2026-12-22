@@ -365,3 +365,59 @@ export function pathTo(root, itemId) {
   };
   return walk(root) ? path : null;
 }
+
+// ---- buscar en el árbol ------------------------------------------------------------------
+
+/** Minúsculas y sin tildes: «Línea» y «linea» son lo mismo al buscar. */
+const fold = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Lo que se busca de una fila: lo que se lee en ella (etiqueta, nombre, detalle, marcas). */
+function searchText(n) {
+  return fold([n.label, n.name, n.detail, ...n.tags, n.type === 'constraint' ? 'restriccion' : ''].join(' '));
+}
+
+/** Una palabra coincide tal cual o sin su plural («puntos», «restricciones»). */
+function termMatches(text, t) {
+  if (text.includes(t)) return true;
+  if (t.length > 3 && t.endsWith('es') && text.includes(t.slice(0, -2))) return true;
+  return t.length > 3 && t.endsWith('s') && text.includes(t.slice(0, -1));
+}
+
+/**
+ * Filtra el árbol: quedan las filas que tienen todas las palabras buscadas
+ * (sin distinguir mayúsculas ni tildes) y los grupos que las contienen, que se
+ * despliegan. Una fila que coincide se queda entera (con lo que tenga dentro).
+ * Las partes de un objeto y lo que enlaza una restricción no se buscan: el
+ * objeto o la restricción ya dicen qué son.
+ *
+ * Como las marcas de las filas también cuentan, se filtra por tipo: «puntos»,
+ * «construcción», «no se cumple», «fijo», «calculado»…
+ *
+ * @returns {{ root: object, open: Set<string>, hits: Set<string> } | null}
+ *   null si no se busca nada; root: copia filtrada (los nodos que coinciden
+ *   son los originales); open: grupos que desplegar; hits: filas que coinciden
+ */
+export function filterTree(root, query) {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  if (!terms.length || !root) return null;
+  const open = new Set();
+  const hits = new Set();
+  const walk = (n) => {
+    const text = searchText(n);
+    if (terms.every((t) => termMatches(text, t))) {
+      hits.add(n.key);
+      return n;
+    }
+    if (n.type === 'item' || n.type === 'constraint' || n.type === 'link' || n.type === 'attr') return null;
+    const kids = n.children.map(walk).filter(Boolean);
+    if (!kids.length) return null;
+    open.add(n.key);
+    return { ...n, children: kids };
+  };
+  const kids = root.children.map(walk).filter(Boolean);
+  return { root: { ...root, children: kids }, open, hits };
+}

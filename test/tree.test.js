@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { compile } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import { buildScene } from '../src/core/scene.js';
-import { buildTree, pathTo, itemParts, constraintGroup } from '../src/core/tree.js';
+import { buildTree, pathTo, itemParts, constraintGroup, filterTree } from '../src/core/tree.js';
 import { attachHandles } from '../src/core/handles.js';
 import { EXAMPLES } from '../src/examples.js';
 import FONTS from '../src/fonts/metrics.json';
@@ -196,5 +196,40 @@ marco();`);
       // todas sus partes se calculan sin errores
       for (const id of root.ids) expect(() => itemParts(tree(ex.code).run, id)).not.toThrow();
     }
+  });
+});
+
+describe('árbol de la escena: buscar', () => {
+  /** Filas que se verían con el filtro (todo lo que deja, desplegado). */
+  const found = (root, q) => {
+    const f = filterTree(root, q);
+    return f ? show(f.root) : null;
+  };
+
+  it('quedan las filas que coinciden y los grupos que las contienen, desplegados', () => {
+    const { root } = tree('function casa() { rect([0, 0], 10, 10); circle([5, 5], 2); }\ncasa();\ncasa();\nconst p = point(1, 2);');
+    const f = filterTree(root, 'circ');
+    expect(show(f.root)).toBe('casa()\n  Circunferencia\ncasa()\n  Circunferencia\n');
+    expect(f.open.size).toBe(2);
+    expect(f.hits.size).toBe(2);
+    // sin tildes ni mayúsculas, y por nombre
+    expect(found(root, 'CÍRCULO')).toBe('');
+    expect(found(root, 'circunferéncia')).toContain('Circunferencia');
+    expect(found(root, 'p')).toContain('Punto p');
+  });
+
+  it('por tipo: los plurales y las marcas también cuentan', () => {
+    const { root } = tree('const a = point(0, 0, { fixed: true });\nconst b = point(100, 0);\nline(a, b);\nrect([0, 0], 5, 5, { construction: true });');
+    expect(found(root, 'puntos')).toBe('Punto a [fijo]\nPunto b\n');
+    expect(found(root, 'fijo')).toBe('Punto a [fijo]\n');
+    expect(found(root, 'construcciones')).toBe('Rectángulo [construcción]\n');
+    // todas las palabras tienen que estar
+    expect(found(root, 'punto fijo')).toBe('Punto a [fijo]\n');
+    expect(found(root, 'punto rect')).toBe('');
+  });
+
+  it('sin nada que buscar no se filtra', () => {
+    const { root } = tree('rect([0, 0], 5, 5);');
+    expect(filterTree(root, '  ')).toBeNull();
   });
 });

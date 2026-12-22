@@ -1040,6 +1040,10 @@ body.help-window .pane-body {
 .pane-tools input[type='search'] {
   width: 100%;
 }
+/* el buscador de la escena, más bajo: el panel es pequeño */
+.tree-tools {
+  padding: 4px 8px;
+}
 .pane-body {
   flex: 1;
   min-height: 0;
@@ -2051,6 +2055,19 @@ label.insp-row {
 .tr-row.attr .tr-detail {
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+/* buscar: los grupos que solo dan contexto, apagados */
+.tr-row.ctx .tr-label {
+  color: var(--muted);
+}
+/* lo que dibuja la línea del cursor del editor: una raya de acento a la izquierda */
+.tr-row.at {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.tr-row.at:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 1.5px var(--accent);
 }
 
 
