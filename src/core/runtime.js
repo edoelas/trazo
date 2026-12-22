@@ -1316,7 +1316,7 @@ function solvePreferringPoints(unk, act, pin) {
  * figuras que usan las restricciones, con depends si se mueven), constraints
  * (con residual y ok), numbers: [{ k, x0 (el escrito), x (el resuelto), dof }]
  * (los números de las figuras que el motor puede mover), total, passes,
- * unstable } o null.
+ * runs (ejecuciones completas, contando la primera), unstable } o null.
  */
 export function runSketch(rtOpts, code, runOpts = {}) {
   let res = createRuntime(rtOpts).run(code, runOpts);
@@ -1332,8 +1332,11 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   let approx = false; // si en algún momento se ha resuelto con la aproximación
   // las cotas de referencia no entran en el motor (solo miden), ni las bloqueadas
   const active = (r) => r.constraints.filter((c) => !c.driven && !c.blocked);
-  const rerun = (extra = {}) =>
-    createRuntime({ ...rtOpts, overrides: { ...overrides, ...extra.overrides }, numbers: { ...numbers, ...extra.numbers } }).run(code, runOpts);
+  let runs = 1; // ejecuciones completas del dibujo (para medir el coste: docs/MOTOR.md §8)
+  const rerun = (extra = {}) => {
+    runs++;
+    return createRuntime({ ...rtOpts, overrides: { ...overrides, ...extra.overrides }, numbers: { ...numbers, ...extra.numbers } }).run(code, runOpts);
+  };
   for (;;) {
     const act = active(res);
     unk = figureUnknowns(res, act, rerun);
@@ -1386,6 +1389,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
       })(),
       total: sol.total,
       passes,
+      runs,
       unstable,
     },
   };

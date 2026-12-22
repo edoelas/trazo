@@ -1,0 +1,104 @@
+{
+  "total": {
+    "ejecuciones": 90,
+    "pasadas": 54
+  },
+  "programas": {
+    "construccion/figuras-de-apoyo": {
+      "ejecuciones": 7,
+      "pasadas": 3
+    },
+    "cotas/angulo-en-el-hueco": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "cotas/corta": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "cotas/escala-y-tamano-fijo": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "cotas/girada": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "cotas/lineales-y-angulo": {
+      "ejecuciones": 7,
+      "pasadas": 3
+    },
+    "ejemplos/plano": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "ejemplos/restricciones": {
+      "ejecuciones": 5,
+      "pasadas": 3
+    },
+    "restricciones/coincidentes": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/constante-medida": {
+      "ejecuciones": 7,
+      "pasadas": 3
+    },
+    "restricciones/corte-que-desaparece": {
+      "ejecuciones": 1,
+      "pasadas": 1
+    },
+    "restricciones/en-bucle": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/imposible": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/medida-de-figura": {
+      "ejecuciones": 5,
+      "pasadas": 3
+    },
+    "restricciones/medida-de-referencia": {
+      "ejecuciones": 1,
+      "pasadas": 1
+    },
+    "restricciones/paralelas-perpendiculares": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/punto-calculado": {
+      "ejecuciones": 11,
+      "pasadas": 3
+    },
+    "restricciones/punto-calculado-a-mano": {
+      "ejecuciones": 1,
+      "pasadas": 1
+    },
+    "restricciones/punto-constante": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/punto-medio-simetrico": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    },
+    "restricciones/rectangulo-acotado": {
+      "ejecuciones": 7,
+      "pasadas": 3
+    },
+    "restricciones/sobre-linea-y-circulo": {
+      "ejecuciones": 5,
+      "pasadas": 3
+    },
+    "restricciones/tangentes-concentricas": {
+      "ejecuciones": 9,
+      "pasadas": 3
+    },
+    "restricciones/triangulo": {
+      "ejecuciones": 2,
+      "pasadas": 2
+    }
+  }
+}
