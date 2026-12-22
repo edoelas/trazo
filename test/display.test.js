@@ -54,6 +54,10 @@ describe('lista de dibujo', () => {
     const s = scene('rect([0, 0], 100, 50, { fill: null, stroke: "black", strokeWidth: 2, dash: [3, 1], lineCap: "butt", lineJoin: "miter", strokeAlign: "outside" });');
     const [op] = displayList({ ...s, background: null });
     expect(op).toMatchObject({ type: 'stroke', dash: [6, 2], cap: 'butt', join: 'miter', align: 'outside', miter: 10 });
+    // por fuera, un rectángulo que contiene la línea entera (12 veces el grosor: esquinas en punta)
+    expect(op.outer).toEqual({ x: -24, y: -24, w: 148, h: 98 });
+    const [c] = displayList({ ...scene('rect([0, 0], 10, 10, { stroke: "black", fill: null });'), background: null });
+    expect(c.outer).toBeNull();
   });
 
   it('lleva la matriz y el recorte de cada objeto', () => {

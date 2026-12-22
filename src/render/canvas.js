@@ -92,7 +92,7 @@ export function drawOp(ctx, op, base = [1, 0, 0, 1, 0, 0]) {
       if (op.align === 'inside') go('clip', 'nonzero');
       else {
         ctx.beginPath();
-        ctx.rect(-1e7, -1e7, 2e7, 2e7);
+        ctx.rect(op.outer.x, op.outer.y, op.outer.w, op.outer.h);
         trace(ctx, op.cmds);
         ctx.clip('evenodd');
       }

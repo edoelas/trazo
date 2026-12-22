@@ -13,7 +13,8 @@
 // es un rectángulo { x, y, w, h } en las mismas coordenadas locales (o null).
 // dash: longitudes ya en unidades (o null). align: 'center', 'inside' u
 // 'outside' (por dentro o por fuera se traza el doble de grueso y se recorta
-// la mitad que sobra; el recorte de fuera es con la regla par-impar).
+// la mitad que sobra). Por fuera, outer es un rectángulo que contiene la
+// línea entera: el recorte es ese rectángulo menos la figura (par-impar).
 
 import { closedShape } from '../core/scene.js';
 import { glyphCommands, hasOutlines, unitsPerEm } from '../core/glyphs.js';
@@ -105,10 +106,27 @@ export function isFillable(item) {
   return item.kind !== 'path' || item.closed;
 }
 
+/** Caja de unas órdenes (con los puntos de control), agrandada en m por cada lado. */
+export function cmdsBox(cmds, m = 0) {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const c of cmds) {
+    for (let i = 1; i + 1 < c.length; i += 2) {
+      x0 = Math.min(x0, c[i]);
+      y0 = Math.min(y0, c[i + 1]);
+      x1 = Math.max(x1, c[i]);
+      y1 = Math.max(y1, c[i + 1]);
+    }
+  }
+  if (x0 > x1) return null;
+  return { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+}
+
 /** Orden de trazar la línea de un objeto con su estilo completo. */
 function strokeOp(item, cmds, matrix, clip) {
   const st = item.style;
   const cap = st.lineCap || 'round';
+  // en una línea abierta no hay dentro ni fuera: va centrada
+  const align = closedShape(item) ? st.strokeAlign || 'center' : 'center';
   return {
     type: 'stroke',
     cmds,
@@ -118,8 +136,9 @@ function strokeOp(item, cmds, matrix, clip) {
     join: st.lineJoin || 'round',
     miter: 10,
     dash: st.dash ? dashPattern(st.dash, st.strokeWidth, cap) : null,
-    // en una línea abierta no hay dentro ni fuera: va centrada
-    align: closedShape(item) ? st.strokeAlign || 'center' : 'center',
+    align,
+    // (las esquinas en punta pueden salir hasta miter veces el grosor)
+    outer: align === 'outside' ? cmdsBox(cmds, st.strokeWidth * 12) : null,
     matrix,
     clip,
   };

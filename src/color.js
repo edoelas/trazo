@@ -1,7 +1,7 @@
 // Utilidades de color en el navegador: el propio Canvas sirve de intérprete de
 // cualquier color CSS ("red", "#f80", "hsl(...)", ...).
 
-const ctx = document.createElement('canvas').getContext('2d');
+let ctx = null; // se crea al usarlo (así el módulo se puede importar en los tests)
 const cache = new Map();
 
 /** @returns {{r:number,g:number,b:number,a:number}|null} r,g,b en 0..255, a en 0..1 */
@@ -11,6 +11,7 @@ export function parseColor(str) {
   if (!key || key.length > 40) return null;
   if (cache.has(key)) return cache.get(key);
   let res = null;
+  ctx = ctx || document.createElement('canvas').getContext('2d');
   ctx.fillStyle = '#010203';
   ctx.fillStyle = key;
   const a = ctx.fillStyle;
