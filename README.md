@@ -335,6 +335,10 @@ una recta (`keepTangent`) cambiando su radio si su centro no se puede mover.
   demás siguen funcionando. Si es un `point()` con cuentas, **Escribir los
   números** lo deja con sus números escritos, un punto libre. Una cota de
   referencia (`measureDistance`) sí lo puede medir.
+- Un punto que ya no existe (un `intersectionPoint` de dos lados que ya no
+  se cortan da `null`) tampoco para el dibujo: su restricción sale en rojo,
+  «el punto ya no existe», y vuelve a usarse cuando el corte reaparece. Nunca
+  se engancha a otro corte.
 - Un número escrito una vez es uno solo: en un bucle o en una constante,
   cambia en todas las figuras que lo usan. Al pasar el ratón por su marca, el aviso dice cuántas
   figuras lo usan; para cambiar solo una, hay que darle su propio número.

@@ -143,6 +143,20 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(w.sketch.numbers?.length).toBeGreaterThan(0);
   });
 
+  it('un punto que ya no existe (null) deja la restricción rota, no para el dibujo', () => {
+    const r = execute('const r1 = rect([0, 0], 100, 60);\nconst r2 = rect([300, 30], 100, 60);\nconst x = intersectionPoint(r1.sides[1], r2.sides[0]);\nconst q = point(200, 200);\nkeepDistance(x, q, 50);\nconst b = point(10, 10);\nkeepHorizontal(q, b);\nmeasureDistance(x, q);\nkeepHorizontal([x, q]);');
+    expect(r.error).toBeNull();
+    const [d, h, m, l] = constraintList(r);
+    expect(d).toMatchObject({ ok: false, blocked: true, missing: true, fix: null });
+    expect(d.reason).toMatch(/^a es null: el punto ya no existe/);
+    expect(h.ok).toBe(true); // las demás siguen
+    expect(m).toMatchObject({ ok: false, blocked: true, missing: true }); // tampoco se puede medir
+    expect(l).toMatchObject({ ok: false, missing: true });
+    expect(l.reason).toMatch(/^el lado\[0\] es null/);
+    // otros null siguen siendo un error de quien escribe el código
+    expect(execute('keepCoincident(point(0, 0), point(1, 1));\nkeepConcentric(null, null);').error.message).toMatch(/debe ser una circunferencia/);
+  });
+
   it('un point() que sale de otro punto: «Escribir los números» lo deja libre', () => {
     const code = 'const p0 = point(0, 0);\nconst p1 = point(50, 50);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
     const r = execute(code);

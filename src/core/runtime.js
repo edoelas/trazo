@@ -660,6 +660,12 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   // queda bloqueada (en rojo, con el motivo) y el motor no la usa
   let blocked = null;
   function cPoint(v, fn, name) {
+    if (v === null) {
+      // un corte que ya no existe (intersectionPoint da null): la restricción
+      // queda rota, en rojo, y el dibujo sigue; no se engancha a otro punto
+      if (!blocked || blocked.loc !== currentLoc()) blocked = { loc: currentLoc(), op: null, missing: true, reason: `${name} es null: el punto ya no existe (¿un intersectionPoint de dos lados que ya no se cortan?). La restricción no se usa hasta que vuelva a existir` };
+      return { type: 'p', key: `none:${currentLoc()}:${name}` };
+    }
     if (v && typeof v === 'object' && v.kind === 'circle') v = v.c; // circunferencia: su centro
     if (v instanceof GeomPoint && v.__fig) {
       // punto calculado de una figura: entra en el motor como fijo
@@ -721,7 +727,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     consCount.set(id, n + 1);
     const c = driven ? { kind, refs, value, id, n, driven: true } : { kind, refs, value, id, n };
     if (opts && opts.print) c.print = true; // cota imprimible: sale en el PNG
-    if (blocked && blocked.loc === id && !driven) c.blocked = { op: blocked.op, reason: blocked.reason }; // una cota de referencia sí puede medirlo
+    if (blocked && blocked.loc === id && (!driven || blocked.missing)) c.blocked = { op: blocked.op, reason: blocked.reason, ...(blocked.missing ? { missing: true } : {}) }; // una cota de referencia sí puede medirlo (si existe)
     blocked = null;
     constraints.push(c);
   }
@@ -1372,8 +1378,8 @@ export function runSketch(rtOpts, code, runOpts = {}) {
       constraints: (() => {
         let k = 0;
         return res.constraints.map((c) => {
-          if (c.driven) return { ...c, residual: 0, ok: true };
           if (c.blocked) return { ...c, residual: null, ok: false };
+          if (c.driven) return { ...c, residual: 0, ok: true };
           const i = k++;
           return { ...c, residual: sol.residuals[i] ?? 0, ok: unstable ? false : sol.ok[i] ?? true };
         });

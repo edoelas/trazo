@@ -295,6 +295,13 @@ ver §10).
   ejecutar, como con las figuras. Si un argumento es una cuenta escrita a mano
   (`midpoint([a.x + 10, 0], b)`), esa parte no se ve; la comprobación tras
   resolver lo marca como no cumplida si hace falta.
+- [Vigente] **Un punto que ya no existe no para el dibujo**: `null` donde
+  una restricción espera un punto (un `intersectionPoint` de lados que ya no
+  se cortan) deja esa restricción rota, en rojo («el punto ya no existe»),
+  también si es una cota de referencia; las demás siguen y vuelve a usarse
+  cuando el punto reaparece. Antes era un error que dejaba el dibujo en
+  blanco. Solo `null` en un punto: una circunferencia o un lado que falta
+  sigue siendo un error del código.
 - [Vigente] **Un punto escrito a mano con cuentas sobre otros no para el
   dibujo** (`point(a.x + 10, 0)`): sus argumentos ya son números y no se sabe
   de qué salen, así que la restricción queda bloqueada, en rojo y con el

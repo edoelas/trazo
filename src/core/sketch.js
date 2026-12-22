@@ -259,7 +259,8 @@ export function constraintList(run) {
       reason = 'Cota de referencia: solo mide (el dibujo ya está definido por otras restricciones)';
     }
     let fix = null;
-    if (c.blocked) ({ reason, fix } = blockedPoint(run, c));
+    if (c.blocked?.missing) ({ reason, fix } = { reason: c.blocked.reason, fix: null });
+    else if (c.blocked) ({ reason, fix } = blockedPoint(run, c));
     else if (!c.ok && !reason) {
       const m = calculatedMeasure(run, keys);
       if (m) ({ reason, fix } = m);
@@ -299,6 +300,7 @@ export function constraintList(run) {
       print: !!c.print,
       printEdit,
       blocked: !!c.blocked,
+      missing: !!c.blocked?.missing,
       fix,
       keys,
       ids,
