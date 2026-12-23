@@ -549,6 +549,19 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
     restringir con la herramienta Restringir; un vértice del trazo que no es
     un punto (los de una circunferencia) cuenta como «sobre» ella. Las guías
     pegan como siempre, sin restricción.
+  - **Un clic en el cruce de dos de esos lados o circunferencias** usa el
+    cruce: `intersectionPoint(e1, e2, i)`, con `i` solo si hay
+    circunferencia (el corte elegido, siempre el mismo: §4.5). Así lo
+    dibujado sigue al cruce si se mueven los lados, igual que en un vértice.
+    Es lo mismo que un punto libre con dos `keepOnLine`, pero sin incógnitas
+    ni nada que el resolver tenga que cumplir. Cada lado se escribe con su
+    nombre; un `line(…)` sin nombre lo recibe (`const s1 = line(…)`) y un
+    trazo a mano va como `lineThrough(a, b)` (intersectionPoint necesita una
+    recta, no `[a, b]`; corta en el mismo sitio y con el mismo índice). Un
+    cruce que se puede escribir gana a un punto medio o a un vértice sin
+    nombre en el mismo sitio; un punto o una esquina, a él. La herramienta
+    Restringir sigue ofreciendo solo los cruces de las entradas de una
+    booleana.
   - **Alt** mientras se dibuja lo evita (suspende el imán), y Ctrl+Z quita lo
     dibujado y lo creado de una vez. La barra de estado dice qué restricción
     se ha creado.

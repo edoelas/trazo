@@ -137,8 +137,11 @@ huecos ni repetidos. Lo usan:
    gancho `__cross` (la biblioteca se evalúa como texto y no puede importar).
 2. `snap.js`: los cruces del imán, sobre los tramos de **todos** los trazos
    (también los internos de la biblioteca).
-3. `constraints.js` `crossings()`: los cruces que se pueden elegir con la
-   herramienta Restringir, entre las entradas de cada booleana, con su índice.
+3. `constraints.js`: `crossings()`, los cruces que se pueden elegir con la
+   herramienta Restringir (entre las entradas de cada booleana), y
+   `drawCrossings()`, los de todos los lados y circunferencias que se pueden
+   restringir, para dibujar encima (DISENO §4.6). Los dos con `pairCrossings`
+   y su índice.
 
 Queda aparte **path-bool**, que calcula sus propios cortes para partir las
 piezas; es una biblioteca externa y no se puede cambiar por dentro.

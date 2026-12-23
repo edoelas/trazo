@@ -701,7 +701,12 @@ Las funciones nunca se modifican ni se borran por gestos del visor:
   - sobre un lado o una circunferencia (marca en rombo) se crea un punto con
     nombre y la restricción que lo deja ahí: `keepOnLine(p1, r.sides[2])` o
     `keepOnCircle(p1, k)`. La barra de abajo lo dice y Ctrl+Z lo deshace
-    todo de una vez.
+    todo de una vez;
+  - en el cruce de dos lados o de un lado y una circunferencia se usa el
+    cruce: `intersectionPoint(a, r1.sides[1])`, o con `, 1` el segundo
+    corte con una circunferencia. Si los lados se mueven, lo dibujado sigue
+    al cruce. Un `line(…)` sin nombre lo recibe (`const s1 = line(…)`) y
+    un trazo hecho a mano se escribe con `lineThrough(p1, p2)`.
 
   Alt lo suspende mientras se pulsa (dibuja con números, sin restricciones);
   Mayús+S lo apaga. Tiene prioridad sobre la rejilla.

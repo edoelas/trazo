@@ -8,7 +8,7 @@
 // unido de verdad (si el punto se mueve, lo nuevo lo sigue).
 
 import { apply } from './scene.js';
-import { candidates } from './constraints.js';
+import { candidates, drawCrossings } from './constraints.js';
 import { lineEntity, circleEntity, crossingPoints } from './geom.js';
 
 export const SNAP_KINDS = {
@@ -46,8 +46,11 @@ export function snapTargets(run, { guides = false } = {}) {
     const k = `${Math.round(q.x * 1e4)},${Math.round(q.y * 1e4)}`;
     const prev = seen.get(k);
     if (prev) {
-      // el mismo sitio: gana el que tiene nombre, y el tipo más concreto
+      // el mismo sitio: gana el que tiene nombre, y el tipo más concreto; un
+      // cruce que se puede escribir gana a un vértice que no (el cuadrante de
+      // una circunferencia en el que corta un lado)
       if (!prev.name && nm?.name) Object.assign(prev, nm);
+      else if (!prev.name && !prev.cand && nm?.cand && kind === 'intersection') Object.assign(prev, nm, { kind });
       if (prev.kind === 'vertex' && (kind === 'point' || kind === 'center')) prev.kind = kind;
       return;
     }
@@ -85,7 +88,12 @@ export function snapTargets(run, { guides = false } = {}) {
   // lados de la geometría de construcción (segmentos, rectas, semirrectas)
   if (guides) for (const e of edges) if (e.item.kind === 'guide') segs.push({ a: e.a.doc, b: e.b.doc, itemId: e.item.id, shape: e.shape });
 
-  // 3. puntos medios de los segmentos; entre dos puntos con nombre, como midpoint(a, b)
+  // 3. cortes de lados y circunferencias que se pueden escribir: lo dibujado
+  // encima usa intersectionPoint(e1, e2, i) y sigue al cruce (cand). Antes que los
+  // puntos medios: si caen en el mismo sitio, gana el cruce
+  for (const p of drawCrossings(run, { guides })) add(p.doc, 'intersection', p.item.id, { cand: p });
+
+  // 4. puntos medios de los segmentos; entre dos puntos con nombre, como midpoint(a, b)
   for (const e of edges) {
     if (e.shape !== 'segment') continue;
     const na = nameOf(e.a, run);
@@ -94,7 +102,7 @@ export function snapTargets(run, { guides = false } = {}) {
   }
   for (const s of segs) if (s.shape === 'segment') add({ x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }, 'midpoint', s.itemId);
 
-  // 4. cortes: lado con lado, lado con circunferencia y circunferencia con
+  // 5. el resto de cortes (sin forma de escribirlos): lado con lado, lado con circunferencia y circunferencia con
   // circunferencia (el cálculo común de geom.js, el de intersectionPoint)
   const ents = [...segs.map((s) => ({ ent: lineEntity(s.a, s.b, s.shape), itemId: s.itemId })), ...circles.map((c) => ({ ent: circleEntity(c.c.doc, c.rDoc), itemId: c.item.id }))];
   if (segs.length <= MAX_SEGMENTS) {

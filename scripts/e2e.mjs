@@ -1716,6 +1716,33 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// Dibujar desde el cruce de dos lados: intersectionPoint, y lo dibujado sigue al cruce
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = line([50, 50], [250, 250]);\nconst b = line([50, 250], [250, 50]);\n'));
+  await settle();
+  await page.click('#fit');
+  await page.waitForTimeout(150);
+  await chooseTool('tool-line');
+  for (const [x, y] of [[151, 149], [350, 150]]) {
+    const s = await toScreen(x, y);
+    await page.mouse.click(s.x, s.y);
+  }
+  await settle();
+  const c = await code();
+  ok(c.includes('begin(intersectionPoint(a, b));'), `la línea empieza en el cruce con intersectionPoint: ${c.split('\n').slice(3).join(' ')}`);
+  await page.evaluate(() => window.__trazo.editor.setValue(window.__trazo.editor.getValue().replace('[250, 50]', '[250, 150]')));
+  await settle();
+  const first = await page.evaluate(() => {
+    const it = window.__trazo.run.scene.items.filter((i) => i.kind === 'path').at(-1);
+    return it.segs[0].p;
+  });
+  ok(Math.abs(first.x - 550 / 3) < 1e-6 && Math.abs(first.y - 550 / 3) < 1e-6, `al mover un lado, la línea sigue al cruce: ${JSON.stringify(first)}`);
+  await page.keyboard.press('Escape');
+  await page.click('#tool-select');
+}
+
 // Botones de booleanas (Combinar): escriben const uN = op(a, b) con lo seleccionado
 {
   await page.keyboard.press('Escape');

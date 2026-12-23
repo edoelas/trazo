@@ -185,7 +185,7 @@ function callName(callNode, run) {
 }
 
 /** Nombre corto para una figura sin nombre (const r1 = rect(…)). */
-const FIG_PREFIX = { union: 'u', subtract: 'u', intersection: 'u', exclude: 'u', circle: 'k', rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's', guideX: 'g', guideY: 'g' };
+const FIG_PREFIX = { union: 'u', subtract: 'u', intersection: 'u', exclude: 'u', circle: 'k', rect: 'r', rectCenter: 'r', roundRect: 'r', polygon: 'pg', regularPolygon: 'pg', star: 'st', ellipse: 'e', polyline: 'pl', line: 's', lineThrough: 'l', ray: 'l', guideX: 'g', guideY: 'g' };
 /** Guías: rectas de construcción cuyos dos puntos calcula la biblioteca (la recta se usa entera). */
 const GUIDE_FNS = new Set(['guideX', 'guideY']);
 
@@ -265,7 +265,7 @@ export function candidates(run, { guides = false } = {}) {
     if (item.kind === 'guide') {
       // construcción: sus tiradores de punto; lineThrough y ray, también el lado
       points.push(...hp);
-      if (hc && LINE_FNS[hc.fn] && hp.length >= 2) edge(item, hp[0], hp[1], LINE_FNS[hc.fn], callName(callNode, run));
+      if (hc && LINE_FNS[hc.fn] && hp.length >= 2 && edge(item, hp[0], hp[1], LINE_FNS[hc.fn], callName(callNode, run)) && !edges[edges.length - 1].entity) edges[edges.length - 1].call = callNode;
       continue;
     }
     if (item.kind !== 'path') continue;
@@ -305,6 +305,7 @@ export function candidates(run, { guides = false } = {}) {
     sides.forEach((s, i) => {
       if (!s.curve) edge(item, P[s.a], P[s.b], 'segment', entity, item.lib && !LINE_FNS[hc.fn] ? callNode : null, item.lib ? i : null);
     });
+    if (hc && LINE_FNS[hc.fn] && !entity && edges.length && edges[edges.length - 1].item === item) edges[edges.length - 1].call = callNode;
   }
   points.push(...crossings(run, points, edges, circles));
   run[key] = { points, edges, circles };
@@ -334,22 +335,48 @@ function crossings(run, points, edges, circles) {
     const ids = new Set(items.map((it) => it.id));
     const es = edges.filter((e) => ids.has(e.item.id));
     const cs = circles.filter((c) => ids.has(c.item.id));
-    const ents = [...es.map((e) => ({ e, item: e.item })), ...cs.map((c) => ({ c, item: c.item }))];
-    for (let m = 0; m < ents.length; m++) {
-      for (let n = m + 1; n < ents.length; n++) {
-        const A = ents[m];
-        const B = ents[n];
-        if (A.item.id === B.item.id || !sameMatrix(A.item.matrix, B.item.matrix)) continue;
-        const e1 = A.e || A.c;
-        const e2 = B.e || B.c;
-        const ent = (x) => (x.e ? lineEntity(x.e.a, x.e.b, x.e.shape) : circleEntity(x.c.c, x.c.r));
-        const qs = curveCrossings(ent(A), ent(B));
-        // entre dos lados no hay índice; si se tocan, el segundo cae donde el primero y no se repite
-        qs.forEach((q, i) => q && add(e1, e2, qs.length > 1 ? i : null, q, A.item));
-      }
-    }
+    pairCrossings(es, cs, add, true);
   }
   return out;
+}
+
+/**
+ * Cruce a cruce entre lados (es) y circunferencias (cs) con la misma
+ * transformación, en coordenadas locales: add(e1, e2, i, q, item), con i
+ * contado como intersectionPoint (null entre dos lados). Si se tocan, los dos
+ * cruces caen en el mismo sitio: quien los recibe no repite.
+ */
+function pairCrossings(es, cs, add, apart = false) {
+  const ents = [...es.map((e) => ({ x: e, ent: lineEntity(e.a, e.b, e.shape), item: e.item })), ...cs.map((c) => ({ x: c, ent: circleEntity(c.c, c.r), item: c.item }))];
+  for (let m = 0; m < ents.length; m++) {
+    for (let n = m + 1; n < ents.length; n++) {
+      const A = ents[m];
+      const B = ents[n];
+      if ((apart && A.item.id === B.item.id) || !sameMatrix(A.item.matrix, B.item.matrix)) continue;
+      const qs = curveCrossings(A.ent, B.ent);
+      qs.forEach((q, i) => q && add(A.x, B.x, qs.length > 1 ? i : null, q, A.item));
+    }
+  }
+}
+
+const MAX_DRAW_CROSSINGS = 400; // con más lados y circunferencias no se buscan (sería lento)
+
+/**
+ * Cruces de todos los lados y circunferencias que se pueden restringir, para
+ * dibujar encima (el imán): cada uno se escribe intersectionPoint(e1, e2, i) y
+ * lo dibujado sigue al cruce cuando se mueven sus lados. La herramienta
+ * Restringir solo ofrece los de las entradas de una booleana (crossings).
+ * @returns {object[]} puntos como los de candidates, con src.type 'crossing'
+ */
+export function drawCrossings(run, { guides = false } = {}) {
+  const key = guides ? '__dcrossG' : '__dcross';
+  if (run[key]) return run[key];
+  const out = [];
+  if (!run.scene) return (run[key] = out);
+  const { edges, circles } = candidates(run, { guides });
+  if (edges.length + circles.length > MAX_DRAW_CROSSINGS) return (run[key] = out);
+  pairCrossings(edges, circles, (e1, e2, i, q, item) => out.push({ ...pointDesc(item, q, { type: 'crossing', e1, e2, i }, null), kind: 'intersection' }));
+  return (run[key] = out);
 }
 
 function distToEdge(e, p) {
@@ -814,7 +841,7 @@ class KeepWriter {
     if (s.type === 'geom') return `${this.figure(s.call, s.fn)}.points[${s.index}]`;
     if (s.type === 'crossing') {
       // un cruce de las entradas de una booleana: intersectionPoint(e1, e2, i)
-      const w = (e) => (e.c ? this.circle(e) : this.side(e));
+      const w = (e) => (e.c ? this.circle(e) : this.crossSide(e));
       return `intersectionPoint(${w(s.e1)}, ${w(s.e2)}${s.i != null ? `, ${s.i}` : ''})`;
     }
     if (s.type === 'name') {
@@ -887,6 +914,29 @@ class KeepWriter {
     this.edits.push({ start: node.start, end: node.start, text: `const ${nm} = ` });
     this._need(stmt);
     return nm;
+  }
+  /**
+   * Un lado como argumento de intersectionPoint, que necesita una recta (no
+   * vale [a, b]): su nombre; un line() sin nombre lo recibe (const s1 =
+   * line(…)); si no, lineThrough(a, b), que corta en el mismo sitio y con el
+   * mismo índice (va de a hacia b).
+   */
+  crossSide(e) {
+    const d = !e.guide && e.entity && info(this.run).decls.get(e.entity);
+    if (d) {
+      this._need(d.stmt);
+      return e.entity;
+    }
+    if (!e.guide && e.call) {
+      const fn = e.item.handleCall != null ? this.run.scene.hcalls[e.item.handleCall].fn : 'line';
+      try {
+        return this.figure(e.call, fn);
+      } catch (err) {
+        if (!(err instanceof EditNotPossible)) throw err;
+      }
+    }
+    const t = this.side(e);
+    return t.startsWith('[') ? `lineThrough(${t.slice(1, -1)})` : t;
   }
   side(e) {
     // una guía: su nombre (const g1 = guideX(…))

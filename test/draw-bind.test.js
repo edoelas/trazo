@@ -26,6 +26,15 @@ function draw(code, kind, clicks, { at = code.length, construction = false, guid
   return { code: applyEdits(code, bind.finish(r.code).edits), keeps: bind.keeps };
 }
 
+/** Primer punto del último trazo al ejecutar code (donde empieza lo dibujado). */
+function start(code) {
+  const run = execute(code);
+  expect(run.error).toBeNull();
+  const it = run.scene.items.filter((i) => i.kind === 'path').at(-1);
+  const p = it.segs[0].p;
+  return { x: Math.round(p.x * 1e6) / 1e6, y: Math.round(p.y * 1e6) / 1e6 };
+}
+
 describe('dibujar sobre la geometría', () => {
   it('una línea que empieza en la esquina de un rect usa r1.points[i] y le da nombre', () => {
     const { code } = draw('const p = point(0, 0);\nrect(p, 100, 50);\n', 'line', [
@@ -110,6 +119,59 @@ describe('dibujar sobre la geometría', () => {
     ], { guides: true });
     expect(code).toContain('begin(intersectionPoint(r1.sides[1], r2.sides[0]));\nlineTo([200, 200]);');
     expect(execute(code).error).toBeNull();
+  });
+
+  it('en el cruce de dos lados con nombre, usa intersectionPoint y sigue al cruce', () => {
+    const { code } = draw('const a = line([0, 0], [100, 100]);\nconst b = line([0, 100], [100, 0]);\n', 'line', [
+      [50, 51],
+      [200, 200],
+    ]);
+    expect(code).toBe('const a = line([0, 0], [100, 100]);\nconst b = line([0, 100], [100, 0]);\nbegin(intersectionPoint(a, b));\nlineTo([200, 200]);\nend();\n');
+    // si se mueve un lado, la línea empieza en el cruce nuevo
+    expect(start(code.replace('[100, 0]', '[100, 50]'))).toEqual({ x: 66.666667, y: 66.666667 });
+  });
+
+  it('dos line() sin nombre lo reciben (const s1 = line(…))', () => {
+    const { code } = draw('line([0, 0], [100, 100]);\nline([0, 100], [100, 0]);\n', 'line', [
+      [50, 49],
+      [200, 200],
+    ]);
+    expect(code).toContain('const s1 = line([0, 0], [100, 100]);\nconst s2 = line([0, 100], [100, 0]);\nbegin(intersectionPoint(s1, s2));');
+    expect(start(code)).toEqual({ x: 50, y: 50 });
+  });
+
+  it('lado de una figura y circunferencia: el índice es el del corte elegido', () => {
+    const base = 'const c = point(100, 30);\nconst r1 = rect([0, 0], 100, 60);\nconst k = circle(c, 20);\n';
+    const { code } = draw(base, 'line', [
+      [101, 50],
+      [200, 200],
+    ]);
+    expect(code).toContain('begin(intersectionPoint(r1.sides[1], k, 1));');
+    expect(start(code)).toEqual({ x: 100, y: 50 });
+    // con un radio mayor, sigue siendo el corte de abajo
+    expect(start(code.replace('circle(c, 20)', 'circle(c, 30)'))).toEqual({ x: 100, y: 60 });
+    const { code: top } = draw(base, 'line', [
+      [100, 10],
+      [200, 200],
+    ]);
+    expect(top).toContain('begin(intersectionPoint(r1.sides[1], k, 0));');
+  });
+
+  it('un trazo a mano se escribe con lineThrough (intersectionPoint no admite [a, b])', () => {
+    const { code } = draw('begin([0, 0]);\nlineTo([100, 100]);\nend();\nbegin([0, 100]);\nlineTo([100, 0]);\nend();\n', 'line', [
+      [50, 50],
+      [200, 200],
+    ]);
+    expect(code).toMatch(/begin\(intersectionPoint\(lineThrough\(p\d, p\d\), lineThrough\(p\d, p\d\)\)\);/);
+    expect(start(code)).toEqual({ x: 50, y: 50 });
+  });
+
+  it('con Alt, en un cruce, escribe los números', () => {
+    const { code } = draw('const a = line([0, 0], [100, 100]);\nconst b = line([0, 100], [100, 0]);\n', 'line', [
+      [50, 50, true],
+      [200, 200],
+    ]);
+    expect(code).toContain('begin([50, 50]);');
   });
 
   it('en Construcción, el punto del lado se reutiliza en los segmentos', () => {
