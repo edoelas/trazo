@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import { freePointKey, freePointCall, figurePointKey, constraintKey } from '../src/core/solver.js';
 import { refKeys } from '../src/core/kinds.js';
@@ -10,7 +10,7 @@ import { applyEdits } from '../src/core/edits.js';
 
 function exec(code, pin = []) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code), pin });
   return { ...res, error: userError(res.error, ins.lib), ins };
 }
 /** Posición final del punto creado en la línea `line` (1 = primera). */

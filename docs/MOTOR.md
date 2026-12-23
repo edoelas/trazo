@@ -82,11 +82,13 @@ por restricción).
 ## 4. Resolver (`runSketch`, `figureUnknowns`, `solveSketch`)
 
 1. Se ejecuta una vez y se recogen las restricciones.
-2. **Derivadas por re-ejecución** (`figureUnknowns`): para cada número escrito
-   y cada punto libre del que dependen los puntos usados, se ejecuta el
-   dibujo entero con ese valor un poco cambiado y se mide cuánto se mueve
-   cada punto. Resultado: un modelo **lineal** de cada punto de figura o
-   calculado (`depends`). Como mucho 40 entradas (`FIGURE_INPUT_LIMIT`).
+2. **Derivadas** (`dualUnknowns`, §10.1): las reglas eligen las entradas
+   (cada número escrito y cada punto libre del que dependen los puntos
+   usados; como mucho 40, `FIGURE_INPUT_LIMIT`) y una ejecución con números
+   duales da cuánto mueve cada una a cada punto. Si no puede (una pieza de
+   booleana, o la ejecución dual falla), `figureUnknowns` lo mide como antes:
+   el dibujo entero con cada valor un poco cambiado. Resultado: un modelo
+   **lineal** de cada punto de figura o calculado (`depends`).
 3. **`solveSketch`** (`solver.js`):
    - incógnitas: las coordenadas de los puntos libres y, en un segundo
      intento, los números escritos (`solvePreferringPoints`: primero se
@@ -168,21 +170,23 @@ tocan) y daba los dos cortes de dos circunferencias en el otro orden.
 ## 8. Coste medido
 
 `runSketch` devuelve en `sketch.runs` cuántas veces ejecutó el dibujo entero
-(la primera, las pasadas y las re-ejecuciones para medir derivadas) y en
+(la primera, las pasadas y, si hizo falta, las re-ejecuciones para medir
+derivadas), en `sketch.dualRuns` cuántas con números duales y en
 `sketch.passes` cuántas pasadas hizo. `test/coste.test.js` guarda los dos
 números de cada programa del corpus y de cada ejemplo con restricciones en
 `test/corpus/__snapshots__/coste.json`, y falla si cambian: un cambio que los
 sube (o los baja) se ve en el commit. `npm run coste` escribe además la tabla
 con los tiempos (mediana de 7 resoluciones).
 
-Con el corpus de diciembre de 2026 (24 programas, 90 ejecuciones, 54 pasadas,
-24 ms en total):
+Con el corpus de diciembre de 2026 (24 programas, 54 pasadas):
 
-- La mayoría cuesta 2 ejecuciones y 2 pasadas, de 0,1 a 0,5 ms.
-- Los que mueven medidas de figuras o puntos calculados por la biblioteca
-  cuestan de 5 a 11 ejecuciones (`punto-calculado`: 11; `tangentes-concentricas`:
-  9; `rectangulo-acotado`, `constante-medida`: 7), casi todas para medir
+- Antes de las duales: 90 ejecuciones, 24 ms en total. Los que mueven medidas
+  de figuras o puntos calculados costaban de 5 a 11 ejecuciones
+  (`punto-calculado`: 11; `tangentes-concentricas`: 9), casi todas para medir
   derivadas re-ejecutando (P2).
+- Con las duales: 72 (54 normales y 18 duales). Esos programas cuestan 3
+  normales y 2 duales; los casos no lineales, la mitad de tiempo (§10.1).
+- La mayoría cuesta 2 ejecuciones y 2 pasadas, de 0,1 a 0,5 ms.
 - El más lento es `cotas/angulo-en-el-hueco` (5 ms con 2 ejecuciones): lo caro
   ahí es la ejecución, no el resolver.
 
@@ -213,7 +217,9 @@ dependencia, el motor resuelve creyendo quieto algo que se mueve, y solo la
 comprobación posterior lo marca como «no se cumple», sin decir por qué. Cada
 función nueva ha añadido otra regla.
 
-**P2. Las derivadas por re-ejecución son aproximadas y caras.** Una ejecución
+**P2. Las derivadas por re-ejecución son aproximadas y caras** (resuelto en
+parte con las duales, §10.1: exactas y una ejecución por pasada; las
+discontinuidades siguen igual y las pasadas no bajan). Una ejecución
 entera por número y dos por punto libre, en cada pasada, y al arrastrar en
 cada movimiento del ratón. El modelo es lineal: lo no lineal (cruces con
 circunferencias, giros) necesita varias pasadas. Las discontinuidades (un
@@ -255,7 +261,11 @@ delante, «números duales»).
   `abs` usan el valor sin derivada. Es un cambio grande en `instrument.js` y
   en la biblioteca.
 
-### 10.1 El prototipo (rama `prototipo/derivadas`, diciembre de 2026)
+### 10.1 Las duales (prototipo en la rama `prototipo/derivadas`; en uso desde diciembre de 2026)
+
+En uso, con las entradas que eligen las reglas de ahora. La app compila el
+programa dual (`compileDual`, solo si hay `keep…` o `measure…`) y lo manda
+al Worker: en el de blob va envuelto como una segunda función, sin eval.
 
 Cómo está hecho:
 
@@ -305,7 +315,7 @@ Lo medido:
   (`dash`, `maxLines`, `padding`); puede haber más en código que no
   recorren los ejemplos.
 
-Lo que falta para usarlo de verdad (no está en el prototipo):
+Lo que falta:
 
 1. **Elegir las entradas con las duales**, no con las reglas: sembrar todos
    los puntos libres y los números que el motor puede mover, y ver de cuáles
@@ -315,8 +325,7 @@ Lo que falta para usarlo de verdad (no está en el prototipo):
    (DISENO §4.3).
 2. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
    `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
-3. El Worker de blob (hoy solo en modo eval) y la ejecución dual en la app.
-4. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+3. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
 
 ## 11. Plan
 
@@ -326,11 +335,10 @@ Lo que falta para usarlo de verdad (no está en el prototipo):
    imán y la herramienta Restringir, con el mismo índice y las mismas
    tolerancias. Después, el imán puede reutilizar los cruces de todo el
    dibujo (`intersectionPoint` con lados con nombre).
-3. **Prototipo de derivadas exactas** (hecho, en la rama
-   `prototipo/derivadas`: §10.1). Derivadas exactas, la mitad de tiempo en
-   los casos no lineales y las dependencias que no ven las reglas; las
-   pasadas no bajan. Falta decidir si se adopta y cómo se eligen las
-   entradas (§10.1, «Lo que falta»).
+3. **Derivadas exactas con números duales** (hecho y en uso, §10.1), con
+   las entradas de ahora. Derivadas exactas y la mitad de tiempo en los casos
+   no lineales; las pasadas no bajan. Siguiente: elegir las entradas con las
+   duales (§10.1, «Lo que falta»).
 4. **Piezas de booleana con identidad estable**, por ejemplo por la firma de
    su región en vez de por su posición.
 5. Las claves por orden de traza (P5), junto con el punto 3.

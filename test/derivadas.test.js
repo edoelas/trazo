@@ -1,4 +1,4 @@
-// Prototipo de derivadas exactas (docs/MOTOR.md §10, rama prototipo/derivadas).
+// Derivadas exactas con números duales (docs/MOTOR.md §10.1).
 // Compara, en el corpus, los ejemplos y unos casos no lineales, las dos formas
 // de medir cuánto mueve cada entrada a los puntos de las figuras: volviendo a
 // ejecutar el dibujo por cada entrada (lo de ahora) y con una sola ejecución
@@ -58,7 +58,7 @@ function programs() {
 
 function prepare(code) {
   const ins = compile(code);
-  return { ins, rt: { fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ro: { lib: ins.lib.code, userStart: ins.lib.nextId }, dual: compileDual(code) };
+  return { ins, rt: { fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ro: { lib: ins.lib.code, userStart: ins.lib.nextId }, dual: compileDual(code, { always: true }) };
 }
 
 /** Mayor diferencia relativa entre dos mapas clave → depends. */
@@ -88,7 +88,7 @@ function median(f, n = 7) {
   return ms[Math.floor(ms.length / 2)];
 }
 
-describe('prototipo: derivadas exactas con números duales', () => {
+describe('derivadas exactas con números duales', () => {
   const rows = [];
   for (const [name, code] of programs()) {
     let p;
@@ -131,7 +131,7 @@ describe('prototipo: derivadas exactas con números duales', () => {
   });
 });
 
-describe('prototipo: lo que ven los números duales', () => {
+describe('lo que ven los números duales (y las reglas de ahora no)', () => {
   /** Las derivadas del primer punto calculado, con derivada en todos los puntos libres. */
   function dualGrads(code) {
     const p = prepare(code);

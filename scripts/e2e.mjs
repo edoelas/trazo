@@ -1743,6 +1743,16 @@ await page.waitForTimeout(100);
   await page.click('#tool-select');
 }
 
+// Derivadas exactas: la app resuelve con números duales (docs/MOTOR.md §10.1)
+{
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__trazo.select(null));
+  await page.evaluate(() => window.__trazo.editor.setValue('size(400, 300);\nconst a = point(50, 50), b = point(250, 50);\nconst m = midpoint(a, b);\nkeepDistance(m, a, 60);\nline(a, b);\n'));
+  await settle();
+  const sk = await page.evaluate(() => window.__trazo.run.sketch);
+  ok(sk && sk.dualRuns > 0 && sk.dualFallbacks === 0 && sk.constraints.every((k) => k.ok), `el motor usa las derivadas con números duales: ${JSON.stringify(sk && { dualRuns: sk.dualRuns, dualFallbacks: sk.dualFallbacks, runs: sk.runs })}`);
+}
+
 // Botones de booleanas (Combinar): escriben const uN = op(a, b) con lo seleccionado
 {
   await page.keyboard.press('Escape');

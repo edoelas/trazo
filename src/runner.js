@@ -10,7 +10,7 @@
 // permite crear Workers desde blob:.
 
 import { SketchSyntaxError } from './core/instrument.js';
-import { compile, userError } from './core/program.js';
+import { compile, compileDual, userError } from './core/program.js';
 import { buildScene } from './core/scene.js';
 import { attachHandles } from './core/handles.js';
 import { attachPrintDims, PRINT_DIM_FACE } from './core/printdims.js';
@@ -61,6 +61,8 @@ export class Runner {
       this._finish({ version: req.version, code: req.code, syntaxError: true, error: err });
       return;
     }
+    // el programa para las derivadas exactas (solo si hay restricciones)
+    ins.dual = compileDual(req.code);
     this._execute(req, ins);
   }
 
@@ -158,7 +160,7 @@ export class Runner {
 
     try {
       if (this.mode === 'blob') {
-        url = URL.createObjectURL(new Blob([blobWorkerSource(NAMES, ins.code, ins.lib.code, ins.lib.nextId)], { type: 'text/javascript' }));
+        url = URL.createObjectURL(new Blob([blobWorkerSource(NAMES, ins.code, ins.lib.code, ins.lib.nextId, ins.dual)], { type: 'text/javascript' }));
         worker = new Worker(url);
       } else {
         if (!this.evalWorker) this.evalWorker = new EvalWorker();
@@ -180,7 +182,7 @@ export class Runner {
       return id == null ? null : String(id);
     }).filter((p) => p != null);
     const sk = { pointVars: ins.pointVars, numArgs: ins.numArgs, pin };
-    if (this.mode === 'eval') worker.postMessage({ id, code: ins.code, lib: ins.lib.code, userStart: ins.lib.nextId, fonts, ...sk });
+    if (this.mode === 'eval') worker.postMessage({ id, code: ins.code, lib: ins.lib.code, userStart: ins.lib.nextId, fonts, ...sk, ...(ins.dual ? { dual: ins.dual } : {}) });
     else worker.postMessage({ fonts, ...sk });
   }
 

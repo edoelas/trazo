@@ -258,10 +258,15 @@ ver §10).
   caso aparte en el motor. Un radio calculado sigue siendo un número fijo.
 - [Vigente] **Un número compartido lo avisa**: si llega a varias figuras (un
   bucle, varias llamadas), su marca en el editor dice cuántas cambian.
-- [Vigente] Cuánto mueve cada número a cada punto de la figura se mide
-  cambiándolo un poco y volviendo a ejecutar el dibujo. El motor resuelve con
-  esa aproximación y se repite mientras los números se sigan moviendo (hasta 8
-  pasadas), porque los puntos no siempre se mueven en línea recta con ellos.
+- [Vigente] Cuánto mueve cada número a cada punto de la figura sale exacto
+  de una ejecución con números duales: las cuentas del usuario y de la
+  biblioteca llevan sus derivadas (docs/MOTOR.md §10.1). Si esa ejecución no
+  puede (una pieza de booleana), se mide cambiándolo un poco y volviendo a
+  ejecutar el dibujo. El motor resuelve con ese modelo lineal y se repite
+  mientras los números se sigan moviendo (hasta 8 pasadas), porque los puntos
+  no siempre se mueven en línea recta con ellos. Descartado por ahora: elegir
+  con las duales qué números y puntos mueve el motor (hoy lo deciden las
+  reglas de §4.3); se revisará aparte.
 - [Vigente] **El motor prefiere mover puntos**: las medidas de las figuras solo
   cambian si con los puntos no basta, y entonces se parte de lo que ya
   consiguieron los puntos, para que solo cambie lo que hace falta.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile } from '../src/core/program.js';
+import { compile, compileDual } from '../src/core/program.js';
 import { createRuntime } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { blobWorkerSource, classic, scoped, RUNTIME_CLASSIC, BOOLEAN_CLASSIC } from '../src/worker-source.js';
@@ -7,7 +7,7 @@ import { blobWorkerSource, classic, scoped, RUNTIME_CLASSIC, BOOLEAN_CLASSIC } f
 /** Monta el Worker de blob como en el navegador y le pasa un mensaje. */
 function runInBlobWorker(code) {
   const ins = compile(code);
-  const src = blobWorkerSource(createRuntime().names, ins.code, ins.lib.code, ins.lib.nextId);
+  const src = blobWorkerSource(createRuntime().names, ins.code, ins.lib.code, ins.lib.nextId, compileDual(code));
   let out = null;
   // un Worker clásico: onmessage y postMessage son globales suyos
   const onmessage = new Function('postMessage', `let onmessage;\n${src}\nreturn onmessage;`)((r) => (out = r));
@@ -29,6 +29,18 @@ describe('Worker de blob', () => {
     expect(res.logs.map((l) => l.text)).toContain('4');
     expect(res.sketch.constraints.every((c) => c.ok)).toBe(true);
     expect(res.trace.length).toBeGreaterThan(5);
+  });
+
+  it('las derivadas exactas: el programa dual va envuelto como segunda función', () => {
+    const res = runInBlobWorker('const a = point(0, 0), b = point(100, 0);\nconst m = midpoint(a, b);\nkeepDistance(m, a, 10);\nline(a, b);');
+    expect(res.error).toBeNull();
+    expect(res.sketch.dualRuns).toBeGreaterThan(0);
+    expect(res.sketch.dualFallbacks).toBe(0);
+    expect(res.sketch.constraints.every((c) => c.ok)).toBe(true);
+    // sin restricciones no va
+    const plain = compile('rect([0, 0], 10, 10);');
+    expect(compileDual('rect([0, 0], 10, 10);')).toBeNull();
+    expect(blobWorkerSource(createRuntime().names, plain.code, plain.lib.code, plain.lib.nextId, null)).not.toContain('__add(');
   });
 
   it('las booleanas: path-bool y boolean.js van en su propio ámbito, solo si el código las usa', () => {

@@ -1,11 +1,13 @@
 {
   "total": {
-    "ejecuciones": 90,
+    "ejecuciones": 54,
+    "duales": 18,
     "pasadas": 54
   },
   "programas": {
     "construccion/figuras-de-apoyo": {
-      "ejecuciones": 7,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "cotas/angulo-en-el-hueco": {
@@ -25,7 +27,8 @@
       "pasadas": 2
     },
     "cotas/lineales-y-angulo": {
-      "ejecuciones": 7,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "ejemplos/plano": {
@@ -33,7 +36,8 @@
       "pasadas": 2
     },
     "ejemplos/restricciones": {
-      "ejecuciones": 5,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/coincidentes": {
@@ -41,7 +45,8 @@
       "pasadas": 2
     },
     "restricciones/constante-medida": {
-      "ejecuciones": 7,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/corte-que-desaparece": {
@@ -57,7 +62,8 @@
       "pasadas": 2
     },
     "restricciones/medida-de-figura": {
-      "ejecuciones": 5,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/medida-de-referencia": {
@@ -69,7 +75,8 @@
       "pasadas": 2
     },
     "restricciones/punto-calculado": {
-      "ejecuciones": 11,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/punto-calculado-a-mano": {
@@ -85,15 +92,18 @@
       "pasadas": 2
     },
     "restricciones/rectangulo-acotado": {
-      "ejecuciones": 7,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/sobre-linea-y-circulo": {
-      "ejecuciones": 5,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/tangentes-concentricas": {
-      "ejecuciones": 9,
+      "ejecuciones": 3,
+      "duales": 2,
       "pasadas": 3
     },
     "restricciones/triangulo": {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
@@ -12,7 +12,7 @@ const SETTINGS = { margin: 20, dimScale: 100, scale: 2 };
 
 function exec(code, margin = 20, factor = 1) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   const error = userError(res.error, ins.lib);
   const scene = error ? null : buildScene(res.trace, { lib: ins.lib.ids, margin });
   const run = { ...ins, code, error, scene, trace: res.trace, hcalls: res.hcalls, sketch: res.sketch };

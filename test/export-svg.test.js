@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
-import { compile } from '../src/core/program.js';
+import { compile, compileDual } from '../src/core/program.js';
 import { attachHandles } from '../src/core/handles.js';
 import { buildScene } from '../src/core/scene.js';
 import { attachPrintDims, PRINT_DIM_FACE } from '../src/core/printdims.js';
@@ -14,7 +14,7 @@ registerOutlines(PRINT_DIM_FACE, INTER);
 
 function run(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   if (res.error) throw new Error(res.error.message);
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids, margin: 20 }), res.hcalls);
   const r = { ...ins, code, trace: res.trace, scene, hcalls: res.hcalls, sketch: res.sketch };

@@ -17,7 +17,7 @@
 //   // espera: incumplida              alguna restricción no se cumple a propósito
 
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene, contentBounds } from '../src/core/scene.js';
@@ -58,7 +58,7 @@ function execute(code) {
     // como la aplicación: un error de sintaxis no llega a ejecutarse
     return { error: { message: e.message }, logs: [] };
   }
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   const error = userError(res.error, ins.lib);
   if (error || !res.trace) return { error, logs: res.logs };
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids, margin: MARGIN }), res.hcalls);

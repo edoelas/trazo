@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
@@ -7,7 +7,7 @@ import { previewInfo, outsideCount } from '../src/core/preview.js';
 
 function scene(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   expect(userError(res.error, ins.lib)).toBeNull();
   return buildScene(res.trace, { lib: ins.lib.ids, margin: 20 });
 }

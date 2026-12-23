@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { EXAMPLES } from '../src/examples.js';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
@@ -9,7 +9,7 @@ describe('ejemplos', () => {
   for (const ex of EXAMPLES) {
     it(`«${ex.title}» se ejecuta sin errores`, () => {
       const ins = compile(ex.code);
-      const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+      const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(ex.code) });
       expect(userError(res.error, ins.lib)).toBeNull();
       expect(buildScene(res.trace, { lib: ins.lib.ids }).items.length).toBeGreaterThan(5);
       // sin avisos en la consola y, si es un boceto, con todas las restricciones cumplidas

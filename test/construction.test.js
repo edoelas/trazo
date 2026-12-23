@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
@@ -12,7 +12,7 @@ import { constructionEdits, applyEdits } from '../src/core/edits.js';
 
 function exec(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   const error = userError(res.error, ins.lib);
   const scene = res.error ? null : attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls);
   return { ...ins, code, trace: res.trace, error, scene, hcalls: res.hcalls, scopes: res.scopes, sketch: res.sketch };

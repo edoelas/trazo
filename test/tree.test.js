@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile } from '../src/core/program.js';
+import { compile, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import { buildScene } from '../src/core/scene.js';
 import { buildTree, pathTo, itemParts, constraintGroup, filterTree } from '../src/core/tree.js';
@@ -9,7 +9,7 @@ import FONTS from '../src/fonts/metrics.json';
 
 function tree(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   if (res.error) throw new Error(res.error.message);
   const scene = attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls);
   const run = { ...ins, code, trace: res.trace, scene, scopes: res.scopes, sketch: res.sketch, hcalls: res.hcalls };

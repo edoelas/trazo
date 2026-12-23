@@ -9,7 +9,7 @@
 // boceto estable, las restricciones cumplidas) y se mide cuánto salta cada
 // punto: con pasos cortos, un salto grande es que el motor ha cambiado de
 // solución (el dibujo «se da la vuelta»), que es el fallo típico.
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene, apply } from '../src/core/scene.js';
@@ -27,7 +27,7 @@ export function execute(code, pin = []) {
   } catch (e) {
     return { code, error: { message: e.message }, logs: [] };
   }
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs, pin }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs, pin }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code), pin });
   const error = userError(res.error, ins.lib);
   const scene = res.trace && !error ? attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls) : null;
   return { ...ins, code, trace: res.trace, logs: res.logs, error, scene, hcalls: res.hcalls, sketch: res.sketch, pointVars: ins.pointVars };

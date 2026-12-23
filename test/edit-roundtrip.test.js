@@ -16,7 +16,7 @@
 // Los fallos se reúnen en una lista con el dibujo, el objeto y la edición,
 // para ver de una vez todo lo que falla.
 import { describe, it, expect } from 'vitest';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene, contentBounds, apply } from '../src/core/scene.js';
@@ -28,7 +28,7 @@ import { geometryParams } from '../src/core/params.js';
 
 function exec(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, pin: [] });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code), pin: [] });
   const error = userError(res.error, ins.lib);
   const scene = res.trace && !error ? attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls) : null;
   return { ...ins, code, trace: res.trace, error, scene, hcalls: res.hcalls, sketch: res.sketch, pointVars: ins.pointVars };

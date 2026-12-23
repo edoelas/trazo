@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { drawCode, shapePreview } from '../src/ui/draw-code.js';
-import { compile, userError } from '../src/core/program.js';
+import { compile, userError, compileDual } from '../src/core/program.js';
 import { runSketch } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { buildScene } from '../src/core/scene.js';
 
 function execute(code) {
   const ins = compile(code);
-  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
+  const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(code) });
   return { error: userError(res.error, ins.lib), items: res.error ? [] : buildScene(res.trace, { lib: ins.lib.ids }).items };
 }
 

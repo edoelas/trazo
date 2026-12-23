@@ -1422,7 +1422,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     },
   };
 
-  const scope = { ...hooks, ...DUAL_OPS, ...api, console, Math: dual ? dualMath(rng) : Object.assign(Object.create(Math), { random: () => rng() }), ...(dual ? { Number: DUAL_NUMBER } : {}) };
+  const scope = { ...hooks, ...DUAL_OPS, ...api, console, Math: dual ? dualMath(rng) : Object.assign(Object.create(Math), { random: () => rng() }), Number: dual ? DUAL_NUMBER : Number };
   const names = Object.keys(scope);
 
   /**
@@ -1536,7 +1536,7 @@ function unknownsResult(vars, depends, values) {
 }
 
 /**
- * Prototipo (docs/MOTOR.md §10): lo mismo que figureUnknowns, con las mismas
+ * Derivadas exactas (docs/MOTOR.md §10.1): lo mismo que figureUnknowns, con las mismas
  * entradas, pero las derivadas salen exactas de una sola ejecución con
  * números duales (dualRun) en vez de una por entrada. null si no se puede
  * (la ejecución dual falla, o un punto sale de una booleana, que no lleva
@@ -1612,7 +1612,8 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     runs++;
     return createRuntime({ ...rtOpts, overrides: { ...overrides, ...extra.overrides }, numbers: { ...numbers, ...extra.numbers } }).run(code, runOpts);
   };
-  // prototipo de derivadas exactas: runOpts.dual = compileDual(código)
+  // derivadas exactas (docs/MOTOR.md §10.1): runOpts.dual = compileDual(código),
+  // o { code: función } con el programa dual ya envuelto (Worker de blob)
   let dualRuns = 0;
   let dualFallbacks = 0;
   const dualRun = runOpts.dual

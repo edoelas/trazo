@@ -26,15 +26,19 @@ function stdLib() {
 }
 
 let stdDual = null;
+// sin restricciones ni cotas no hay nada que derivar
+const USES_CONSTRAINTS = /\b(keep|measure)[A-Z]/;
 
 /**
- * Prototipo de derivadas exactas (docs/MOTOR.md §10): el programa con las
+ * Derivadas exactas (docs/MOTOR.md §10.1): el programa con las
  * cuentas convertidas en llamadas, para ejecutarlo con números duales. Los
  * identificadores son los mismos que los de compile(), así que la traza, las
  * claves y las restricciones coinciden. { code, lib } (lib: el texto de la
- * biblioteca), o null si no se puede instrumentar.
+ * biblioteca), o null si no se puede instrumentar o no hay restricciones (con
+ * always, aunque no las haya).
  */
-export function compileDual(code) {
+export function compileDual(code, { always = false } = {}) {
+  if (!always && !USES_CONSTRAINTS.test(code)) return null;
   try {
     if (!stdDual) {
       const ins = instrument(STD_SOURCE, { lib: true, dual: true });

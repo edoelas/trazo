@@ -48,14 +48,18 @@ export const RUNTIME_CLASSIC = WORKER_MODULES.map(([, src]) => classic(src)).joi
 export const BOOLEAN_CLASSIC = [scoped(pathBoolSource, ['PathBoolean', 'PathBooleanOperation', 'FillRule']), scoped(booleanSource, ['booleanOp'])].join('\n');
 const USES_BOOLEANS = /\b(union|subtract|intersection|exclude)\b/;
 
-/** Código completo del Worker: el núcleo, el código del usuario envuelto y el mensaje de vuelta. */
-export function blobWorkerSource(names, code, lib, userStart) {
+/**
+ * Código completo del Worker: el núcleo, el código del usuario envuelto y el
+ * mensaje de vuelta. dual: el programa para las derivadas exactas
+ * (compileDual), que va envuelto como una segunda función (aquí no hay eval).
+ */
+export function blobWorkerSource(names, code, lib, userStart, dual = null) {
   const core = USES_BOOLEANS.test(code) || USES_BOOLEANS.test(lib) ? `${RUNTIME_CLASSIC}\n${BOOLEAN_CLASSIC}` : RUNTIME_CLASSIC;
   const pre = `${core}\nonmessage = (__ev) => {\nconst __res = runSketch({ fonts: __ev.data.fonts, pointVars: __ev.data.pointVars, numArgs: __ev.data.numArgs }, \n`;
   const lineOffset = pre.split('\n').length - 1 + libLines(lib);
   return (
     pre +
     wrapperSource(names, code, lib) +
-    `, { lineOffset: ${lineOffset}, userStart: ${userStart}, pin: __ev.data.pin });\npostMessage(__res);\n};\n//# sourceURL=trazo-sketch.js\n`
+    `, { lineOffset: ${lineOffset}, userStart: ${userStart}, pin: __ev.data.pin${dual ? `, dual: { code: ${wrapperSource(names, dual.code, dual.lib)} }` : ''} });\npostMessage(__res);\n};\n//# sourceURL=trazo-sketch.js\n`
   );
 }

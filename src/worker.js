@@ -3,7 +3,7 @@
 import { runSketch } from './core/runtime.js';
 
 self.onmessage = (ev) => {
-  const { id, code, lib, userStart, fonts, pointVars, numArgs, pin } = ev.data;
-  const result = runSketch({ fonts, pointVars, numArgs }, code, { lib, userStart, pin });
+  const { id, code, lib, userStart, fonts, pointVars, numArgs, pin, dual } = ev.data;
+  const result = runSketch({ fonts, pointVars, numArgs }, code, { lib, userStart, pin, ...(dual ? { dual } : {}) });
   self.postMessage({ id, ...result });
 };
