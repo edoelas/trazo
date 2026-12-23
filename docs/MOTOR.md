@@ -85,9 +85,10 @@ por restricción).
 2. **Dependencias y derivadas** (`dualUnknowns`, §10.1): una ejecución con
    números duales en la que llevan derivada todos los puntos libres y todos
    los números que el motor puede cambiar; cada punto usado depende de los
-   que aparecen en sus derivadas, sin límite de entradas. Si no puede (una
-   pieza de booleana, o la ejecución dual falla), `figureUnknowns` lo hace
-   como antes: las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
+   que aparecen en sus derivadas, sin límite de entradas. Si no puede (la
+   forma de una pieza de booleana cambia al mover un poco sus entradas, o la
+   ejecución dual falla), `figureUnknowns` lo hace como antes (con él, los
+   vértices de las piezas son fijos): las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
    mucho 40 entradas (`FIGURE_INPUT_LIMIT`) y se ejecuta el dibujo entero con
    cada una un poco cambiada. Resultado: un modelo
    **lineal** de cada punto de figura o calculado (`depends`).
@@ -223,7 +224,8 @@ distancias, 32 ms y 2 pasadas, todas cumplidas.
 
 **P1. Las dependencias se averiguan con reglas sueltas, una por caso**
 (resuelto con las duales, §10.1; las reglas quedan para cuando no se puede
-derivar: las booleanas). Es el
+derivar: una pieza de booleana que cambia de forma al mover un poco sus
+entradas). Es el
 problema de fondo. `figureDeps` (argumentos de la llamada), `numArgs` con sus
 cadenas de parámetros, las constantes A2, los puntos B2, `calcDeps` y el
 bloqueo de `point(a.x + 10, 0)` son reglas distintas, y cada una tiene huecos
@@ -296,8 +298,14 @@ Cómo está hecho:
   `figure()`, `cPoint` y los radios guardan las derivadas (`grad`).
 - Los cruces de `geom.js` no están instrumentados: `dualApply` les mide la
   derivada con diferencias centradas sobre la función (barata), sin volver a
-  ejecutar el dibujo. Las piezas de las booleanas no llevan derivadas
-  (path-bool tampoco está instrumentada): entonces se vuelve a lo de ahora.
+  ejecutar el dibujo. Las booleanas, igual (path-bool tampoco está
+  instrumentada): `dualApply` mueve un poco sus entradas en la dirección de
+  cada entrada del motor (dos centros y dos radios en vez de unos 50
+  números) y compara los vértices de las piezas por su índice. Eso necesita
+  que el orden no cambie al mover tan poco (`startIndex`, sin tramos de
+  longitud cero, §5); si aun así cambia la forma o un vértice salta (un
+  vértice que aparece, una pieza que se parte), `strict` lo rechaza y se
+  vuelve a lo de antes, con los vértices de las piezas fijos en esa pasada.
 - `dualUnknowns` hace lo mismo que `figureUnknowns`, con **las mismas
   entradas** (las que eligen las reglas de ahora), pero con una ejecución
   dual en vez de una por entrada. `runSketch` la usa si recibe
@@ -368,9 +376,7 @@ centradas o el gradiente escrito a mano de esa restricción.
 
 Lo que falta:
 
-1. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
-   `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
-2. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+1. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
 
 ## 11. Plan
 

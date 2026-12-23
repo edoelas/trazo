@@ -517,7 +517,10 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   Van de izquierda a derecha y de arriba abajo, y los vértices de cada
   contorno empiezan por el de más a la izquierda (si empatan, el de más
   arriba): `u.pieces[0].points[0]` sigue siendo el mismo vértice al mover un
-  poco las entradas.
+  poco las entradas. Un vértice de una pieza se puede restringir: el motor mueve las
+  entradas (si al moverlas aparece o desaparece un vértice, el índice pasa a
+  ser otro; restringir las entradas o sus cruces con `intersectionPoint` no
+  tiene ese problema).
 - **Arrastrar el resultado lo mueve entero**: en el visor se mueven lo mismo
   todas sus figuras de entrada (también las de las booleanas que tenga
   dentro), con un solo Ctrl+Z. Si una entrada solo puede ir en horizontal o en

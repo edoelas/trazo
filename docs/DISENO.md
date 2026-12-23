@@ -260,9 +260,11 @@ ver §10).
   bucle, varias llamadas), su marca en el editor dice cuántas cambian.
 - [Vigente] Cuánto mueve cada número a cada punto de la figura sale exacto
   de una ejecución con números duales: las cuentas del usuario y de la
-  biblioteca llevan sus derivadas (docs/MOTOR.md §10.1). Si esa ejecución no
-  puede (una pieza de booleana), se mide cambiándolo un poco y volviendo a
-  ejecutar el dibujo. El motor resuelve con ese modelo lineal y se repite
+  biblioteca llevan sus derivadas (docs/MOTOR.md §10.1); también los
+  vértices de las piezas de una booleana. Si esa ejecución no puede (una
+  pieza que cambia de forma al mover un poco sus entradas), se mide
+  cambiándolo un poco y volviendo a ejecutar el dibujo, y los vértices de las
+  piezas quedan fijos. El motor resuelve con ese modelo lineal y se repite
   mientras los números se sigan moviendo (hasta 8 pasadas), porque los puntos
   no siempre se mueven en línea recta con ellos.
 - [Vigente] **De qué depende cada punto lo dicen las derivadas**, no reglas:

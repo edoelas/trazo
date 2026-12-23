@@ -51,7 +51,7 @@ const RULES = `## Reglas para escribir un dibujo
   números y constantes (\`point(0, alto + 10)\`) queda fijo. Los puntos que calcula
   la biblioteca (\`midpoint\`, \`intersectionPoint\`…) también se restringen: el motor
   mueve aquello de lo que salen. También un \`point(a.x + 10, 0)\` escrito a mano o un punto que
-  devuelve una función tuya: el motor sigue las cuentas y mueve \`a\`. \`measureDistance\` / \`measureAngle\` solo miden. En \`keepAngle\`
+  devuelve una función tuya: el motor sigue las cuentas y mueve \`a\`. Y un vértice de una booleana (\`u.pieces[0].points[2]\`): el motor mueve sus entradas; pero el índice sigue al vértice de más a la izquierda, así que es mejor restringir las entradas o sus cruces (\`intersectionPoint\`). \`measureDistance\` / \`measureAngle\` solo miden. En \`keepAngle\`
   y \`measureAngle\`, el orden de los puntos de cada lado (\`[p, q]\`, de p hacia q)
   elige el sector del cruce que se acota. Las cotas con
   \`{ print: true }\` salen en la imagen, con un tamaño que crece con el dibujo.

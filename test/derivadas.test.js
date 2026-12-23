@@ -46,6 +46,29 @@ const r1 = rect([20, 60], 160, 30);
 const p = intersectionPoint(r1.sides[0], k, 0);
 const o = point(20, 0, { fixed: true });
 keepDistance(p, o, 70);`,
+  // las booleanas: un vértice que es un cruce, uno del arco y uno de una booleana anidada
+  'booleana-cruce': `const p = point(0, 0);
+const r1 = rect(p, 100, 60);
+const c = point(100, 30);
+const k1 = circle(c, 40);
+const u = subtract(r1, k1);
+const o = point(60, 140, { fixed: true });
+keepDistance(u.pieces[0].points[1], o, 100);`,
+  'booleana-arco': `const p = point(0, 0);
+const r1 = rect(p, 100, 60);
+const c = point(100, 30);
+const k1 = circle(c, 40);
+const u = subtract(r1, k1);
+const o = point(60, 140, { fixed: true });
+keepDistance(u.pieces[0].points[2], o, 90);`,
+  'booleana-anidada': `const p = point(0, 0);
+const r1 = rect(p, 100, 60);
+const c = point(100, 30);
+const k1 = circle(c, 40);
+const u = subtract(r1, k1);
+const o = point(60, 140, { fixed: true });
+const v = union(u, circle([0, 0], 20));
+keepDistance(v.pieces[0].points[3], o, 160);`,
 };
 
 function programs() {
@@ -98,7 +121,10 @@ describe('derivadas exactas con números duales', () => {
       continue;
     }
     const cmp = p.dual && compareDerivatives(p.rt, p.ins.code, p.ro, p.dual);
-    if (!cmp || !cmp.rerun || !cmp.rerun.size) continue; // sin puntos de figura que se muevan: no cambia nada
+    // sin puntos de figura que se muevan no cambia nada; los vértices de las
+    // booleanas no se movían antes (no hay con qué comparar), y ahora sí
+    const boolean = name.startsWith('no-lineal/booleana');
+    if (!cmp || !cmp.rerun || (!cmp.rerun.size && !boolean)) continue;
     it(name, () => {
       expect(p.dual, 'se instrumenta en modo dual').toBeTruthy();
       expect(cmp.dual, 'la ejecución dual da derivadas').toBeTruthy();
@@ -109,6 +135,10 @@ describe('derivadas exactas con números duales', () => {
       // nunca peor que ahora: las mismas restricciones cumplidas (o más)
       expect(ok(b)).toBeGreaterThanOrEqual(ok(a));
       expect(b.sketch.dualFallbacks).toBe(0);
+      if (boolean) {
+        expect(ok(a), 'antes, el vértice de la pieza era fijo').toBe(0);
+        expect(ok(b), 'con derivadas se mueve y se cumple').toBe(b.sketch.constraints.length);
+      }
       // en el corpus (casi lineal) las dos formas dan lo mismo
       if (!name.startsWith('no-lineal/')) expect(diff).toBeLessThan(1e-6);
       rows.push({
