@@ -113,3 +113,54 @@ describe('motor: incógnitas numéricas', () => {
     expect(sol.positions.b[0]).toBeGreaterThan(99);
   });
 });
+
+describe('motor: grados de libertad', () => {
+  // o fijo; a y b libres; a a 100 de o y en su horizontal; b suelto
+  const vars = () => [
+    { key: 'o', x: 0, y: 0, fixed: true },
+    { key: 'a', x: 100, y: 0 },
+    { key: 'b', x: 50, y: 50 },
+  ];
+  const eqs = [distance('o', 'a', 100), horizontal('o', 'a')];
+
+  it('dan lo mismo con menos ecuaciones que incógnitas que con más (JJᵀ o JᵀJ)', () => {
+    const few = solveSketch(vars(), eqs); // 2 ecuaciones, 4 incógnitas
+    const many = solveSketch(vars(), [...eqs, ...eqs, ...eqs]); // 6 ecuaciones (repetidas)
+    expect(few.dof).toEqual({ o: 0, a: 0, b: 2 });
+    expect(few.total).toBe(2);
+    expect(many.dof).toEqual(few.dof);
+    expect(many.total).toBe(few.total);
+  });
+
+  it('se cuentan con más de 240 incógnitas si hay pocas ecuaciones', () => {
+    // una cadena en zigzag de 130 puntos: el primero fijo y cada uno a 50 del anterior
+    const N = 130;
+    const chain = Array.from({ length: N }, (_, i) => ({ key: `p${i}`, x: i * 40, y: (i % 2) * 30, fixed: i === 0 }));
+    const links = chain.slice(1).map((v, i) => distance(`p${i}`, v.key, 50));
+    const sol = solveSketch(chain, links); // 258 incógnitas, 129 ecuaciones
+    expect(sol.ok.every(Boolean)).toBe(true);
+    expect(sol.total).toBe(2 * (N - 1) - (N - 1));
+    expect(sol.dof.p1).toBe(1); // gira alrededor de p0
+    expect(sol.dof.p2).toBe(2);
+  });
+
+  it('con muchas incógnitas y muchas ecuaciones no se cuentan', () => {
+    const N = 250;
+    const chain = Array.from({ length: N }, (_, i) => ({ key: `p${i}`, x: i * 40, y: 0, fixed: i === 0 }));
+    const links = chain.slice(1).map((v, i) => distance(`p${i}`, v.key, 40));
+    const sol = solveSketch(chain, links); // 498 incógnitas, 249 ecuaciones
+    expect(sol.total).toBeNull();
+    expect(sol.dof.p1).toBeNull();
+  });
+
+  it('con dof: false resuelve igual y no los cuenta', () => {
+    const start = [...vars(), { key: 'c', x: 40, y: 30 }];
+    const cons = [...eqs, distance('a', 'c', 80)];
+    const with_ = solveSketch(start, cons);
+    const without = solveSketch(start, cons, { dof: false });
+    expect(without.positions).toEqual(with_.positions);
+    expect(without.ok).toEqual(with_.ok);
+    expect(without.dof).toBeNull();
+    expect(without.total).toBeNull();
+  });
+});

@@ -102,9 +102,13 @@ por restricción).
      cerca posible;
    - el punto que se arrastra pesa mil veces más (`PIN_SCALE`): se adaptan los
      demás;
-   - la jacobiana de las ecuaciones se calcula numéricamente;
-   - los **grados de libertad** salen del núcleo de JᵀJ (autovalores, hasta
-     240 incógnitas).
+   - la jacobiana de las ecuaciones se calcula numéricamente (diferencias
+     finitas sobre `kinds.js`; ver §10.1 por qué no con duales);
+   - los **grados de libertad** salen del núcleo de la jacobiana: una base del
+     espacio de filas con autovalores (Jacobi) de la matriz más pequeña, JᵀJ
+     (n×n) o JJᵀ (m×m, mismos valores no nulos), y lo que queda fuera es el
+     núcleo. Se cuentan si las incógnitas o las ecuaciones no pasan de 240, y
+     solo en la llamada que los usa (`solveSketch(…, { dof: false })`).
 4. Se vuelve a ejecutar con lo resuelto (`overrides` para los puntos,
    `numbers` para los números). Como el modelo de los puntos de figura era
    lineal y la geometría no lo es, se repite mientras algo se mueva: hasta 4
@@ -325,17 +329,37 @@ depende de los que aparecen en sus derivadas. Ya no hay bloqueos por punto
 calculado ni límite de 40 entradas. Con 30 rectángulos encadenados por sus
 esquinas, las reglas con el límite no cumplían ninguna restricción (8
 pasadas, inestable); con las duales, todas en 3 pasadas. Con 60, el tiempo
-pasa a estar en el resolver (casi 1 s con 178 incógnitas): la jacobiana
-numérica y los grados de libertad.
+pasaba a estar en el resolver (casi 1 s con 179 incógnitas y 59 ecuaciones).
+Medido por partes: la jacobiana, unos 40 ms; las iteraciones, unos 45 ms; los
+grados de libertad, unos 890 ms (Jacobi sobre JᵀJ, 179×179, y en las dos
+llamadas de `solvePreferringPoints`, aunque la primera se descartaba). Ahora
+se calculan con JJᵀ (59×59) y solo en la llamada que los usa: el dibujo
+entero tarda unos 80 ms, con los mismos grados de libertad en todas las
+llamadas del corpus y los ejemplos.
+
+**La jacobiana de las restricciones no usa duales** (decidido en diciembre de
+2026). Las duales sirven para derivar el código del usuario, que es
+arbitrario. Las ecuaciones de `kinds.js` son pocas fórmulas cerradas que
+escribimos nosotros, y las diferencias finitas bastan:
+- cuestan poco (40 ms de 980 en el caso grande);
+- dan los mismos grados de libertad con el dibujo junto al origen y desplazado
+  50 000 px;
+- funcionan solas con cualquier restricción nueva, mientras que una dual que
+  pasa por un operador sin reescribir pierde la derivada sin avisar;
+- no piden una versión dual de `kinds.js` en los dos Workers.
+
+Si un día fallara la precisión (tangencias casi degeneradas…): diferencias
+centradas o el gradiente escrito a mano de esa restricción.
 
 Lo que falta:
 
 1. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
    `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
 2. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
-3. El resolver con muchas incógnitas: la jacobiana exacta (las duales ya
-   dan las derivadas de los puntos; faltan las de las restricciones) y los
-   grados de libertad sin autovalores de toda la matriz.
+3. La segunda llamada de `solvePreferringPoints` (con medidas) no parte de lo
+   que consiguieron los puntos: los puntos que dependen de ellos (`depends`)
+   conservan su posición de antes de resolver. Con 130 rectángulos empieza con
+   un error de 5·10⁵ y necesita 55 iteraciones (1,5 s).
 
 ## 11. Plan
 

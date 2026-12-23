@@ -106,6 +106,53 @@ function solverEigen(S) {
 }
 
 /**
+ * Base ortonormal del espacio de filas de J (m filas de n): las direcciones en
+ * que moverse cambia alguna ecuación. Lo que queda fuera es el núcleo (los
+ * grados de libertad), y su dimensión es n menos el número de vectores. Se
+ * calcula con la matriz más pequeña: JᵀJ (n×n), cuyos autovectores con valor no
+ * nulo son la base, o JJᵀ (m×m), que tiene los mismos valores no nulos; con un
+ * autovector u de JJᵀ de valor λ, Jᵀu/√λ es un vector de la base. Jacobi cuesta
+ * del orden de su tamaño al cubo, y un dibujo grande suele tener muchas más
+ * incógnitas que ecuaciones.
+ */
+function rowSpaceBasis(J, n) {
+  const m = J.length;
+  const small = m < n;
+  const size = small ? m : n;
+  const S = Array.from({ length: size }, () => new Array(size).fill(0));
+  if (small) {
+    for (let i = 0; i < m; i++) {
+      for (let k = i; k < m; k++) {
+        let s = 0;
+        for (let j = 0; j < n; j++) s += J[i][j] * J[k][j];
+        S[i][k] = s;
+        S[k][i] = s;
+      }
+    }
+  } else {
+    for (const row of J) for (let a = 0; a < n; a++) if (row[a]) for (let b = 0; b < n; b++) S[a][b] += row[a] * row[b];
+  }
+  const { values, vectors } = solverEigen(S);
+  const max = Math.max(1, ...values.map(Math.abs));
+  const basis = [];
+  values.forEach((lambda, c) => {
+    if (Math.abs(lambda) < 1e-9 * max) return;
+    if (!small) {
+      basis.push(vectors.map((row) => row[c]));
+      return;
+    }
+    const v = new Array(n).fill(0);
+    const f = 1 / Math.sqrt(lambda);
+    for (let i = 0; i < m; i++) {
+      const u = vectors[i][c] * f;
+      if (u) for (let j = 0; j < n; j++) v[j] += J[i][j] * u;
+    }
+    basis.push(v);
+  });
+  return basis;
+}
+
+/**
  * Resuelve el dibujo. Las incógnitas son números con nombre: cada punto libre
  * aporta dos (su x y su y, ver pointScalarKey) y `scalars` añade números
  * sueltos. Un punto con `depends` no es una incógnita: se mueve con los números
@@ -118,20 +165,22 @@ function solverEigen(S) {
  * sueltos que mueve), residuals: [número por restricción], ok: [bool], dof:
  * { key: 0 | 1 | 2 } (grados de libertad que le quedan a cada punto),
  * scalarDof: { key: 0 | 1 }, total (grados de libertad del dibujo), converged }.
+ * Con `dof: false` no cuenta los grados de libertad (dof, scalarDof y total
+ * valen null): es lo que más cuesta con muchas incógnitas.
  */
-export function solveSketch(vars, constraints, { pin = [], scalars = [] } = {}) {
-  const sol = solveOnce(vars, constraints, pin, scalars);
+export function solveSketch(vars, constraints, { pin = [], scalars = [], dof = true } = {}) {
+  const sol = solveOnce(vars, constraints, pin, scalars, dof);
   if (sol.converged || !pin.length) return sol;
   // el punto arrastrado no puede estar donde se suelta (más allá de lo que llega
   // una barra…): sin pin, el motor lo lleva al sitio posible más cercano
-  const free = solveOnce(vars, constraints, [], scalars);
+  const free = solveOnce(vars, constraints, [], scalars, dof);
   return free.converged ? free : sol;
 }
 
 /** PIN_SCALE: lo que se mueve un punto arrastrado frente a los demás (1). */
 const PIN_SCALE = 0.001;
 
-function solveOnce(vars, constraints, pin, scalars) {
+function solveOnce(vars, constraints, pin, scalars, wantDof) {
   const byKey = new Map(vars.map((v) => [v.key, v]));
   const used = new Set();
   for (const c of constraints) for (const k of [...refKeys(c), ...refRadiusKeys(c)]) used.add(k);
@@ -339,28 +388,28 @@ function solveOnce(vars, constraints, pin, scalars) {
   for (const s of scalars) scalarDof[s.key] = s.fixed ? 0 : 1;
   // los números libres que no usa ninguna restricción siguen libres
   let total = [...free.keys()].filter((sk) => !sIndex.has(sk)).length;
-  if (n && n <= 240) {
-    const J = jacobian(x, cur.r);
-    const S = Array.from({ length: n }, () => new Array(n).fill(0));
-    for (const row of J) for (let a = 0; a < n; a++) if (row[a]) for (let b = 0; b < n; b++) S[a][b] += row[a] * row[b];
-    const { values: eig, vectors } = solverEigen(S);
-    const max = Math.max(1, ...eig.map(Math.abs));
-    const nullIdx = eig.map((v, i) => (Math.abs(v) < 1e-9 * max ? i : -1)).filter((i) => i >= 0);
-    total += nullIdx.length;
-    // cuánto se mueve una coordenada en la dirección j del núcleo
-    const along = (q, j) => (q.i != null ? vectors[q.i][j] : q.terms.reduce((acc, [i, coef]) => acc + coef * vectors[i][j], 0));
+  if (!wantDof) return { positions, values, residuals, ok, dof: null, scalarDof: null, total: null, converged: ok.every(Boolean) };
+  const J = n ? jacobian(x, cur.r) : [];
+  if (n && Math.min(J.length, n) <= 240) {
+    const R = rowSpaceBasis(J, n);
+    total += n - R.length;
+    // lo que tiene una coordenada en el espacio de filas (q·v por cada v de la base)
+    const dots = (q) => R.map((v) => (q.i != null ? v[q.i] : q.terms.reduce((acc, [i, coef]) => acc + coef * v[i], 0)));
+    const norm = (q) => (q.i != null ? [[q.i, 1]] : q.terms);
+    // q·p con p y q como combinaciones de incógnitas
+    const inner = (p, q) => {
+      const m = new Map();
+      for (const [i, coef] of norm(p)) m.set(i, (m.get(i) || 0) + coef);
+      return norm(q).reduce((acc, [i, coef]) => acc + coef * (m.get(i) || 0), 0);
+    };
     coords.forEach(([qx, qy], k) => {
-      // matriz 2×2 de la proyección del núcleo sobre (x, y) del punto
-      let a = 0;
-      let b = 0;
-      let c = 0;
-      for (const j of nullIdx) {
-        const vx = along(qx, j);
-        const vy = along(qy, j);
-        a += vx * vx;
-        b += vx * vy;
-        c += vy * vy;
-      }
+      // matriz 2×2 de la proyección del núcleo sobre (x, y) del punto: lo que
+      // tiene cada coordenada menos lo que cae en el espacio de filas
+      const dx = dots(qx);
+      const dy = dots(qy);
+      const a = inner(qx, qx) - dx.reduce((s, v) => s + v * v, 0);
+      const b = inner(qx, qy) - dx.reduce((s, v, i) => s + v * dy[i], 0);
+      const c = inner(qy, qy) - dy.reduce((s, v) => s + v * v, 0);
       const tr = a + c;
       const disc = Math.sqrt(Math.max(0, ((a - c) * (a - c)) / 4 + b * b));
       const l1 = tr / 2 + disc;
@@ -369,11 +418,11 @@ function solveOnce(vars, constraints, pin, scalars) {
     });
     sKeys.forEach((sk, i) => {
       if (free.get(sk).owner != null) return;
-      const s = nullIdx.reduce((acc, j) => acc + vectors[i][j] * vectors[i][j], 0);
+      const s = 1 - R.reduce((acc, v) => acc + v[i] * v[i], 0);
       scalarDof[sk] = s > 1e-6 ? 1 : 0;
     });
   } else {
-    // demasiadas incógnitas: no se calcula
+    // demasiadas incógnitas y ecuaciones (las dos más de 240): no se calcula
     for (const k of coords.keys()) dof[k] = null;
     sKeys.forEach((sk) => {
       if (free.get(sk).owner == null) scalarDof[sk] = null;

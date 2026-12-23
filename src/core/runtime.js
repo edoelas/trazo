@@ -1588,7 +1588,8 @@ function dualUnknowns(res, act, dualRun) {
  * bastan los puntos, los grados de libertad se cuentan igual con los números.
  */
 function solvePreferringPoints(unk, act, pin) {
-  const points = solveSketch(unk.vars, act, { pin });
+  // con medidas, los grados de libertad salen siempre de la segunda llamada
+  const points = solveSketch(unk.vars, act, { pin, dof: !unk.scalars.length });
   if (!unk.scalars.length) return points;
   const vars = unk.vars.map((v) => (points.positions[v.key] ? { ...v, x: points.positions[v.key][0], y: points.positions[v.key][1] } : v));
   const all = solveSketch(vars, act, { pin, scalars: unk.scalars });
