@@ -327,6 +327,14 @@ Cómo está hecho:
   `Math` y `Number` aceptan duales; `valueOf` hace que comparaciones,
   índices y conversiones usen el valor. `num()` desenvuelve; `pt()`,
   `figure()`, `cPoint` y los radios guardan las derivadas (`grad`).
+- **La ejecución dual tiene que seguir el mismo camino que la normal.** Lo
+  que compara por identidad tomaría otro, porque un `Dual` es un objeto:
+  `switch` y sus `case`, `.includes` / `.indexOf` / `.lastIndexOf` de una
+  lista o un texto y `Object.is` se reescriben para comparar el valor, y
+  `Map` y `Set` comparan sus claves por valor. `typeof x` de un nombre sin
+  declarar da `'undefined'` (no se evalúa). Y si aun así se va por otro
+  lado (un punto usado no está donde en la normal), `dualUnknowns` no usa
+  sus derivadas, que serían las de otro dibujo.
 - Los cruces de `geom.js` no están instrumentados: `dualApply` les mide la
   derivada con diferencias centradas sobre la función (barata), sin volver a
   ejecutar el dibujo, en la dirección de cada entrada del motor (dos centros

@@ -224,3 +224,46 @@ describe('sin el límite de 40 entradas', () => {
     expect(now.sketch.passes).toBeLessThanOrEqual(3);
   });
 });
+
+describe('la ejecución dual sigue el mismo camino que la normal', () => {
+  // en ella un número es un objeto (Dual): lo que compara por identidad
+  // tomaría otro camino y daría las derivadas de otro dibujo
+  const T = 'const o = point(0, 0, { fixed: true });\nkeepDistance(q, o, 120);';
+  const CASES = {
+    'typeof de un nombre sin declarar': `const w = typeof zz === 'undefined' ? 30 : 10;`,
+    switch: `let w = 5;\nswitch (a.x) { case 10: w = 30; break; default: w = 1; }`,
+    'case con un número calculado': `let w = 5;\nswitch (10) { case a.x: w = 30; break; default: w = 1; }`,
+    'Map.get': `const m = new Map([[10, 30]]);\nconst w = m.get(a.x) ?? 1;`,
+    'Map con una clave calculada': `const m = new Map();\nm.set(a.x, 30);\nconst w = m.get(10) ?? 1;`,
+    'Set.has': `const w = new Set([10]).has(a.x) ? 30 : 1;`,
+    includes: `const w = [10].includes(a.x) ? 30 : 1;`,
+    'includes en una lista de números calculados': `const w = [a.x].includes(10) ? 30 : 1;`,
+    indexOf: `const w = [5, 10].indexOf(a.x) === 1 ? 30 : 1;`,
+    'Object.is': `const w = Object.is(a.x, 10) ? 30 : 1;`,
+  };
+  for (const [name, line] of Object.entries(CASES)) {
+    it(name, () => {
+      const code = `const a = point(10, 0);\n${line}\nconst q = point(a.x + w, 0);\n${T}`;
+      const p = prepare(code);
+      const res = createRuntime(p.rt).run(p.ins.code, p.ro);
+      const r = createRuntime({ ...p.rt, dual: { nums: new Set(), points: new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key)) } }).run(p.dual.code, { ...p.dual, userStart: p.ro.userStart });
+      expect(r.error).toBeNull();
+      expect(r.consts.map((g) => [g.x, g.y])).toEqual(res.consts.map((g) => [g.x, g.y]));
+      expect(res.consts[0].x).toBe(40); // el camino del 30
+      const s = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
+      expect(s.sketch.dualFallbacks).toBe(0);
+      expect(s.sketch.constraints.every((c) => c.ok)).toBe(true);
+    });
+  }
+
+  it('si aun así toma otro camino, no se usan sus derivadas', () => {
+    // Array.prototype.includes.call no se reescribe: compara el Dual por identidad
+    const code = `const a = point(10, 0);\nconst w = Array.prototype.includes.call([10], a.x) ? 30 : 1;\nconst q = point(w, 0);\nconst o = point(0, 0, { fixed: true });\nkeepDistance(q, o, 30);`;
+    const p = prepare(code);
+    const res = createRuntime(p.rt).run(p.ins.code, p.ro);
+    const r = createRuntime({ ...p.rt, dual: { nums: new Set(), points: new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key)) } }).run(p.dual.code, { ...p.dual, userStart: p.ro.userStart });
+    expect(r.consts[0].x).toBe(1); // la ejecución dual se fue por el otro lado
+    const s = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
+    expect(s.sketch.dualFallbacks).toBeGreaterThan(0);
+  });
+});

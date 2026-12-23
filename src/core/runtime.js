@@ -176,7 +176,47 @@ const DUAL_OPS = {
   __eq: (a, b) => dualValue(a) === dualValue(b),
   __leq: (a, b) => dualValue(a) == dualValue(b), // eslint-disable-line eqeqeq
   __typeof: (a) => (a instanceof Dual ? 'number' : typeof a),
+  // switch (x): con el valor (instrument.js)
+  __val: dualValue,
+  __is: (a, b) => Object.is(dualValue(a), dualValue(b)),
+  // a.includes(x), a.indexOf(x)…: en una lista o un texto, con los valores
+  __m: (o, name, ...args) => (Array.isArray(o) || typeof o === 'string' ? (Array.isArray(o) ? o.map(dualValue) : o)[name](...args.map(dualValue)) : o[name](...args)),
 };
+
+/** Map y Set que comparan las claves numéricas por su valor (un Dual es un objeto). */
+class DualMap extends Map {
+  constructor(entries) {
+    super();
+    if (entries) for (const [k, v] of entries) this.set(k, v);
+  }
+  get(k) {
+    return super.get(dualValue(k));
+  }
+  set(k, v) {
+    return super.set(dualValue(k), v);
+  }
+  has(k) {
+    return super.has(dualValue(k));
+  }
+  delete(k) {
+    return super.delete(dualValue(k));
+  }
+}
+class DualSet extends Set {
+  constructor(values) {
+    super();
+    if (values) for (const v of values) this.add(v);
+  }
+  add(v) {
+    return super.add(dualValue(v));
+  }
+  has(v) {
+    return super.has(dualValue(v));
+  }
+  delete(v) {
+    return super.delete(dualValue(v));
+  }
+}
 
 /** Math con derivadas (las de redondeo y signo dan solo el valor). */
 function dualMath(rng) {
@@ -1559,7 +1599,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     },
   };
 
-  const scope = { ...hooks, ...DUAL_OPS, ...api, console, Math: dual ? dualMath(rng) : Object.assign(Object.create(Math), { random: () => rng() }), Number: dual ? DUAL_NUMBER : Number };
+  const scope = { ...hooks, ...DUAL_OPS, ...api, console, Math: dual ? dualMath(rng) : Object.assign(Object.create(Math), { random: () => rng() }), Number: dual ? DUAL_NUMBER : Number, Map: dual ? DualMap : Map, Set: dual ? DualSet : Set };
   const names = Object.keys(scope);
 
   /**
@@ -1699,9 +1739,13 @@ function dualUnknowns(res, act, dualRun) {
   const moved = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g]));
   const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
   const values = new Map();
+  // la ejecución dual tiene que ser la misma que la normal: si un punto no
+  // está donde estaba (siguió otro camino: algo que compara por identidad un
+  // número, que en ella es un objeto), sus derivadas son las de otro dibujo
+  const near = (a, b) => (typeof a !== 'number' && typeof b !== 'number') || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
   for (const g of consts) {
     const g2 = moved.get(g.key);
-    if (!g2 || !g2.grad) return null;
+    if (!g2 || !g2.grad || !near(g.x, g2.x) || !near(g.y, g2.y)) return null;
     for (const axis of ['x', 'y']) {
       for (const [k, d] of Object.entries(g2.grad[axis])) {
         if (!d) continue;

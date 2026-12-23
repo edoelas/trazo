@@ -33,7 +33,7 @@ const PARSE_OPTIONS = {
   allowAwaitOutsideFunction: false,
 };
 
-const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n', '__shape', '__cross', '__add', '__sub', '__mul', '__div', '__mod', '__pow', '__neg', '__eq', '__leq', '__typeof'];
+const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n', '__shape', '__cross', '__add', '__sub', '__mul', '__div', '__mod', '__pow', '__neg', '__eq', '__leq', '__typeof', '__val', '__m', '__is'];
 
 // Modo dual (prototipo de derivadas exactas, docs/MOTOR.md §10): las cuentas
 // pasan a ser llamadas para que los números lleven sus derivadas
@@ -232,9 +232,36 @@ function dualRewrite(node, code, s) {
     return;
   }
   if (node.type === 'UnaryExpression' && node.operator === 'typeof') {
+    // typeof de un nombre sin declarar es 'undefined', no un error: no se evalúa
+    if (node.argument.type === 'Identifier') {
+      const name = node.argument.name;
+      s.overwrite(node.start, node.end, `(typeof ${name} === 'undefined' ? 'undefined' : __typeof(${name}))`, { contentOnly: true });
+      return;
+    }
     s.overwrite(node.start, node.argument.start, '__typeof(', { contentOnly: true });
     s.appendRight(node.end, ')');
     return;
+  }
+  // lo que compara por identidad (===) un número con otro: con el valor, que
+  // un Dual es un objeto y nunca sería igual (switch, includes, indexOf, Object.is)
+  if (node.type === 'SwitchStatement') {
+    for (const e of [node.discriminant, ...node.cases.map((c) => c.test).filter(Boolean)]) {
+      s.prependLeft(e.start, '__val(');
+      s.appendRight(e.end, ')');
+    }
+    return;
+  }
+  const callee = node.type === 'CallExpression' && !node.optional && node.callee.type === 'MemberExpression' && !node.callee.computed && !node.callee.optional ? node.callee : null;
+  if (callee && callee.object.type === 'Identifier' && callee.object.name === 'Object' && callee.property.name === 'is') {
+    s.overwrite(callee.start, callee.end, '__is', { contentOnly: true });
+    return;
+  }
+  if (callee && BY_VALUE.has(callee.property.name)) {
+    const args = node.arguments;
+    s.prependLeft(node.start, '__m(');
+    const from = node.callee.object.end;
+    const to = args.length ? args[0].start : node.end - 1;
+    s.overwrite(from, to, `, '${node.callee.property.name}'${args.length ? ', ' : ''}`, { contentOnly: true });
   }
   // x += e → x = __add(x, e): solo con un nombre o a.b (se repite el texto)
   if (node.type === 'AssignmentExpression' && node.operator.length > 1 && DUAL_BIN[node.operator.slice(0, -1)]) {
@@ -249,6 +276,7 @@ function dualRewrite(node, code, s) {
   }
 }
 
+const BY_VALUE = new Set(['includes', 'indexOf', 'lastIndexOf']);
 const isNumberLiteral = (n) => n && n.type === 'Literal' && typeof n.value === 'number';
 const isSigned = (n) => n && n.type === 'UnaryExpression' && (n.operator === '-' || n.operator === '+') && isNumberLiteral(n.argument);
 
