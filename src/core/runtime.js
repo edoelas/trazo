@@ -899,17 +899,20 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (!geomConsts.has(key)) geomConsts.set(key, { key, x: dualValue(v.x), y: dualValue(v.y), fixed: true, computed: true, op: v.__op, deps: [], ...(dual ? { grad: { x: dualGrad(v.x), y: dualGrad(v.y) } } : {}) });
       // point(0, h + 10) solo con números y constantes: un punto fijo (program.js)
       const made = trace[v.__op];
-      if (made && numArgs && numArgs[made.loc]?.k) return { type: 'p', key };
-      // lo calcula la biblioteca: entra en el motor como las esquinas de las
-      // figuras, que se mueven con los puntos y los números de los que salen
+      if (made && numArgs && numArgs[made.loc]?.k) {
+        geomConsts.get(key).constant = true; // no depende de nada: no hace falta derivarlo
+        return { type: 'p', key };
+      }
+      // un punto calculado (por la biblioteca o a mano) entra en el motor como
+      // las esquinas de las figuras: de qué depende lo dicen las derivadas con
+      // números duales (dualUnknowns). calcDeps solo sirve si no se puede
+      // derivar (figureUnknowns); sin dependencias, es fijo
       const d = calcDeps(v);
       if (d) {
         const g = geomConsts.get(key);
         g.deps = d.deps;
         g.nums = d.nums;
-        return { type: 'p', key };
       }
-      if (!blocked || blocked.loc !== currentLoc()) blocked = { loc: currentLoc(), op: v.__op, reason: `${name} se calcula a partir de otros puntos: el motor no lo mueve (los libres son ${FREE})` };
       return { type: 'p', key };
     }
     if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number') fail(`${fn}(): ${name} es un [x, y] suelto; dale nombre: const p = point(x, y)`);
@@ -925,9 +928,10 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   function cCircle(v, fn, name) {
     if (!v || typeof v !== 'object' || v.kind !== 'circle') fail(`${fn}(): ${name} debe ser una circunferencia: circle(c, r) (recibido: ${describe(v)})`);
     const ref = { type: 'c', c: cPoint(v.c, fn, `el centro de ${name}`).key, r: num(v.r, `${fn}(): el radio de ${name}`) };
-    // radio escrito tal cual (circle(c, 40)): el motor lo puede cambiar, como las medidas de las figuras
+    // el radio (circle(c, 40)): el motor lo cambia si depende de algo que pueda
+    // mover (un número escrito tal cual, un punto libre), como las medidas de las figuras
     const rad = v.__rad;
-    if (rad && rad.nums.length) {
+    if (rad) {
       if (!radii.has(rad.key)) radii.set(rad.key, { key: rad.key, x: ref.r, y: 0, fixed: true, loc: rad.loc, nums: rad.nums, calc: rad.calc, deps: [], ...(dual ? { grad: { x: dualGrad(v.r), y: {} } } : {}) });
       ref.rk = rad.key;
     }
@@ -1536,27 +1540,41 @@ function unknownsResult(vars, depends, values) {
 }
 
 /**
- * Derivadas exactas (docs/MOTOR.md §10.1): lo mismo que figureUnknowns, con las mismas
- * entradas, pero las derivadas salen exactas de una sola ejecución con
- * números duales (dualRun) en vez de una por entrada. null si no se puede
- * (la ejecución dual falla, o un punto sale de una booleana, que no lleva
- * derivadas): entonces se usa figureUnknowns.
+ * De qué depende cada punto de figura o calculado que usan las restricciones,
+ * y cuánto, con una sola ejecución con números duales (docs/MOTOR.md §10.1):
+ * todos los puntos libres y todos los números que el motor puede cambiar (los
+ * que llegan tal cual a una medida de una figura: DISENO §4.3) llevan su
+ * derivada, y cada punto depende de los que aparecen en las suyas. Así no hay
+ * reglas que se dejen dependencias (un point(a.x + 10, 0), una variable
+ * intermedia, una función del usuario). Un punto sin dependencias es fijo.
+ * null si no se puede (la ejecución dual falla, o un punto sale de una
+ * booleana, que no lleva derivadas): entonces se usa figureUnknowns.
  */
 function dualUnknowns(res, act, dualRun) {
-  const { consts, values, points, vars } = unknownInputs(res, act);
-  if (!values.size && !points.size) return { vars, scalars: [], values: {}, linear: false };
-  const r = dualRun({ nums: new Set(values.keys()), points });
+  const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
+  const radii = res.radii || [];
+  const vars = [...res.vars, ...res.consts, ...radii];
+  const consts = [...res.consts, ...radii].filter((g) => used.has(g.key) && !g.constant);
+  if (!consts.length) return { vars, scalars: [], values: {}, linear: false };
+  // los números que el motor puede cambiar, con su valor
+  const nums = new Map();
+  for (const h of res.hcalls) for (const n of h.nums || []) if (!nums.has(n.k)) nums.set(n.k, n.v);
+  for (const g of consts) for (const n of g.nums || []) if (!nums.has(n.k)) nums.set(n.k, n.v);
+  const points = new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key));
+  const r = dualRun({ nums: new Set(nums.keys()), points });
   if (r.error) return null;
-  const inputs = [...[...values.keys()].map(numberKey), ...[...points].flatMap((p) => [pointScalarKey(p, 'x'), pointScalarKey(p, 'y')])];
   const moved = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g]));
   const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
+  const values = new Map();
   for (const g of consts) {
     const g2 = moved.get(g.key);
     if (!g2 || !g2.grad) return null;
     for (const axis of ['x', 'y']) {
-      for (const k of inputs) {
-        const d = g2.grad[axis][k];
-        if (d) depends.get(g.key)[axis].push([k, d]);
+      for (const [k, d] of Object.entries(g2.grad[axis])) {
+        if (!d) continue;
+        depends.get(g.key)[axis].push([k, d]);
+        const n = k[0] === 'n' ? Number(k.slice(1)) : null;
+        if (n != null && nums.has(n) && !values.has(n)) values.set(n, nums.get(n));
       }
     }
   }

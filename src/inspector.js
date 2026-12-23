@@ -280,7 +280,7 @@ export class Inspector {
     // cota imprimible: se pinta en el dibujo y sale en el PNG
     if (c.printEdit) checkRow(p, 'imprimir la cota', c.print, (on) => this.cb.constraintPrint(c.key, on), { cons: 'print' });
     this._text(p, 'relaciona', c.names);
-    this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.blocked ? (c.missing ? 'no se usa (un punto ya no existe)' : 'no se usa (un punto se calcula)') : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
+    this._text(p, 'estado', c.driven ? 'solo mide (no mueve nada)' : c.blocked ? 'no se usa (un punto ya no existe)' : c.ok ? 'se cumple' : `no se cumple (desvío ${fmtN(c.residual)})`, c.ok ? '' : 'insp-bad');
     const del = fieldRow(p, '', { cons: 'delete' });
     del.classList.add('insp-danger');
     del.lastChild.innerHTML = '<button type="button" class="btn btn-danger">Quitar restricción</button>';

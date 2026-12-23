@@ -109,13 +109,16 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(r.sketch.total).toBe(3);
   });
 
-  it('un punto calculado no para el dibujo: la restricción no se usa y dice qué hacer', () => {
-    // un point() con cuentas dentro de una función: no se sabe de qué sale
+  it('un punto calculado en una función se mueve con su punto; si no se puede, no para el dibujo', () => {
+    // un point() con cuentas dentro de una función: las derivadas dicen que sale de a
+    const ok = execute('function f(q) { return point(q.x + 5, 0); }\nconst a = point(0, 0);\nconst m = f(a);\nconst q = point(100, 0, { fixed: true });\nkeepDistance(m, q, 50);');
+    expect(constraintList(ok)[0]).toMatchObject({ ok: true, blocked: false });
+    expect(ok.sketch.vars.find((v) => v.x0 === 0).x).toBeCloseTo(45, 4);
+    // a 3 de a es imposible (m está siempre a 5 o más): no se cumple, y lo demás sigue
     const r = execute('function f(q) { return point(q.x + 5, 0); }\nconst a = point(0, 0);\nconst m = f(a);\nkeepDistance(a, m, 3);\nconst b = point(50, 50);\nkeepHorizontal(a, b);');
     expect(r.error).toBeNull();
     const [d, h] = constraintList(r);
-    expect(d).toMatchObject({ ok: false, blocked: true, fix: null });
-    expect(d.reason).toMatch(/se calcula a partir de otros puntos: el motor no lo mueve\. Restringe los puntos de los que sale/);
+    expect(d).toMatchObject({ ok: false, blocked: false });
     expect(h.ok).toBe(true); // las demás siguen funcionando
     const [va, vb] = [r.sketch.vars.find((v) => v.x0 === 0 && v.y0 === 0), r.sketch.vars.find((v) => v.x0 === 50)];
     expect(va.y).toBeCloseTo(vb.y); // a y b, a la misma altura
@@ -157,19 +160,22 @@ keepPerpendicular([a, b], [f, g]);`);
     expect(execute('keepCoincident(point(0, 0), point(1, 1));\nkeepConcentric(null, null);').error.message).toMatch(/debe ser una circunferencia/);
   });
 
-  it('un point() que sale de otro punto: «Escribir los números» lo deja libre', () => {
-    const code = 'const p0 = point(0, 0);\nconst p1 = point(50, 50);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
+  it('un point() que sale de otro punto se mueve con él; si no depende de nada libre, «Escribir los números» lo deja libre', () => {
+    const free = execute('const p0 = point(0, 0);\nconst p1 = point(50, 50);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);');
+    expect(constraintList(free)[0]).toMatchObject({ ok: true, blocked: false });
+    // con p0 y p1 fijos, p2 cuenta como fijo y no se puede cumplir
+    const code = 'const p0 = point(0, 0, { fixed: true });\nconst p1 = point(50, 50, { fixed: true });\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
     const r = execute(code);
     expect(r.error).toBeNull();
     const [c] = constraintList(r);
-    expect(c).toMatchObject({ ok: false, blocked: true });
-    expect(c.reason).toBe('p2 (línea 3) se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(0, 110) y pasa a ser un punto libre');
+    expect(c).toMatchObject({ ok: false, blocked: false });
+    expect(c.reason).toBe('p2 (línea 3) se calcula y no depende de ningún punto libre ni medida que el motor pueda mover: cuenta como fijo. «Escribir los números» pone point(0, 110) y pasa a ser un punto libre');
     const fixed = applyEdits(code, c.fix.edits());
     expect(fixed).toContain('const p2 = point(0, 110);');
     const r2 = execute(fixed);
     expect(constraintList(r2)[0].ok).toBe(true);
     // solo cambia la coordenada que se calcula
-    const k = 'const p0 = point(5, 0);\nconst p1 = point(0, 0);\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
+    const k = 'const p0 = point(5, 0, { fixed: true });\nconst p1 = point(0, 0, { fixed: true });\nconst p2 = point(p0.x, 110);\nkeepDistance(p1, p2, 100);';
     expect(applyEdits(k, constraintList(execute(k))[0].fix.edits())).toContain('const p2 = point(5, 110);');
   });
 
@@ -233,7 +239,8 @@ describe('el radio de circle es una incógnita (fase 2)', () => {
     const r = exec(C + f + 'const p = point(160, 180, { fixed: true });\nkeepOnCircle(p, rueda(c, 30));');
     expect(num(r, 30).x).toBeCloseTo(100, 4);
     const calc = exec(C + 'const p = point(160, 180, { fixed: true });\nconst s = 15;\nkeepOnCircle(p, circle(c, s * 2));');
-    expect(calc.sketch.radii).toEqual([]);
+    // s también es otra cosa (una cuenta): el radio está, pero no depende de nada
+    expect(calc.sketch.radii.every((g) => !g.depends)).toBe(true);
     expect(calc.sketch.constraints[0].ok).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
 {
   "total": {
-    "ejecuciones": 54,
-    "duales": 18,
-    "pasadas": 54
+    "ejecuciones": 58,
+    "duales": 21,
+    "pasadas": 58
   },
   "programas": {
     "construccion/figuras-de-apoyo": {
@@ -80,8 +80,14 @@
       "pasadas": 3
     },
     "restricciones/punto-calculado-a-mano": {
-      "ejecuciones": 1,
-      "pasadas": 1
+      "ejecuciones": 3,
+      "duales": 2,
+      "pasadas": 3
+    },
+    "restricciones/punto-calculado-fijo": {
+      "ejecuciones": 2,
+      "duales": 1,
+      "pasadas": 2
     },
     "restricciones/punto-constante": {
       "ejecuciones": 2,

@@ -845,8 +845,8 @@ class KeepWriter {
       return `intersectionPoint(${w(s.e1)}, ${w(s.e2)}${s.i != null ? `, ${s.i}` : ''})`;
     }
     if (s.type === 'name') {
-      const init = s.decl.init;
-      if (!isLiteralPointCall(init) && !isFixedCall(init)) throw new EditNotPossible(`${s.name} se calcula a partir de otros puntos: restringe los puntos de los que sale (los libres son point(x, y) con números)`);
+      // un punto libre, fijo o calculado (const m = midpoint(a, b), point(a.x + 10, 0)):
+      // el motor mueve aquello de lo que sale (docs/MOTOR.md §10.1)
       this._need(s.decl.stmt);
       return s.name;
     }

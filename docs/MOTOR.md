@@ -52,9 +52,9 @@ de cada bucle. De la traza salen la escena y los tiradores.
 | Libre | `point(40, 40)` | `id:n` (llamada y vuelta) | Es una incógnita: x e y |
 | Fijo | `point(40, 40, { fixed: true })` | `id:n` | Una constante |
 | De figura | esquina de `rect(p, 100, 60)` | `g<acción>.<i>` | Depende de `p` y de `100`, `60` (`__fig.deps`, `__fig.nums`) |
-| Calculado por la biblioteca | `midpoint(a, b)`, `intersectionPoint(…)` | `calc:<acción>` | Depende de lo que haya en los argumentos de la llamada del usuario (`calcDeps`) |
-| Constante | `point(0, alto + 10)` | `calc:<acción>` | Fijo (se comprobó en el código) |
-| Calculado a mano | `point(a.x + 10, 0)` | `calc:<acción>` | Nada: la restricción queda bloqueada |
+| Calculado por la biblioteca | `midpoint(a, b)`, `intersectionPoint(…)` | `calc:<acción>` | Lo que digan sus derivadas (§10.1); `calcDeps` solo si no se puede derivar |
+| Constante | `point(0, alto + 10)` | `calc:<acción>` | Fijo (se comprobó en el código; no se deriva) |
+| Calculado a mano | `point(a.x + 10, 0)` | `calc:<acción>` | Lo que digan sus derivadas; fijo si no depende de nada |
 | Que no existe | `null` de un `intersectionPoint` | `none:…` | Nada: la restricción queda rota |
 
 Las figuras se construyen con `begin` / `lineTo` / `curveTo` / `close`; la
@@ -82,12 +82,14 @@ por restricción).
 ## 4. Resolver (`runSketch`, `figureUnknowns`, `solveSketch`)
 
 1. Se ejecuta una vez y se recogen las restricciones.
-2. **Derivadas** (`dualUnknowns`, §10.1): las reglas eligen las entradas
-   (cada número escrito y cada punto libre del que dependen los puntos
-   usados; como mucho 40, `FIGURE_INPUT_LIMIT`) y una ejecución con números
-   duales da cuánto mueve cada una a cada punto. Si no puede (una pieza de
-   booleana, o la ejecución dual falla), `figureUnknowns` lo mide como antes:
-   el dibujo entero con cada valor un poco cambiado. Resultado: un modelo
+2. **Dependencias y derivadas** (`dualUnknowns`, §10.1): una ejecución con
+   números duales en la que llevan derivada todos los puntos libres y todos
+   los números que el motor puede cambiar; cada punto usado depende de los
+   que aparecen en sus derivadas, sin límite de entradas. Si no puede (una
+   pieza de booleana, o la ejecución dual falla), `figureUnknowns` lo hace
+   como antes: las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
+   mucho 40 entradas (`FIGURE_INPUT_LIMIT`) y se ejecuta el dibujo entero con
+   cada una un poco cambiada. Resultado: un modelo
    **lineal** de cada punto de figura o calculado (`depends`).
 3. **`solveSketch`** (`solver.js`):
    - incógnitas: las coordenadas de los puntos libres y, en un segundo
@@ -207,7 +209,9 @@ distancias, 32 ms y 2 pasadas, todas cumplidas.
 
 ### Problemas, por gravedad
 
-**P1. Las dependencias se averiguan con reglas sueltas, una por caso.** Es el
+**P1. Las dependencias se averiguan con reglas sueltas, una por caso**
+(resuelto con las duales, §10.1; las reglas quedan para cuando no se puede
+derivar: las booleanas). Es el
 problema de fondo. `figureDeps` (argumentos de la llamada), `numArgs` con sus
 cadenas de parámetros, las constantes A2, los puntos B2, `calcDeps` y el
 bloqueo de `point(a.x + 10, 0)` son reglas distintas, y cada una tiene huecos
@@ -315,17 +319,23 @@ Lo medido:
   (`dash`, `maxLines`, `padding`); puede haber más en código que no
   recorren los ejemplos.
 
+Después, **las duales eligen las entradas** (DISENO §4.3): se siembran todos
+los puntos libres y los números que el motor puede cambiar, y cada punto
+depende de los que aparecen en sus derivadas. Ya no hay bloqueos por punto
+calculado ni límite de 40 entradas. Con 30 rectángulos encadenados por sus
+esquinas, las reglas con el límite no cumplían ninguna restricción (8
+pasadas, inestable); con las duales, todas en 3 pasadas. Con 60, el tiempo
+pasa a estar en el resolver (casi 1 s con 178 incógnitas): la jacobiana
+numérica y los grados de libertad.
+
 Lo que falta:
 
-1. **Elegir las entradas con las duales**, no con las reglas: sembrar todos
-   los puntos libres y los números que el motor puede mover, y ver de cuáles
-   depende cada punto. Es lo que sustituye `figureDeps`, `calcDeps`, las
-   cadenas de `numArgs` y los bloqueos (P1). Cambia qué restricciones se
-   pueden resolver (las que hoy están bloqueadas): es una decisión de diseño
-   (DISENO §4.3).
-2. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
+1. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
    `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
-3. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+2. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+3. El resolver con muchas incógnitas: la jacobiana exacta (las duales ya
+   dan las derivadas de los puntos; faltan las de las restricciones) y los
+   grados de libertad sin autovalores de toda la matriz.
 
 ## 11. Plan
 
@@ -337,8 +347,8 @@ Lo que falta:
    dibujo (`intersectionPoint` con lados con nombre).
 3. **Derivadas exactas con números duales** (hecho y en uso, §10.1), con
    las entradas de ahora. Derivadas exactas y la mitad de tiempo en los casos
-   no lineales; las pasadas no bajan. Siguiente: elegir las entradas con las
-   duales (§10.1, «Lo que falta»).
+   no lineales; las pasadas no bajan. Las duales eligen ya las entradas
+   (sin reglas ni límite de 40). Siguiente: §10.1, «Lo que falta».
 4. **Piezas de booleana con identidad estable**, por ejemplo por la firma de
    su región en vez de por su posición.
 5. Las claves por orden de traza (P5), junto con el punto 3.

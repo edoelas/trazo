@@ -131,39 +131,41 @@ describe('derivadas exactas con números duales', () => {
   });
 });
 
-describe('lo que ven los números duales (y las reglas de ahora no)', () => {
+describe('las derivadas deciden de qué depende cada punto (las reglas de antes no lo veían)', () => {
   /** Las derivadas del primer punto calculado, con derivada en todos los puntos libres. */
   function dualGrads(code) {
     const p = prepare(code);
     const res = createRuntime(p.rt).run(p.ins.code, p.ro);
     const r = createRuntime({ ...p.rt, dual: { nums: new Set(), points: new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key)) } }).run(p.dual.code, { ...p.dual, userStart: p.ro.userStart });
     expect(r.error).toBeNull();
-    return { rules: res, grad: r.consts.find((g) => g.grad && (Object.keys(g.grad.x).length || Object.keys(g.grad.y).length))?.grad };
+    const solved = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
+    return { rules: res, grad: r.consts.find((g) => g.grad && (Object.keys(g.grad.x).length || Object.keys(g.grad.y).length))?.grad, solved: solved.sketch.constraints[0] };
   }
-  const Q = 'const q = point(100, 100, { fixed: true });\nkeepDistance(p, q, 50);';
+  const Q = 'const q = point(100, 100, { fixed: true });\nkeepDistance(p, q, 120);'; // alcanzable en todos los casos
 
-  it('un punto escrito a mano: las reglas lo bloquean, las derivadas salen', () => {
-    const { rules, grad } = dualGrads(`const a = point(0, 0);\nconst p = point(a.x + 10, 0);\n${Q}`);
-    expect(rules.constraints[0].blocked).toBeTruthy();
+  it('un punto escrito a mano: se mueve con el punto del que sale', () => {
+    const { solved, grad } = dualGrads(`const a = point(0, 0);\nconst p = point(a.x + 10, 0);\n${Q}`);
+    expect(solved).toMatchObject({ ok: true });
     expect(grad).toEqual({ x: { '166:0.x': 1 }, y: {} });
   });
 
   it('con una variable intermedia', () => {
-    const { rules, grad } = dualGrads(`const a = point(0, 0);\nconst h = a.y + 5;\nconst p = point(20, h);\n${Q}`);
-    expect(rules.constraints[0].blocked).toBeTruthy();
+    const { solved, grad } = dualGrads(`const a = point(0, 0);\nconst h = a.y + 5;\nconst p = point(20, h);\n${Q}`);
+    expect(solved).toMatchObject({ ok: true });
     expect(grad).toEqual({ x: {}, y: { '166:0.y': 1 } });
   });
 
   it('con una función del usuario', () => {
-    const { rules, grad } = dualGrads(`function mitad(a, b) { return point((a.x + b.x) / 2, (a.y + b.y) / 2); }\nconst a = point(0, 0), b = point(100, 0);\nconst p = mitad(a, b);\n${Q}`);
-    expect(rules.constraints[0].blocked).toBeTruthy();
+    const { solved, grad } = dualGrads(`function mitad(a, b) { return point((a.x + b.x) / 2, (a.y + b.y) / 2); }\nconst a = point(0, 0), b = point(100, 0);\nconst p = mitad(a, b);\n${Q}`);
+    expect(solved).toMatchObject({ ok: true });
     expect(grad.x).toEqual({ '167:0.x': 0.5, '168:0.x': 0.5 });
   });
 
-  it('midpoint de una cuenta: las reglas solo ven b; también depende de a', () => {
-    const { rules, grad } = dualGrads(`const a = point(0, 0), b = point(100, 0);\nconst p = midpoint([a.x + 10, 0], b);\n${Q}`);
-    expect(rules.consts.find((g) => g.computed).deps).toEqual(['167:0']);
+  it('midpoint de una cuenta: las reglas solo veían b; también depende de a', () => {
+    const { rules, grad, solved } = dualGrads(`const a = point(0, 0), b = point(100, 0);\nconst p = midpoint([a.x + 10, 0], b);\n${Q}`);
+    expect(rules.consts.find((g) => g.computed).deps).toEqual(['167:0']); // calcDeps (solo si no se puede derivar)
     expect(grad.x).toEqual({ '166:0.x': 0.5, '167:0.x': 0.5 });
+    expect(solved).toMatchObject({ ok: true });
   });
 
   it('todos los ejemplos se ejecutan con derivadas en todos sus números y puntos', () => {
@@ -176,5 +178,19 @@ describe('lo que ven los números duales (y las reglas de ahora no)', () => {
       // y dibuja lo mismo
       expect(JSON.stringify(r.trace.map((e) => e.op))).toBe(JSON.stringify(res.trace.map((e) => e.op)));
     }
+  });
+});
+
+describe('sin el límite de 40 entradas', () => {
+  it('30 rectángulos encadenados: se cumplen todas (con las reglas y el límite, ninguna)', () => {
+    let code = '';
+    for (let i = 0; i < 30; i++) code += `const p${i} = point(${i * 40}, 0);\nconst r${i} = rect(p${i}, 30, 20);\n`;
+    for (let i = 1; i < 30; i++) code += `keepDistance(r${i - 1}.points[1], p${i}, 12);\n`;
+    const p = prepare(code);
+    const before = runSketch(p.rt, p.ins.code, p.ro);
+    const now = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
+    expect(before.sketch.constraints.filter((c) => c.ok).length).toBe(0);
+    expect(now.sketch.constraints.every((c) => c.ok)).toBe(true);
+    expect(now.sketch.passes).toBeLessThanOrEqual(3);
   });
 });

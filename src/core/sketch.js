@@ -162,15 +162,18 @@ function literalConst(run, name) {
 }
 
 /**
- * Restricción bloqueada por un punto que se calcula (point(0, 110 + 0)): por
- * qué y, si es un point() del nivel principal, cómo arreglarlo (escribir sus
- * números, y pasa a ser un punto libre): { reason, fix }.
+ * Restricción que no se cumple con un punto que se calcula y no depende de
+ * nada que el motor pueda mover (point(p0.x, 110) con p0 fijo): cuenta como
+ * fijo. Por qué y, si es un point() del nivel principal, cómo arreglarlo
+ * (escribir sus números, y pasa a ser un punto libre): { reason, fix }, o null.
  */
-function blockedPoint(run, c) {
-  const entry = run.trace[c.blocked.op];
+function fixedCalculated(run, keys) {
+  const g = keys.map((k) => run.sketch.consts?.find((x) => x.key === k)).find((x) => x && x.computed && !x.depends);
+  if (!g) return null;
+  const entry = run.trace[g.op];
   const node = entry && run.calls.get(entry.loc);
   const isPoint = node && !node.__lib && node.callee.type === 'Identifier' && node.callee.name === 'point';
-  const name = pointName(run, `calc:${c.blocked.op}`);
+  const name = pointName(run, g.key);
   const where = isPoint ? ` (línea ${lineOf(node)})` : '';
   const args = isPoint ? node.arguments.slice(0, 2) : [];
   const vals = [entry?.data.x, entry?.data.y];
@@ -178,9 +181,8 @@ function blockedPoint(run, c) {
     isPoint && !entry.stack.length && !entry.iter.length && args.length === 2 && args.some((a) => numericLiteral(a) == null)
       ? { label: 'Escribir los números', edits: () => args.flatMap((a, i) => (numericLiteral(a) == null ? [{ start: a.start, end: a.end, text: formatNumber(vals[i]) }] : [])) }
       : null;
-  const reason = fix
-    ? `${name}${where} se calcula: el motor solo mueve los point(x, y) con números escritos. «Escribir los números» pone point(${vals.map((v) => formatNumber(v)).join(', ')}) y pasa a ser un punto libre`
-    : `${name}${where} se calcula a partir de otros puntos: el motor no lo mueve. Restringe los puntos de los que sale (los libres son un point(x, y) con números escritos)`;
+  const why = `${name}${where} se calcula y no depende de ningún punto libre ni medida que el motor pueda mover: cuenta como fijo`;
+  const reason = fix ? `${why}. «Escribir los números» pone point(${vals.map((v) => formatNumber(v)).join(', ')}) y pasa a ser un punto libre` : why;
   return { reason, fix };
 }
 
@@ -260,9 +262,8 @@ export function constraintList(run) {
     }
     let fix = null;
     if (c.blocked?.missing) ({ reason, fix } = { reason: c.blocked.reason, fix: null });
-    else if (c.blocked) ({ reason, fix } = blockedPoint(run, c));
     else if (!c.ok && !reason) {
-      const m = calculatedMeasure(run, keys);
+      const m = calculatedMeasure(run, keys) || fixedCalculated(run, keys);
       if (m) ({ reason, fix } = m);
     }
     if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {

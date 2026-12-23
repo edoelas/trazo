@@ -264,9 +264,23 @@ ver §10).
   puede (una pieza de booleana), se mide cambiándolo un poco y volviendo a
   ejecutar el dibujo. El motor resuelve con ese modelo lineal y se repite
   mientras los números se sigan moviendo (hasta 8 pasadas), porque los puntos
-  no siempre se mueven en línea recta con ellos. Descartado por ahora: elegir
-  con las duales qué números y puntos mueve el motor (hoy lo deciden las
-  reglas de §4.3); se revisará aparte.
+  no siempre se mueven en línea recta con ellos.
+- [Vigente] **De qué depende cada punto lo dicen las derivadas**, no reglas:
+  en la ejecución dual llevan derivada todos los puntos libres y todos los
+  números que el motor puede cambiar (los de arriba), y cada punto que usa una
+  restricción depende de los que aparecen en las suyas. Así se mueven también
+  los puntos calculados a mano (`point(a.x + 10, 0)`, una variable
+  intermedia, un punto que devuelve una función del usuario) y no se pierden
+  dependencias (`midpoint([a.x + 10, 0], b)` depende de `a` y de `b`). Un punto
+  calculado que no depende de nada que el motor pueda mover es fijo; si su
+  restricción no se cumple, Detalles lo dice, con «Escribir los números» si es
+  un `point()` del nivel principal. Sin límite de entradas (antes, 40: con más,
+  algunas esquinas se quedaban fuera sin avisar). Qué números puede cambiar el
+  motor no cambia. Descartado por ahora: que pueda cambiar cualquier número
+  escrito del que dependa un punto (el `10` de `a.x + 10`, el `2` de `w * 2`):
+  reescribiría números que no son medidas.
+- Sustituye a [Decidido] «un punto calculado bloquea solo su restricción»
+  (B1): ya solo se bloquea la de un punto que no existe (`null`).
 - [Vigente] **El motor prefiere mover puntos**: las medidas de las figuras solo
   cambian si con los puntos no basta, y entonces se parte de lo que ya
   consiguieron los puntos, para que solo cambie lo que hace falta.
@@ -296,13 +310,10 @@ ver §10).
 - [Vigente] **Un punto que calcula la biblioteca se restringe** (`midpoint(a,
   b)`, `intersectionPoint(r.sides[1], k)`, `project`, `mirror`…): entra
   en el motor como las esquinas de las figuras, que se mueven con lo que las
-  mueve. De qué depende sale de los argumentos de la llamada del usuario que
-  lo creó (`calcDeps` en runtime.js): sus puntos libres, los puntos de
-  figuras (con sus puntos libres y sus números escritos), los radios y otros
-  puntos calculados así. Cuánto lo mueve cada uno se mide volviendo a
-  ejecutar, como con las figuras. Si un argumento es una cuenta escrita a mano
-  (`midpoint([a.x + 10, 0], b)`), esa parte no se ve; la comprobación tras
-  resolver lo marca como no cumplida si hace falta.
+  mueve. De qué depende y cuánto lo dicen las derivadas (§4.3), también si un
+  argumento es una cuenta escrita a mano (`midpoint([a.x + 10, 0], b)`).
+  Antes salía de los argumentos de la llamada del usuario (`calcDeps`, que
+  sigue para cuando no se puede derivar) y esa parte no se veía.
 - [Vigente] **Un punto que ya no existe no para el dibujo**: `null` donde
   una restricción espera un punto (un `intersectionPoint` de lados que ya no
   se cortan) deja esa restricción rota, en rojo («el punto ya no existe»),
@@ -310,15 +321,14 @@ ver §10).
   cuando el punto reaparece. Antes era un error que dejaba el dibujo en
   blanco. Solo `null` en un punto: una circunferencia o un lado que falta
   sigue siendo un error del código.
-- [Vigente] **Un punto escrito a mano con cuentas sobre otros no para el
-  dibujo** (`point(a.x + 10, 0)`): sus argumentos ya son números y no se sabe
-  de qué salen, así que la restricción queda bloqueada, en rojo y con el
-  motivo; el motor no la usa y las demás siguen. Si es un `point()` del nivel
-  principal, «Escribir los números» lo deja libre. Antes era un error que
-  dejaba el dibujo en blanco. Descartado meterlo en el motor como fijo: el
-  motor movería `a` creyéndolo quieto y el dibujo saltaría al volver a
-  ejecutar. Los que salen solo de números y constantes sí entran como fijos
-  (arriba).
+- [Vigente] **Un punto escrito a mano con cuentas sobre otros se restringe**
+  (`point(a.x + 10, 0)`): las derivadas dicen de qué sale y el motor mueve
+  `a` (§4.3). Si no sale de nada que el motor pueda mover, entra como fijo; si
+  su restricción no se cumple, Detalles lo dice y, si es un `point()` del
+  nivel principal, «Escribir los números» lo deja libre. Antes (hasta
+  diciembre de 2026) la restricción quedaba bloqueada, porque no se sabía de
+  qué salía; meterlo como fijo sin saberlo habría hecho que el motor moviera
+  `a` creyéndolo quieto.
 - [Vigente] **Quitar una restricción escribe antes lo resuelto**: en la misma
   edición que borra el `keep…()` (Supr, Detalles o Liberar) van los números
   que el motor había cambiado. Si no, lo que la restricción corregía volvería

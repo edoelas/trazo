@@ -156,9 +156,12 @@ describe('restricciones: se escriben como keep…()', () => {
     expect(code).toContain('keepHorizontal(b, d);');
   });
 
-  it('un punto calculado no se restringe: el motivo dice qué hacer', () => {
-    const r = exec('const a = point(0, 0);\nconst b = point(100, 0);\nconst m = midpoint(a, b);\nline(m, [50, 80]);');
-    expect(() => planConstraint('vertical', [pick(r, 50, 40)], r)).toThrow(/m se calcula a partir de otros puntos/);
+  it('un punto calculado se restringe por su nombre: el motor mueve aquello de lo que sale', () => {
+    const r = exec('const a = point(0, 0);\nconst b = point(100, 0);\nconst m = midpoint(a, b);\nline(m, [70, 80]);');
+    const { code } = applyFirst(r, 'vertical', [pick(r, 60, 40)]);
+    expect(code).toMatch(/keepVertical\(\[m, p\d\]\);/);
+    const r2 = exec(code);
+    expect(r2.sketch.constraints.every((c) => c.ok)).toBe(true);
   });
 
   it('liberar quita las restricciones del punto; también se borra una sola', () => {
