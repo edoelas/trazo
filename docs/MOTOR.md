@@ -85,9 +85,8 @@ por restricción).
 2. **Dependencias y derivadas** (`dualUnknowns`, §10.1): una ejecución con
    números duales en la que llevan derivada todos los puntos libres y todos
    los números que el motor puede cambiar; cada punto usado depende de los
-   que aparecen en sus derivadas, sin límite de entradas. Si no puede (la
-   forma de una pieza de booleana cambia al mover un poco sus entradas, o la
-   ejecución dual falla), `figureUnknowns` lo hace como antes (con él, los
+   que aparecen en sus derivadas, sin límite de entradas. Si no puede (un
+   vértice de una booleana sin derivadas, §5, o la ejecución dual falla), `figureUnknowns` lo hace como antes (con él, los
    vértices de las piezas son fijos): las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
    mucho 40 entradas (`FIGURE_INPUT_LIMIT`) y se ejecuta el dibujo entero con
    cada una un poco cambiada. Resultado: un modelo
@@ -138,14 +137,31 @@ por restricción).
   `origin`: una esquina de una entrada o el cruce de dos curvas, afinado con
   Newton. La geometría se recalcula como trozo exacto de su curva. Las piezas
   los guardan y otra booleana que las combine los hereda, así que el origen
-  apunta siempre a las figuras de verdad. Dos trozos seguidos de un mismo
-  tramo de entrada se unen (path-bool parte un lado donde lo toca la esquina
-  de otra figura, aunque siga recto: el número de vértices cambiaría según
-  toque o no). Los tramos diminutos se quitan después de buscar los demás;
-  donde se quitó uno, el vértice puede quedar hasta a 10⁻⁵ del tamaño de una
-  de sus curvas. Comprobado en el corpus, en 300 casos al azar sobre una
-  rejilla (lados comunes, esquinas sobre lados, tangencias) y en 200 sin
-  casos degenerados, donde mover cada figura 10⁻⁷ no cambia ningún origen.
+  apunta siempre a las figuras de verdad (el runtime da a cada curva la clave
+  de la acción que creó su figura, `<acción>:<contorno>:<tramo>`). Dos
+  trozos seguidos de un mismo tramo de entrada se unen (path-bool parte un
+  lado donde lo toca la esquina de otra figura, aunque siga recto: el
+  número de vértices cambiaría según toque o no). Los tramos diminutos se
+  quitan después de buscar los demás; donde se quitó uno, el vértice puede
+  quedar hasta a 10⁻⁵ del tamaño de una de sus curvas. Comprobado en el
+  corpus, en 300 casos al azar sobre una rejilla (lados comunes, esquinas
+  sobre lados, tangencias) y en 200 sin casos degenerados, donde mover cada
+  figura 10⁻⁷ no cambia ningún origen.
+- **Derivadas de los vértices, por su origen** (`originGrad` en
+  `runtime.js`): el runtime apunta cada curva de entrada con sus puntos de
+  control (con sus derivadas) y su transformación. Una esquina se mueve con
+  su punto de control; un cruce A(ta) = B(tb), con las dos curvas: derivando,
+  A′·dta − B′·dtb = dB − dA (un sistema de 2×2), y el vértice se mueve
+  dA + A′·dta. Si las curvas son casi tangentes (menos de 10⁻⁶ rad), el cruce
+  no se mueve de forma continua y el vértice va sin derivadas (`__nograd`;
+  el motor vuelve a `figureUnknowns`). Cerca de la tangencia la derivada es
+  grande, y es la de verdad: una recta que entra 0,001 en una circunferencia
+  mueve los cruces unas 95 veces más que sus entradas. Donde coinciden una
+  esquina y otra curva (una esquina sobre un lado), el origen es la esquina
+  y la derivada, la de un lado (como la de `abs` en 0). Comprobado frente a
+  diferencias centradas volviendo a ejecutar el dibujo
+  (`test/boolean-derivadas.test.js`), con transformaciones, booleanas de
+  piezas y 40 casos al azar.
 - Las entradas pasan a construcción (acción `consumed`) y el resultado hereda
   el estilo de la primera.
 - Las restricciones apuntan a las entradas, que tienen nombre fijo. Los
@@ -313,14 +329,13 @@ Cómo está hecho:
   `figure()`, `cPoint` y los radios guardan las derivadas (`grad`).
 - Los cruces de `geom.js` no están instrumentados: `dualApply` les mide la
   derivada con diferencias centradas sobre la función (barata), sin volver a
-  ejecutar el dibujo. Las booleanas, igual (path-bool tampoco está
-  instrumentada): `dualApply` mueve un poco sus entradas en la dirección de
-  cada entrada del motor (dos centros y dos radios en vez de unos 50
-  números) y compara los vértices de las piezas por su índice. Eso necesita
-  que el orden no cambie al mover tan poco (`startIndex`, sin tramos de
-  longitud cero, §5); si aun así cambia la forma o un vértice salta (un
-  vértice que aparece, una pieza que se parte), `strict` lo rechaza y se
-  vuelve a lo de antes, con los vértices de las piezas fijos en esa pasada.
+  ejecutar el dibujo, en la dirección de cada entrada del motor (dos centros
+  y dos radios en vez de unos 50 números). Las booleanas (path-bool tampoco
+  está instrumentada) se derivan por el origen de cada vértice (§5): exactas
+  y con una sola llamada a path-bool. Antes también usaban `dualApply`,
+  comparando los vértices por su índice (una llamada más por cada entrada, y
+  sin derivadas si al mover un poco cambiaba la forma): `booleana-anidada`
+  pasa de 8 pasadas y 52 ms a 3 pasadas y 5 ms.
 - `dualUnknowns` hace lo mismo que `figureUnknowns`, con **las mismas
   entradas** (las que eligen las reglas de ahora), pero con una ejecución
   dual en vez de una por entrada. `runSketch` la usa si recibe
@@ -407,5 +422,5 @@ Lo que falta:
    (sin reglas ni límite de 40). Siguiente: §10.1, «Lo que falta».
 4. **Piezas de booleana con identidad estable** (hecho): cada tramo y cada
    vértice saben de dónde salen, y los vértices y las piezas se ordenan por
-   ese origen (§5). Siguiente: sus derivadas, a partir del origen.
+   ese origen (§5), y sus derivadas salen de él.
 5. Las claves por orden de traza (P5), junto con el punto 3.

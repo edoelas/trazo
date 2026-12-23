@@ -236,22 +236,20 @@ const DUAL_NUMBER = Object.assign((v) => Number(dualValue(v)), {
 
 /**
  * f(...args) con derivadas, para cuentas del núcleo que no están
- * instrumentadas (los cruces de geom.js, las booleanas): se mide cuánto cambia
- * el resultado al mover un poco los números duales de los argumentos
- * (diferencias centradas sobre f; no se vuelve a ejecutar el dibujo) y se
- * encadena con sus derivadas. Se mueve en la dirección de cada entrada del
- * motor (todos los números que dependen de ella a la vez) o de cada número,
- * lo que dé menos llamadas a f: una booleana de dos circunferencias tiene unos
- * 50 números y solo 6 entradas (dos centros y dos radios).
+ * instrumentadas (los cruces de geom.js): se mide cuánto cambia el resultado
+ * al mover un poco los números duales de los argumentos (diferencias
+ * centradas sobre f; no se vuelve a ejecutar el dibujo) y se encadena con sus
+ * derivadas. Se mueve en la dirección de cada entrada del motor (todos los
+ * números que dependen de ella a la vez) o de cada número, lo que dé menos
+ * llamadas a f: dos circunferencias son unos 50 números y solo 6 entradas
+ * (dos centros y dos radios). Los números del resultado se comparan por su
+ * sitio: f tiene que dar siempre la misma forma (las booleanas no, y sus
+ * vértices se derivan por su origen: originGrad).
  *
  * depth: hasta qué profundidad se buscan números en los argumentos y en el
- * resultado. strict: los números del resultado se comparan por su sitio, así
- * que si al mover un poco cambia la forma del resultado (otro número de
- * piezas, una pieza que pasa delante de otra, un contorno que empieza en otro
- * vértice: un número que salta en vez de moverse poco), las derivadas no
- * valdrían; con strict se devuelve null en vez de unas derivadas falsas.
+ * resultado.
  */
-function dualApply(f, args, { depth: maxDepth = 3, strict = false } = {}) {
+function dualApply(f, args, { depth: maxDepth = 3 } = {}) {
   const leaves = [];
   const strip = (x, depth) => {
     if (x instanceof Dual) return x.v;
@@ -277,12 +275,12 @@ function dualApply(f, args, { depth: maxDepth = 3, strict = false } = {}) {
     dirs = [...seeds].map((s) => {
       const moved = leaves.filter((leaf) => leaf.d[s]).map((leaf) => [leaf, leaf.d[s]]);
       const big = Math.max(...moved.map(([, c]) => Math.abs(c)));
-      return { moved, h: (1e-6 * scale) / big, step: 1e-6 * scale, d: { [s]: 1 } };
+      return { moved, h: (1e-6 * scale) / big, d: { [s]: 1 } };
     });
   } else {
     dirs = leaves.map((leaf) => {
       const h = 1e-6 * Math.max(1, Math.abs(leaf.v));
-      return { moved: [[leaf, 1]], h, step: h, d: leaf.d };
+      return { moved: [[leaf, 1]], h, d: leaf.d };
     });
   }
   const at = (dir, sign) => {
@@ -292,12 +290,6 @@ function dualApply(f, args, { depth: maxDepth = 3, strict = false } = {}) {
     return r;
   };
   const parts = dirs.map((dir) => ({ dir, p: at(dir, 1), m: at(dir, -1) }));
-  if (strict) {
-    const form = (x, depth) => (typeof x === 'number' ? '#' : !x || typeof x !== 'object' || depth > maxDepth ? JSON.stringify(x) : `${Array.isArray(x) ? '[' : '{'}${Object.keys(x).map((k) => `${k}:${form(x[k], depth + 1)}`).join(',')}}`);
-    const want = form(base, 0);
-    if (parts.some(({ p, m }) => form(p, 0) !== want || form(m, 0) !== want)) return null;
-  }
-  let jumped = false;
   // cada número del resultado: su valor y, si cambia con algún argumento, sus derivadas
   const dress = (x, path) => {
     if (typeof x === 'number') {
@@ -307,8 +299,6 @@ function dualApply(f, args, { depth: maxDepth = 3, strict = false } = {}) {
         const get = (r) => path.reduce((o, k) => (o == null ? undefined : o[k]), r);
         const P = get(p);
         const Q = get(m);
-        // si salta más de mil veces lo que se han movido los argumentos, no es el mismo
-        if (strict && (Math.abs(P - x) > 1e3 * dir.step || Math.abs(Q - x) > 1e3 * dir.step)) jumped = true;
         const der = typeof P === 'number' && typeof Q === 'number' ? (P - Q) / (2 * dir.h) : typeof P === 'number' ? (P - x) / dir.h : typeof Q === 'number' ? (x - Q) / dir.h : 0;
         if (!der) continue;
         any = true;
@@ -321,8 +311,7 @@ function dualApply(f, args, { depth: maxDepth = 3, strict = false } = {}) {
     for (const k of Object.keys(x)) out[k] = dress(x[k], [...path, k]);
     return out;
   };
-  const res = dress(base, []);
-  return jumped ? null : res;
+  return dress(base, []);
 }
 
 /** Copia de un argumento que se puede enviar desde el Worker (puntos con su ref). */
@@ -777,6 +766,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
       const g = q.__grad ? new GeomPoint(new Dual(q.x, q.__grad.x), new Dual(q.y, q.__grad.y), figurePointKey(entry.i, i)) : new GeomPoint(q.x, q.y, figurePointKey(entry.i, i));
       Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums, calc }, enumerable: false });
+      if (q.__nograd) Object.defineProperty(g, '__nograd', { value: true });
       return g;
     });
     const fig = {
@@ -794,7 +784,12 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   function shapeFigure(contours, opts, data = {}) {
     const list = contours.map((c) => {
       if (!Array.isArray(c) || !c.length || c[0].type !== 'M' || c.slice(1).some((s) => s.type !== 'L' && s.type !== 'C')) fail('cada contorno empieza con M y sigue con L o C');
-      return c.map((s) => (s.type === 'C' ? { type: 'C', c1: pt(s.c1, 'c1'), c2: pt(s.c2, 'c2'), p: pt(s.p, 'p') } : { type: s.type, p: pt(s.p, 'p') }));
+      return c.map((s) => {
+        const p = pt(s.p, 'p');
+        // un vértice de una booleana cuyas derivadas no se saben (booleanCall)
+        if (s.p.__nograd) Object.defineProperty(p, '__nograd', { value: true });
+        return s.type === 'C' ? { type: 'C', c1: pt(s.c1, 'c1'), c2: pt(s.c2, 'c2'), p } : { type: s.type, p };
+      });
     });
     const e = record('shape', { contours: list, ...data }, opts);
     const raw = [];
@@ -830,42 +825,125 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     });
     if (list.length < 2) fail(`${fn}() necesita al menos dos figuras: ${fn}(a, b)`);
     const st = style(opts);
-    // cada figura, a las coordenadas de esta llamada (pueden tener translate / rotate distintos)
     const inv = invert(matrix);
-    const mats = figs.map((g) => multiply(inv, g.__geo.matrix));
-    const shapesOf = (contours) =>
-      contours.map((cs, gi) => {
-        const m = mats[gi];
-        const T = (p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
-        return cs.map((c) => c.map((s) => (s.type === 'C' ? { type: 'C', c1: T(s.c1), c2: T(s.c2), p: T(s.p) } : { type: s.type, p: T(s.p) })));
-      });
-    const run = (contours) => booleanOp(op, shapesOf(contours));
-    // dualApply compara la forma del resultado: sin los orígenes de los vértices
-    const bare = (r) => ({ pieces: r.pieces.map((pc) => ({ contours: pc.contours.map((c) => c.map(({ type, p, c1, c2 }) => (type === 'C' ? { type, c1, c2, p } : { type, p }))) })) });
+    // cada figura, a las coordenadas de esta llamada (pueden tener translate /
+    // rotate distintos), con sus curvas apuntadas en leafCurves; las piezas de
+    // otra booleana llevan de dónde sale cada tramo y cada vértice (srcs), así
+    // que los orígenes del resultado apuntan a las curvas de las figuras de verdad
+    const shapes = figs.map((g) => {
+      const geo = g.__geo;
+      if (!geo.srcs) addLeafCurves(geo);
+      const m = multiply(inv, geo.matrix);
+      const T = (p) => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+      return geo.contours.map((c, ci) =>
+        c.map((s, k) => {
+          const e = s.type === 'C' ? { type: 'C', c1: T(s.c1), c2: T(s.c2), p: T(s.p) } : { type: s.type, p: T(s.p) };
+          const o = geo.srcs && geo.srcs[ci][k];
+          return o ? { ...e, src: o.src, origin: o.origin } : e;
+        })
+      );
+    });
     let res;
-    // en modo dual, los vértices de las piezas llevan sus derivadas (dualApply
-    // sobre la booleana con las entradas como duales); si al mover un poco
-    // cambian las piezas, sin derivadas (el motor usa figureUnknowns)
-    let grads = false;
     try {
-      if (dual) {
-        const D = (q) => (q.__grad ? { x: new Dual(q.x, q.__grad.x), y: new Dual(q.y, q.__grad.y) } : q);
-        const withDuals = figs.map((g) => g.__geo.contours.map((c) => c.map((s) => (s.type === 'C' ? { type: 'C', c1: D(s.c1), c2: D(s.c2), p: D(s.p) } : { type: s.type, p: D(s.p) }))));
-        res = dualApply((contours) => bare(run(contours)), [withDuals], { depth: 8, strict: true });
-        grads = res != null;
-      }
-      if (!res) res = run(figs.map((g) => g.__geo.contours));
+      res = booleanOp(op, shapes, { keys: figs.map((g) => String(g.__geo.op)) });
     } catch (e) {
       fail(`${fn}(): no se ha podido calcular (${e.message})`);
+    }
+    // en modo dual, cada vértice de las piezas lleva sus derivadas, calculadas
+    // con su origen (originGrad); si no se pueden calcular, ese vértice no se
+    // mueve en esa pasada (__nograd: el motor usa figureUnknowns)
+    if (dual) {
+      for (const pc of res.pieces)
+        for (const c of pc.contours)
+          for (const e of c) {
+            const g = e.origin ? originGrad(e.origin, inv) : null;
+            if (g) e.p = { x: new Dual(e.p.x, g.x), y: new Dual(e.p.y, g.y) };
+            else e.p = Object.defineProperty({ x: e.p.x, y: e.p.y }, '__nograd', { value: true });
+          }
     }
     // las entradas pasan a construcción (la escena lo aplica al montarse)
     record('consumed', { ops: figs.map((g) => g.__geo.op) });
     const n = res.pieces.length;
     // styled: el estilo es el último argumento (así el visor sabe dónde escribirlo);
     // inherit: la acción que creó la primera entrada, de la que hereda el estilo
-    const pieces = res.pieces.map((pc, i) => shapeFigure(pc.contours, st, { boolean: op, piece: i, pieces: n, inherit: figs[0].__geo.op, ...(opts !== undefined ? { styled: true } : {}) }));
-    if (dual && !grads) for (const pc of pieces) for (const p of pc.points) if (p instanceof GeomPoint) Object.defineProperty(p, '__nograd', { value: true });
+    const pieces = res.pieces.map((pc, i) => {
+      const fig = shapeFigure(pc.contours, st, { boolean: op, piece: i, pieces: n, inherit: figs[0].__geo.op, ...(opts !== undefined ? { styled: true } : {}) });
+      if (pc.contours.every((c) => c.every((e) => e.origin))) fig.__geo.srcs = pc.contours.map((c) => c.map(({ src, origin }) => ({ src, origin })));
+      else fig.__geo.piece = true; // sin orígenes: sus curvas no saben de qué dependen
+      return fig;
+    });
     return { kind: 'pieces', pieces };
+  }
+
+  // ---- de qué depende cada vértice de una booleana (por su origen) ----------
+  //
+  // Cada curva de una figura que entra en una booleana se apunta con su clave
+  // (<acción>:<contorno>:<tramo>, la que usa booleanOp) y sus puntos de control
+  // con sus derivadas. El origen de un vértice nombra una o dos de esas curvas:
+  // una esquina es su punto de control y un cruce, el de dos curvas, que se
+  // mueve con ellas (derivada implícita de A(ta) = B(tb)).
+  const leafCurves = new Map();
+
+  function addLeafCurves(geo) {
+    geo.contours.forEach((c, ci) => {
+      const n = c.length;
+      for (let j = 0; j < n; j++) {
+        const e = c[(j + 1) % n];
+        // como inputSegments en boolean.js: el último tramo cierra con una recta
+        const pts = j === n - 1 ? [c[j].p, c[0].p] : e.type === 'C' ? [c[j].p, e.c1, e.c2, e.p] : [c[j].p, e.p];
+        leafCurves.set(`${geo.op}:${ci}:${j}`, { pts, m: geo.matrix, known: !geo.piece });
+      }
+    });
+  }
+
+  /** La curva `curve` en t, en las coordenadas de la llamada (inv): su tangente y las derivadas del punto. */
+  function leafAt(curve, t, inv) {
+    const L = leafCurves.get(curve);
+    if (!L || !L.known) return null;
+    const m = multiply(inv, L.m);
+    const s = 1 - t;
+    const w = L.pts.length === 2 ? [s, t] : [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
+    const dw = L.pts.length === 2 ? [-1, 1] : [-3 * s * s, 3 * s * s - 6 * s * t, 6 * s * t - 3 * t * t, 3 * t * t];
+    const gx = {};
+    const gy = {};
+    let tx = 0;
+    let ty = 0;
+    L.pts.forEach((q, k) => {
+      tx += dw[k] * (m[0] * q.x + m[2] * q.y);
+      ty += dw[k] * (m[1] * q.x + m[3] * q.y);
+      if (!w[k] || !q.__grad) return;
+      for (const [d, ax] of [[q.__grad.x, 0], [q.__grad.y, 1]])
+        for (const key in d) {
+          gx[key] = (gx[key] || 0) + w[k] * m[ax === 0 ? 0 : 2] * d[key];
+          gy[key] = (gy[key] || 0) + w[k] * m[ax === 0 ? 1 : 3] * d[key];
+        }
+    });
+    return { tx, ty, gx, gy };
+  }
+
+  /** Las derivadas ({ x, y }) del vértice con ese origen, o null si no se pueden calcular. */
+  function originGrad(o, inv) {
+    if (o.kind === 'vertex') {
+      const A = leafAt(o.curve, o.t, inv);
+      return A && { x: A.gx, y: A.gy };
+    }
+    const A = leafAt(o.a.curve, o.a.t, inv);
+    const B = leafAt(o.b.curve, o.b.t, inv);
+    if (!A || !B) return null;
+    // A(ta) = B(tb): A' dta − B' dtb = dB − dA (las de los puntos de control, con t quieto)
+    const det = -A.tx * B.ty + B.tx * A.ty;
+    // casi tangentes: el cruce no se mueve de forma continua con las curvas
+    if (!(Math.abs(det) > 1e-6 * Math.hypot(A.tx, A.ty) * Math.hypot(B.tx, B.ty))) return null;
+    const x = { ...A.gx };
+    const y = { ...A.gy };
+    for (const key of new Set([...Object.keys(A.gx), ...Object.keys(A.gy), ...Object.keys(B.gx), ...Object.keys(B.gy)])) {
+      const rx = (B.gx[key] || 0) - (A.gx[key] || 0);
+      const ry = (B.gy[key] || 0) - (A.gy[key] || 0);
+      const dta = (-B.ty * rx + B.tx * ry) / det;
+      x[key] = (x[key] || 0) + A.tx * dta;
+      y[key] = (y[key] || 0) + A.ty * dta;
+    }
+    return { x, y };
   }
 
   /**

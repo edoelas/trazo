@@ -261,10 +261,11 @@ ver §10).
 - [Vigente] Cuánto mueve cada número a cada punto de la figura sale exacto
   de una ejecución con números duales: las cuentas del usuario y de la
   biblioteca llevan sus derivadas (docs/MOTOR.md §10.1); también los
-  vértices de las piezas de una booleana. Si esa ejecución no puede (una
-  pieza que cambia de forma al mover un poco sus entradas), se mide
-  cambiándolo un poco y volviendo a ejecutar el dibujo, y los vértices de las
-  piezas quedan fijos. El motor resuelve con ese modelo lineal y se repite
+  vértices de las piezas de una booleana, por su origen: una esquina se
+  mueve con su punto de control y un cruce, con las dos curvas que se
+  cortan. Si esa ejecución no puede (un vértice sin origen o el cruce de dos
+  curvas casi tangentes), se mide cambiándolo un poco y volviendo a ejecutar
+  el dibujo, y los vértices de las piezas quedan fijos. El motor resuelve con ese modelo lineal y se repite
   mientras los números se sigan moviendo (hasta 8 pasadas), porque los puntos
   no siempre se mueven en línea recta con ellos.
 - [Vigente] **De qué depende cada punto lo dicen las derivadas**, no reglas:

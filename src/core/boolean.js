@@ -38,11 +38,15 @@ const OPS = {
  * @param {Array<Array<Array<{type: string, p: {x:number,y:number}, c1?: object, c2?: object}>>>} shapes
  * @returns {{ pieces: { contours: Array }[] }} cada pieza: su contorno exterior
  *   y después sus agujeros; los exteriores con área positiva y los agujeros
- *   negativa (regla nonzero). Ordenadas de izquierda a derecha y de arriba abajo.
+ *   negativa (regla nonzero). Ordenadas por el origen de sus vértices.
  *   Cada tramo, con src y origin (si algún tramo no se encuentra en las
  *   entradas, cosa que no debería pasar, ninguno los lleva).
+ * @param {{ keys?: string[] }} [options] keys: la clave de cada figura en las
+ *   claves de sus curvas (`<clave>:<contorno>:<tramo>`; por omisión, su número
+ *   en la llamada). Las curvas de figuras distintas, aunque sean de llamadas
+ *   distintas, necesitan claves distintas para que `curve` diga cuál es.
  */
-export function booleanOp(op, shapes) {
+export function booleanOp(op, shapes, { keys } = {}) {
   if (!(op in OPS)) throw new Error(`operación booleana desconocida: ${op}`);
   if (!Array.isArray(shapes) || shapes.length < 2) throw new Error('una operación booleana necesita al menos dos figuras');
   const inputs = shapes.map((sh) => ({ path: toSegments(sh), fillRule: FillRule.NonZero }));
@@ -50,7 +54,7 @@ export function booleanOp(op, shapes) {
   const thin = minWidth(shapes);
   // de dónde sale cada tramo: se busca con los tramos tal como los da path-bool
   // (exactos), antes de quitar los diminutos, que mueven a sus vecinos
-  const ins = inputSegments(shapes);
+  const ins = inputSegments(shapes, keys);
   const tol = Math.max(1e-9, ORIGIN_TOL * (thin / 1e-6));
   let located = true;
   const loops = [];
@@ -401,7 +405,7 @@ function prefixOrigin(o, i) {
  * contorno va del vértice j al j + 1 (el último, al primero); su `src` lo
  * trae la entrada j + 1 (el del cierre, la 'M').
  */
-function inputSegments(shapes) {
+function inputSegments(shapes, keys) {
   const out = [];
   shapes.forEach((sh, i) =>
     sh.forEach((c, ci) => {
@@ -410,7 +414,7 @@ function inputSegments(shapes) {
         const e = c[(j + 1) % n];
         const src = e.src;
         return {
-          curve: src ? src.curve : `${i}:${ci}:${j}`,
+          curve: src ? src.curve : `${keys ? keys[i] : i}:${ci}:${j}`,
           rank: src && src.rank ? [i, ...src.rank] : [i, ci, j],
           t0: src ? src.t0 : 0,
           t1: src ? src.t1 : 1,

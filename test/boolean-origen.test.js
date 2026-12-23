@@ -9,9 +9,9 @@ vi.mock('../src/core/boolean.js', async (orig) => {
   const m = await orig();
   return {
     ...m,
-    booleanOp: (op, shapes) => {
-      const r = m.booleanOp(op, shapes);
-      CALLS.push({ op, shapes, r });
+    booleanOp: (op, shapes, options) => {
+      const r = m.booleanOp(op, shapes, options);
+      CALLS.push({ op, shapes, options, r });
       return r;
     },
   };
@@ -43,6 +43,7 @@ function circle(cx, cy, r) {
 
 /** Los puntos del tramo j del contorno (el último, el cierre). */
 function curveOf(shapes, key) {
+  if (shapes instanceof Map) return shapes.get(key);
   const [i, ci, j] = key.split(':').map(Number);
   const c = shapes[i][ci];
   const a = c[j].p;
@@ -179,7 +180,25 @@ describe('booleanas: de dónde sale cada tramo y cada vértice', () => {
       createRuntime({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }).run(ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId });
     }
     expect(CALLS.length).toBeGreaterThan(15);
-    for (const { shapes, r } of CALLS) check(shapes, r);
+    // el runtime da a las curvas de cada figura la clave de su acción; las de
+    // una pieza de otra booleana apuntan a las curvas de las figuras de verdad,
+    // apuntadas al pasar por una llamada anterior
+    const curves = new Map();
+    let nested = 0;
+    for (const { shapes, options, r } of CALLS) {
+      expect(options.keys.length).toBe(shapes.length);
+      shapes.forEach((sh, i) =>
+        sh.forEach((c, ci) =>
+          c.forEach((e, j) => {
+            const key = `${options.keys[i]}:${ci}:${j}`;
+            if (!c[(j + 1) % c.length].src) curves.set(key, curveOf(shapes, `${i}:${ci}:${j}`));
+          })
+        )
+      );
+      if (shapes.some((sh) => sh.some((c) => c.some((e) => e.src)))) nested++;
+      check(curves, r);
+    }
+    expect(nested, 'alguna booleana de piezas').toBeGreaterThan(0);
   });
 });
 
