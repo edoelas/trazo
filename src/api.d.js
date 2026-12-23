@@ -40,7 +40,7 @@ interface Circle { readonly kind: 'circle'; readonly c: PointLike; readonly r: n
 interface FigureSide { readonly kind: 'segment' | 'curve'; readonly a: Point; readonly b: Point }
 /** Lo que se dibuja con un trazo: sus puntos (el inicio y el final de cada tramo, en orden) y sus lados (del punto i al i + 1, y en uno cerrado, del último al primero). Sirven para restricciones y cotas: keepDistance(r.points[0], r.points[3], 80), keepHorizontal(r.sides[0]). */
 interface Figure { readonly kind: 'figure'; readonly closed: boolean; readonly points: Point[]; readonly sides: FigureSide[] }
-/** Resultado de una operación booleana: sus piezas, cada una una figura (un contorno exterior y sus agujeros). Cuántas hay puede cambiar al mover las entradas: recórrelas con for (const p of u.pieces). Van de izquierda a derecha y de arriba abajo, y los puntos de cada contorno empiezan por el de más a la izquierda (si empatan, el de más arriba). Se puede volver a combinar entero: subtract(u, c). */
+/** Resultado de una operación booleana: sus piezas, cada una una figura (un contorno exterior y sus agujeros). Cuántas hay puede cambiar al mover las entradas: recórrelas con for (const p of u.pieces). Se ordenan por el origen de sus vértices: cada contorno empieza por la primera esquina de la primera figura que quede (si no queda ninguna, por el primer cruce) y la primera pieza es la que tiene ese vértice. Se puede volver a combinar entero: subtract(u, c). */
 interface Pieces { readonly kind: 'pieces'; readonly pieces: Figure[] }
 /** Lo que combinan las operaciones booleanas: una figura cerrada (rect, circle, polygon, close()…) o el resultado de otra booleana. */
 type Shape = Figure | Circle | Pieces;

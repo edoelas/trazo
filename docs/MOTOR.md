@@ -122,17 +122,15 @@ por restricción).
 
 - path-bool calcula las piezas con las curvas exactas, sobre los contornos de
   las entradas ya transformados.
-- Cada pieza es un objeto de la escena (una figura de varios contornos). Se
-  ordenan de izquierda a derecha y de arriba abajo, y se exponen como
-  `u.pieces[i]`.
-- Cada contorno empieza en su vértice de más a la izquierda (si empatan a
-  menos de 10⁻⁴ del tamaño, el de más arriba): `startIndex` en `boolean.js`,
-  el único sitio que decide el orden. path-bool empieza por uno distinto al
-  mover las entradas una millonésima, así que los vértices no se podían
-  comparar por su índice (ni para las derivadas ni para
-  `u.pieces[0].points[0]`). Cambia de vértice si otro pasa a ser el de más a
-  la izquierda; para que no cambie, ordenar por el origen de cada vértice
-  (P4).
+- Cada pieza es un objeto de la escena (una figura de varios contornos), y
+  se expone como `u.pieces[i]`.
+- **Orden por origen** (DISENO §4.5): cada contorno empieza por su vértice de
+  origen menor (`compareOrigin`: las esquinas antes que los cruces, por
+  figura, contorno e índice) y las piezas se ordenan por los suyos
+  (`startIndex` y `pieces` en `boolean.js`). path-bool empieza por uno
+  distinto al mover las entradas una millonésima, así que sin esto los
+  vértices no se podían comparar por su índice. Sin orígenes (no debería
+  pasar), el de más a la izquierda y las piezas de izquierda a derecha.
 - **De dónde sale cada tramo y cada vértice.** path-bool no lo dice, así que
   `boolean.js` lo reconstruye: cada tramo del resultado se busca en las
   entradas (path-bool se aleja de ellas ~10⁻¹⁴; la tolerancia es 10⁻⁷ del
@@ -266,9 +264,11 @@ tolerancias (1e-9 frente a 1e-12), su orden de los índices y su idea de
 dependía de haber copiado la fórmula. Ahora los tres usan `curveCrossings`;
 path-bool sigue con el suyo.
 
-**P4. `u.pieces[i]` se reengancha.** Las piezas se numeran por su posición; si
-al arrastrar cambian de orden o de número, `u.pieces[1]` pasa a ser otra
-pieza. Es justo lo que se evitó con los cruces (DISENO §4.5).
+**P4. `u.pieces[i]` se reengancha** (resuelto en parte: se ordenan por el
+origen de sus vértices, §5). Se numeraban por su posición; si al arrastrar
+cambiaban de orden, `u.pieces[1]` pasaba a ser otra pieza. Ahora solo
+cambia si aparece o desaparece una pieza antes que ella. Es justo lo que se
+evitó con los cruces (DISENO §4.5).
 
 **P5. Las claves dependen del orden de ejecución.** `g<acción>.<i>` y
 `calc:<acción>` son la posición en la traza: un bucle cuyo número de vueltas
@@ -405,10 +405,7 @@ Lo que falta:
    las entradas de ahora. Derivadas exactas y la mitad de tiempo en los casos
    no lineales; las pasadas no bajan. Las duales eligen ya las entradas
    (sin reglas ni límite de 40). Siguiente: §10.1, «Lo que falta».
-4. **Piezas de booleana con identidad estable**. Hecho: los vértices de cada
-   contorno en un orden estable (el de más a la izquierda primero, §5).
-   Falta: las piezas, que siguen por su posición (P4); la firma de su región
-   ayuda poco (en una resta todas tienen la misma), así que mejor por el
-   origen de sus vértices, que serviría también para el orden de los
-   vértices y para sus derivadas exactas.
+4. **Piezas de booleana con identidad estable** (hecho): cada tramo y cada
+   vértice saben de dónde salen, y los vértices y las piezas se ordenan por
+   ese origen (§5). Siguiente: sus derivadas, a partir del origen.
 5. Las claves por orden de traza (P5), junto con el punto 3.

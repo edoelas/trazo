@@ -207,21 +207,33 @@ function pieces(loops, thin) {
       contours: [toContour(o.segs, o.area < 0, tie), ...o.holes.map((h) => toContour(h.segs, h.area > 0, tie))],
     };
   });
-  out.sort((a, b) => Math.round((a.x - b.x) * 1e6) || Math.round((a.y - b.y) * 1e6));
+  // por el origen de sus vértices (la que tiene la primera esquina de la
+  // primera figura, antes); sin orígenes, de izquierda a derecha y de arriba abajo
+  const origins = (p) => p.contours.flatMap((c) => c.map((e) => e.origin)).sort(compareOrigin);
+  if (out.every((p) => p.contours.every((c) => c.every((e) => e.origin)))) {
+    const keys = new Map(out.map((p) => [p, origins(p)]));
+    out.sort((a, b) => compareOriginLists(keys.get(a), keys.get(b)));
+  } else out.sort((a, b) => Math.round((a.x - b.x) * 1e6) || Math.round((a.y - b.y) * 1e6));
   return out.map((p) => ({ contours: p.contours }));
 }
 
 /**
- * Por qué vértice empieza un contorno (el índice del tramo que sale de él):
- * el de más a la izquierda y, si empatan (a menos de `tie` en x), el de más
- * arriba. path-bool empieza cada vez por uno distinto, aunque las figuras
- * apenas se muevan; con esto u.pieces[i].points[0] es siempre el mismo
- * vértice mientras siga siendo el de más a la izquierda, y las derivadas de
- * los vértices se pueden comparar por su sitio (docs/MOTOR.md §5). Es el único
- * sitio que decide el orden: para ordenar por el origen de cada vértice (la
- * esquina de una entrada, el cruce de dos lados) basta cambiar esta función.
+ * Por qué vértice empieza un contorno (el índice del tramo que sale de él).
+ * path-bool empieza cada vez por uno distinto, aunque las figuras apenas se
+ * muevan. Con orígenes, por el menor (compareOrigin): la primera esquina de
+ * la primera figura que quede y, si no queda ninguna, el primer cruce; así
+ * u.pieces[i].points[0] sigue siendo el mismo aunque otros vértices aparezcan
+ * o se muevan (docs/MOTOR.md §5). Sin orígenes, el de más a la izquierda y, si
+ * empatan (a menos de `tie` en x), el de más arriba.
  */
 function startIndex(ss, tie) {
+  if (ss.every((s) => s.from)) {
+    let best = 0;
+    ss.forEach((s, i) => {
+      if (compareOrigin(s.from, ss[best].from) < 0) best = i;
+    });
+    return best;
+  }
   const xs = ss.map((s) => first(s));
   const minX = Math.min(...xs.map((p) => p[0]));
   let best = -1;
@@ -357,6 +369,15 @@ const ORIGIN_TOL = 1e-7; // por el tamaño de las figuras: path-bool se aleja ~1
 /** Orden de dos rangos ([figura, contorno, tramo…]): como palabras, número a número. */
 function compareRank(a, b) {
   for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+/** Orden de dos listas de orígenes (ya ordenadas): como palabras, origen a origen. */
+function compareOriginLists(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const c = compareOrigin(a[i], b[i]);
+    if (c) return c;
+  }
   return a.length - b.length;
 }
 

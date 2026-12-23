@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="142" height="142" viewBox="-21 -21 142 142">
 <path d="M-21 -21L121 -21L121 121L-21 121Z" fill="#ffffff"/>
-<path d="M0 0L100 0L100 100L0 100ZM7.574 50L50 92.426L92.426 50L50 7.574Z" fill="#219ebc"/>
-<path d="M0 0L100 0L100 100L0 100ZM7.574 50L50 92.426L92.426 50L50 7.574Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L100 0L100 100L0 100ZM50 7.574L7.574 50L50 92.426L92.426 50Z" fill="#219ebc"/>
+<path d="M0 0L100 0L100 100L0 100ZM50 7.574L7.574 50L50 92.426L92.426 50Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

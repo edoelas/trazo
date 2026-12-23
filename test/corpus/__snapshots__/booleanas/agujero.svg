@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="162" height="122" viewBox="-21 -21 162 122">
 <path d="M-21 -21L141 -21L141 101L-21 101Z" fill="#ffffff"/>
-<path d="M0 0L120 0L120 80L0 80ZM45 40C45 48.284 51.716 55 60 55C68.284 55 75 48.284 75 40C75 31.716 68.284 25 60 25C51.716 25 45 31.716 45 40Z" fill="#f2cc8f"/>
-<path d="M0 0L120 0L120 80L0 80ZM45 40C45 48.284 51.716 55 60 55C68.284 55 75 48.284 75 40C75 31.716 68.284 25 60 25C51.716 25 45 31.716 45 40Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L120 0L120 80L0 80ZM75 40C75 31.716 68.284 25 60 25C51.716 25 45 31.716 45 40C45 48.284 51.716 55 60 55C68.284 55 75 48.284 75 40Z" fill="#f2cc8f"/>
+<path d="M0 0L120 0L120 80L0 80ZM75 40C75 31.716 68.284 25 60 25C51.716 25 45 31.716 45 40C45 48.284 51.716 55 60 55C68.284 55 75 48.284 75 40Z" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

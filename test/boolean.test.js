@@ -169,14 +169,46 @@ describe('booleanas: orden estable de los vértices', () => {
   const types = (r) => r.pieces.map((pc) => pc.contours.map((c) => c.map((s) => s.type).join('')).join('|')).join(' / ');
   const cut = (dx) => booleanOp('subtract', [rect(0, 0, 100, 60), circle(100 + dx, 30, 40)]);
 
-  it('cada contorno empieza en su vértice de más a la izquierda y, si empatan, el de más arriba', () => {
-    const r = cut(0);
-    expect(r.pieces[0].contours[0][0].p).toEqual(P(0, 0));
-    // un agujero también: la circunferencia de radio 20 empieza en (−20, 0)
-    const h = booleanOp('subtract', [rect(-50, -50, 100, 100), circle(0, 0, 20)]);
-    const p = h.pieces[0].contours[1][0].p;
-    expect(p.x).toBeCloseTo(-20, 9);
-    expect(p.y).toBeCloseTo(0, 9);
+  const near = (p, x, y) => {
+    expect(p.x).toBeCloseTo(x, 9);
+    expect(p.y).toBeCloseTo(y, 9);
+  };
+
+  it('cada contorno empieza por la primera esquina de la primera figura que quede', () => {
+    near(cut(0).pieces[0].contours[0][0].p, 0, 0); // la esquina 0 del rectángulo
+    // tapada la esquina 0, la 1
+    near(booleanOp('subtract', [rect(0, 0, 100, 60), circle(0, 0, 30)]).pieces[0].contours[0][0].p, 100, 0);
+    // un agujero: el primer punto de la circunferencia, (20, 0)
+    near(booleanOp('subtract', [rect(-50, -50, 100, 100), circle(0, 0, 20)]).pieces[0].contours[1][0].p, 20, 0);
+  });
+
+  it('si no queda ninguna esquina, por el primer cruce (el del primer lado de la primera figura)', () => {
+    // las esquinas del cuadrado, fuera de la circunferencia; las de la circunferencia, fuera del cuadrado
+    const r = booleanOp('intersection', [rect(0, 0, 100, 100), circle(50, 50, 60)]);
+    const o = r.pieces[0].contours[0][0].origin;
+    expect(o.kind).toBe('cross');
+    expect(o.a.rank).toEqual([0, 0, 0]);
+    expect(r.pieces[0].contours[0][0].p.y).toBeCloseTo(0, 9); // en el lado de arriba
+  });
+
+  it('las piezas, por el origen de sus vértices: primero la que tiene la primera esquina', () => {
+    // la banda empieza a la derecha: la pieza de la derecha tiene su esquina 0
+    const band = [[{ type: 'M', p: P(100, 0) }, { type: 'L', p: P(100, 20) }, { type: 'L', p: P(0, 20) }, { type: 'L', p: P(0, 0) }]];
+    const r = booleanOp('subtract', [band, rect(40, -10, 20, 40)]);
+    expect(r.pieces.length).toBe(2);
+    near(r.pieces[0].contours[0][0].p, 100, 0);
+    expect(Math.min(...r.pieces[1].contours[0].map((e) => e.p.x))).toBeCloseTo(0, 9);
+  });
+
+  it('aparecer vértices nuevos, uno de ellos el de más a la izquierda, no cambia por dónde empieza', () => {
+    // la circunferencia, dentro del rectángulo y después asomando por la izquierda
+    const inside = booleanOp('union', [rect(0, 0, 100, 60), circle(20, 30, 10)]);
+    const out = booleanOp('union', [rect(0, 0, 100, 60), circle(0, 30, 15)]);
+    expect(inside.pieces[0].contours[0].length).toBe(4);
+    expect(out.pieces[0].contours[0].length).toBeGreaterThan(4);
+    expect(Math.min(...out.pieces[0].contours[0].map((e) => e.p.x))).toBeCloseTo(-15, 9);
+    near(inside.pieces[0].contours[0][0].p, 0, 0);
+    near(out.pieces[0].contours[0][0].p, 0, 0);
   });
 
   it('mover un poco las figuras no cambia por dónde empieza ni el orden (path-bool sí lo cambiaba)', () => {

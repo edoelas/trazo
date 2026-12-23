@@ -514,13 +514,15 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   dentro del nodo «Resta», tras los enlaces a sus entradas: «pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
   solo se tocan en un punto son piezas separadas. Cuántas hay puede cambiar al
   mover las entradas, así que se recorren: `for (const p of u.pieces)`.
-  Van de izquierda a derecha y de arriba abajo, y los vértices de cada
-  contorno empiezan por el de más a la izquierda (si empatan, el de más
-  arriba): `u.pieces[0].points[0]` sigue siendo el mismo vértice al mover un
-  poco las entradas. Un vértice de una pieza se puede restringir: el motor mueve las
-  entradas (si al moverlas aparece o desaparece un vértice, el índice pasa a
-  ser otro; restringir las entradas o sus cruces con `intersectionPoint` no
-  tiene ese problema).
+  Se ordenan por el origen de sus vértices: cada contorno empieza por la
+  primera esquina de la primera figura que quede (en `subtract(r1, k1)`, la
+  esquina 0 de `r1` si no la tapa `k1`) y, si no queda ninguna, por el
+  primer cruce; la primera pieza es la que tiene ese vértice. Así
+  `u.pieces[0].points[0]` sigue siendo el mismo aunque se muevan las entradas
+  y aparezcan otros vértices. Un vértice de una pieza se puede restringir: el
+  motor mueve las entradas (si al moverlas aparece o desaparece un vértice
+  antes que él, el índice pasa a ser otro; restringir las entradas o sus
+  cruces con `intersectionPoint` no tiene ese problema).
 - **Arrastrar el resultado lo mueve entero**: en el visor se mueven lo mismo
   todas sus figuras de entrada (también las de las booleanas que tenga
   dentro), con un solo Ctrl+Z. Si una entrada solo puede ir en horizontal o en
