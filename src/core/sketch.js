@@ -162,6 +162,17 @@ function literalConst(run, name) {
 }
 
 /**
+ * Restricción que no se cumple con un punto calculado que el motor no ha
+ * podido mover porque no tiene sus derivadas (runSketch: noGrad): cuál y por
+ * qué. { reason, fix: null }, o null.
+ */
+function withoutDerivatives(run, keys) {
+  const noGrad = run.sketch.noGrad || {};
+  const key = keys.find((k) => noGrad[k]);
+  return key ? { reason: `${pointName(run, key)} no se ha podido mover: ${noGrad[key]}`, fix: null } : null;
+}
+
+/**
  * Restricción que no se cumple con un punto que se calcula y no depende de
  * nada que el motor pueda mover (point(p0.x, 110) con p0 fijo): cuenta como
  * fijo. Por qué y, si es un point() del nivel principal, cómo arreglarlo
@@ -263,7 +274,7 @@ export function constraintList(run) {
     let fix = null;
     if (c.blocked?.missing) ({ reason, fix } = { reason: c.blocked.reason, fix: null });
     else if (!c.ok && !reason) {
-      const m = calculatedMeasure(run, keys) || fixedCalculated(run, keys);
+      const m = withoutDerivatives(run, keys) || calculatedMeasure(run, keys) || fixedCalculated(run, keys);
       if (m) ({ reason, fix } = m);
     }
     if (kind?.measureFn && node && node.callee.type === 'Identifier' && sites.get(c.id) === 1) {

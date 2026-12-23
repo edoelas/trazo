@@ -266,8 +266,9 @@ ver §10).
   cortan. Un vértice sin derivadas (sin origen, o el cruce de dos curvas
   casi tangentes) se queda quieto él solo en esa pasada; el resto del dibujo
   sigue con las suyas. Si la ejecución dual no puede (falla o sigue otro
-  camino), se mide cambiándolo un poco y volviendo a ejecutar el dibujo, y
-  los vértices de las piezas quedan fijos. El motor resuelve con ese modelo lineal y se repite
+  camino), solo se mueven los puntos libres: los calculados se quedan
+  quietos, y una restricción que por eso no se cumple dice cuál y por qué.
+  El motor resuelve con ese modelo lineal y se repite
   mientras los números se sigan moviendo (hasta 8 pasadas), porque los puntos
   no siempre se mueven en línea recta con ellos.
 - [Vigente] **De qué depende cada punto lo dicen las derivadas**, no reglas:
@@ -276,7 +277,10 @@ ver §10).
   restricción depende de los que aparecen en las suyas. Así se mueven también
   los puntos calculados a mano (`point(a.x + 10, 0)`, una variable
   intermedia, un punto que devuelve una función del usuario) y no se pierden
-  dependencias (`midpoint([a.x + 10, 0], b)` depende de `a` y de `b`). Un punto
+  dependencias (`midpoint([a.x + 10, 0], b)` depende de `a` y de `b`).
+  Descartado: volver a las reglas (los argumentos de cada llamada, una regla
+  por caso, con huecos) cuando no hay derivadas; se quitaron en diciembre de
+  2026, cuando ya no se usaban en ningún dibujo del corpus. Un punto
   calculado que no depende de nada que el motor pueda mover es fijo; si su
   restricción no se cumple, Detalles lo dice, con «Escribir los números» si es
   un `point()` del nivel principal. Sin límite de entradas (antes, 40: con más,
@@ -317,8 +321,8 @@ ver §10).
   en el motor como las esquinas de las figuras, que se mueven con lo que las
   mueve. De qué depende y cuánto lo dicen las derivadas (§4.3), también si un
   argumento es una cuenta escrita a mano (`midpoint([a.x + 10, 0], b)`).
-  Antes salía de los argumentos de la llamada del usuario (`calcDeps`, que
-  sigue para cuando no se puede derivar) y esa parte no se veía.
+  Antes salía de los argumentos de la llamada del usuario (`calcDeps`) y
+  esa parte no se veía.
 - [Vigente] **Un punto que ya no existe no para el dibujo**: `null` donde
   una restricción espera un punto (un `intersectionPoint` de lados que ya no
   se cortan) deja esa restricción rota, en rojo («el punto ya no existe»),

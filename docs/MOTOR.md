@@ -51,8 +51,8 @@ de cada bucle. De la traza salen la escena y los tiradores.
 |---|---|---|---|
 | Libre | `point(40, 40)` | `id:n` (llamada y vuelta) | Es una incógnita: x e y |
 | Fijo | `point(40, 40, { fixed: true })` | `id:n` | Una constante |
-| De figura | esquina de `rect(p, 100, 60)` | `g<acción>.<i>` | Depende de `p` y de `100`, `60` (`__fig.deps`, `__fig.nums`) |
-| Calculado por la biblioteca | `midpoint(a, b)`, `intersectionPoint(…)` | `calc:<acción>` | Lo que digan sus derivadas (§10.1); `calcDeps` solo si no se puede derivar |
+| De figura | esquina de `rect(p, 100, 60)` | `g<acción>.<i>` | Lo que digan sus derivadas (§10.1): `p` y, si el motor puede cambiarlos, `100` y `60` (`__fig.nums`) |
+| Calculado por la biblioteca | `midpoint(a, b)`, `intersectionPoint(…)` | `calc:<acción>` | Lo que digan sus derivadas (§10.1) |
 | Constante | `point(0, alto + 10)` | `calc:<acción>` | Fijo (se comprobó en el código; no se deriva) |
 | Calculado a mano | `point(a.x + 10, 0)` | `calc:<acción>` | Lo que digan sus derivadas; fijo si no depende de nada |
 | Que no existe | `null` de un `intersectionPoint` | `none:…` | Nada: la restricción queda rota |
@@ -60,17 +60,10 @@ de cada bucle. De la traza salen la escena y los tiradores.
 Las figuras se construyen con `begin` / `lineTo` / `curveTo` / `close`; la
 biblioteca estándar (`rect`, `circle`, `midpoint`…) es JavaScript normal que
 llama a eso. Al cerrar un trazo, `figure()` crea un `GeomPoint` por vértice
-que no era ya un punto, con sus dependencias:
-
-- `deps`: los puntos libres que llegan a la llamada de la biblioteca (por sus
-  argumentos, hasta cierta profundidad);
-- `nums`: los números escritos que llegan a sus medidas (por `numArgs`,
-  subiendo por los parámetros de las funciones del usuario).
-
-Un punto que calcula la biblioteca (`midpoint`) guarda los argumentos de la
-llamada del usuario más interna en la que se creó (`__from`); al usarlo en una
-restricción, `calcDeps` recorre esos argumentos y reúne puntos libres, puntos
-de figuras (con sus `deps` y `nums`), radios y otros puntos calculados.
+que no era ya un punto, con `nums`: los números escritos que llegan a sus
+medidas (por `numArgs`, subiendo por los parámetros de las funciones del
+usuario), los que el motor puede cambiar. De qué depende cada punto lo dicen
+sus derivadas (§4).
 
 ### 3.2 Las restricciones
 
@@ -79,7 +72,7 @@ Cada `keep…()` registra `{ kind, refs, value }`, con las claves de sus puntos.
 cada tipo están en `kinds.js` (`kindResiduals`: una o dos ecuaciones `r = 0`
 por restricción).
 
-## 4. Resolver (`runSketch`, `figureUnknowns`, `solveSketch`)
+## 4. Resolver (`runSketch`, `dualUnknowns`, `solveSketch`)
 
 1. Se ejecuta una vez y se recogen las restricciones.
 2. **Dependencias y derivadas** (`dualUnknowns`, §10.1): una ejecución con
@@ -88,11 +81,11 @@ por restricción).
    que aparecen en sus derivadas, sin límite de entradas. Un punto sin
    derivadas (un vértice de booleana, §5) se queda quieto él solo en esa
    pasada (`sketch.dualFixed`). Si no puede (la ejecución dual falla o
-   sigue otro camino), `figureUnknowns` lo hace como antes (con él, los
-   vértices de las piezas son fijos): las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
-   mucho 40 entradas (`FIGURE_INPUT_LIMIT`) y se ejecuta el dibujo entero con
-   cada una un poco cambiada. Resultado: un modelo
-   **lineal** de cada punto de figura o calculado (`depends`).
+   sigue otro camino: `sketch.dualFallbacks`), solo se mueven los puntos
+   libres (`noDerivatives`); los puntos calculados se quedan quietos, y
+   `sketch.noGrad` dice cuáles y por qué (Detalles lo explica en la
+   restricción). Resultado: un modelo **lineal** de cada punto de figura o
+   calculado (`depends`).
 3. **`solveSketch`** (`solver.js`):
    - incógnitas: las coordenadas de los puntos libres y, en un segundo
      intento, los números escritos (`solvePreferringPoints`: primero se
@@ -255,9 +248,8 @@ distancias, 32 ms y 2 pasadas, todas cumplidas.
 ### Problemas, por gravedad
 
 **P1. Las dependencias se averiguan con reglas sueltas, una por caso**
-(resuelto con las duales, §10.1; las reglas quedan para cuando no se puede
-derivar: una pieza de booleana que cambia de forma al mover un poco sus
-entradas). Es el
+(resuelto con las duales, §10.1; las reglas se quitaron en diciembre de
+2026). Era el
 problema de fondo. `figureDeps` (argumentos de la llamada), `numArgs` con sus
 cadenas de parámetros, las constantes A2, los puntos B2, `calcDeps` y el
 bloqueo de `point(a.x + 10, 0)` son reglas distintas, y cada una tiene huecos
@@ -315,7 +307,7 @@ delante, «números duales»).
 
 ### 10.1 Las duales (prototipo en la rama `prototipo/derivadas`; en uso desde diciembre de 2026)
 
-En uso, con las entradas que eligen las reglas de ahora. La app compila el
+En uso. La app compila el
 programa dual (`compileDual`, solo si hay `keep…` o `measure…`) y lo manda
 al Worker: en el de blob va envuelto como una segunda función, sin eval.
 
@@ -347,15 +339,18 @@ Cómo está hecho:
   comparando los vértices por su índice (una llamada más por cada entrada, y
   sin derivadas si al mover un poco cambiaba la forma): `booleana-anidada`
   pasa de 8 pasadas y 52 ms a 3 pasadas y 5 ms.
-- `dualUnknowns` hace lo mismo que `figureUnknowns`, con **las mismas
-  entradas** (las que eligen las reglas de ahora), pero con una ejecución
-  dual en vez de una por entrada. `runSketch` la usa si recibe
-  `runOpts.dual`; si falla, vuelve a `figureUnknowns`.
-- `npm run derivadas` (`test/derivadas.test.js`) compara las dos formas.
+- `dualUnknowns` da de qué depende cada punto y cuánto, con una ejecución
+  dual en vez de una por entrada (`figureUnknowns`, que hacía eso, se quitó
+  con sus reglas en diciembre de 2026, cuando ya no se usaba en ningún dibujo
+  del corpus). `runSketch` la usa si recibe `runOpts.dual`; sin ella, o si
+  falla, solo se mueven los puntos libres (§4).
+- `npm run derivadas` (`test/derivadas.test.js`) compara sus derivadas con
+  las de volver a ejecutar el dibujo con cada entrada un poco cambiada
+  (diferencias centradas, en el test): coinciden a menos de 10⁻⁹.
 
 Lo medido:
 
-| | Ahora (re-ejecutando) | Duales |
+| | Antes (re-ejecutando) | Duales |
 |---|---|---|
 | Derivadas en el corpus | — | iguales (diferencia < 1e-11) |
 | Derivadas en casos no lineales | error de 2e-4 a 2e-3 | exactas |
@@ -415,9 +410,9 @@ escribimos nosotros, y las diferencias finitas bastan:
 Si un día fallara la precisión (tangencias casi degeneradas…): diferencias
 centradas o el gradiente escrito a mano de esa restricción.
 
-Lo que falta:
-
-1. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+Hecho después: se quitaron `figureUnknowns` y las reglas (`figureDeps`,
+`calcDeps`, `__from`, el límite de 40). Sin derivadas, en vez de volver a
+ellas, solo se mueven los puntos libres y la restricción dice por qué.
 
 ## 11. Plan
 
@@ -430,7 +425,7 @@ Lo que falta:
 3. **Derivadas exactas con números duales** (hecho y en uso, §10.1), con
    las entradas de ahora. Derivadas exactas y la mitad de tiempo en los casos
    no lineales; las pasadas no bajan. Las duales eligen ya las entradas
-   (sin reglas ni límite de 40). Siguiente: §10.1, «Lo que falta».
+   (sin reglas ni límite de 40), y las reglas y `figureUnknowns` se quitaron.
 4. **Piezas de booleana con identidad estable** (hecho): cada tramo y cada
    vértice saben de dónde salen, y los vértices y las piezas se ordenan por
    ese origen (§5), y sus derivadas salen de él.

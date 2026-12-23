@@ -50,3 +50,37 @@ describe('derivadas por punto', () => {
     expect(s.constraints[1].ok).toBe(false); // ese vértice no se ha podido mover
   });
 });
+
+describe('sin derivadas', () => {
+  // la ejecución dual se va por otro lado (Array.prototype.includes.call no se
+  // reescribe: compara el Dual por identidad), así que no se usan sus derivadas
+  const CODE2 = `const a = point(10, 0);
+const w = Array.prototype.includes.call([10], a.x) ? 30 : 1;
+const q = point(a.x + w, 0);
+const o = point(0, 0, { fixed: true });
+keepDistance(q, o, 120);`;
+
+  it('los puntos calculados se quedan quietos y la restricción dice cuál y por qué', async () => {
+    const { buildScene } = await import('../src/core/scene.js');
+    const { attachHandles } = await import('../src/core/handles.js');
+    const { constraintList } = await import('../src/core/sketch.js');
+    const ins = compile(CODE2);
+    const res = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId, dual: compileDual(CODE2) });
+    const sk = res.sketch;
+    expect(sk.dualFallbacks).toBeGreaterThan(0);
+    expect(sk.constraints[0].ok).toBe(false);
+    // q no se ha movido: sigue en (40, 0)
+    expect(res.consts[0].x).toBe(40);
+    expect(Object.values(sk.noGrad)).toEqual([expect.stringContaining('otro camino')]);
+    const run = { ...ins, code: CODE2, trace: res.trace, scene: attachHandles(buildScene(res.trace, { lib: ins.lib.ids }), res.hcalls), hcalls: res.hcalls, sketch: sk };
+    const [c] = constraintList(run);
+    expect(c.reason).toMatch(/^q no se ha podido mover: la ejecución con derivadas sigue otro camino/);
+  });
+
+  it('sin programa dual, igual: solo se mueven los puntos libres', () => {
+    const ins = compile(CODE2);
+    const sk = runSketch({ fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ins.code, { lib: ins.lib.code, userStart: ins.lib.nextId }).sketch;
+    expect(sk.constraints[0].ok).toBe(false);
+    expect(Object.values(sk.noGrad)).toEqual([expect.stringContaining('no se ha podido preparar')]);
+  });
+});

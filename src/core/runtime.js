@@ -382,12 +382,9 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
   const hcalls = []; // llamadas del usuario a funciones con tiradores
   const libArgs = []; // argumentos de las llamadas a funciones con tiradores en curso
   const hStack = []; // y sus entradas en hcalls
-  // argumentos de las llamadas escritas por el usuario en curso (la más interna,
-  // la última): de ellos sale un punto que calcula la biblioteca (midpoint(a, b))
-  const userArgs = [];
-  // puntos calculados de las figuras que usan las restricciones: { key, x, y, fixed, op, i, loc, deps }
+  // puntos calculados de las figuras que usan las restricciones: { key, x, y, fixed, op, i, loc, nums }
   const geomConsts = new Map();
-  // radios que el motor puede cambiar (circle(c, 40)): { key, x: el radio, y: 0, fixed, loc, nums, calc, deps }
+  // radios que el motor puede cambiar (circle(c, 40)): { key, x: el radio, y: 0, fixed, loc, nums, calc }
   const radii = new Map();
   let userStart = Infinity; // primer id de nodo del código del usuario
   const logs = [];
@@ -797,7 +794,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     pathTypes = null;
     pathSegs = null;
     const loc = userCallLoc();
-    const deps = figureDeps(raw);
     // los números escritos que llegan a las medidas de la figura (rect(p, 30, 20))
     const nums = hStack.length ? hStack[hStack.length - 1].nums : [];
     const calc = hStack.length ? hStack[hStack.length - 1].calc : [];
@@ -805,7 +801,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       const [v, q] = raw[j];
       if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
       const g = q.__grad ? new GeomPoint(new Dual(q.x, q.__grad.x), new Dual(q.y, q.__grad.y), figurePointKey(entry.i, i)) : new GeomPoint(q.x, q.y, figurePointKey(entry.i, i));
-      Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, deps, nums, calc }, enumerable: false });
+      Object.defineProperty(g, '__fig', { value: { op: entry.i, i, loc, nums, calc }, enumerable: false });
       if (q.__nograd) Object.defineProperty(g, '__nograd', { value: true });
       return g;
     });
@@ -986,69 +982,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     return { x, y };
   }
 
-  /**
-   * Puntos libres de los que sale la figura: los point() del trazo y los de los
-   * argumentos de la llamada a la biblioteca que la dibuja (el centro de un
-   * regularPolygon…). Si se mueven, el motor mueve con ellos los puntos que
-   * calcula la figura (runSketch).
-   */
-  function figureDeps(raw) {
-    const out = new Set();
-    const visit = (v, depth) => {
-      if (v instanceof SketchPoint) {
-        if (opVar.has(v.__op)) out.add(opVar.get(v.__op));
-      } else if (v && typeof v === 'object' && depth < 3) {
-        for (const x of Array.isArray(v) ? v : Object.values(v)) visit(x, depth + 1);
-      }
-    };
-    raw.forEach(([v]) => visit(v, 0));
-    if (libArgs.length) visit(libArgs[libArgs.length - 1], 0);
-    return [...out];
-  }
-
-  /**
-   * De qué depende un punto que calcula la biblioteca (midpoint(a, b),
-   * intersectionPoint(r.sides[1], k)…): los puntos libres y los números
-   * escritos de las figuras que llegan a los argumentos de la llamada del
-   * usuario que lo creó. { deps: [claves], nums: [{ k, v }] }, o null si no
-   * lo creó la biblioteca (un point(a.x + 10, 0) escrito a mano: sus
-   * argumentos ya son números y no se sabe de qué salen).
-   */
-  function calcDeps(v, seen = new Set()) {
-    if (!v.__from) return null;
-    const deps = new Set();
-    const nums = new Map();
-    const addNums = (list) => {
-      for (const n of list || []) if (!nums.has(n.k)) nums.set(n.k, n);
-    };
-    const visit = (x, depth) => {
-      if (!x || typeof x !== 'object' || seen.has(x)) return;
-      seen.add(x);
-      if (x instanceof SketchPoint) {
-        if (opVar.has(x.__op)) deps.add(opVar.get(x.__op));
-        else {
-          const d = calcDeps(x, seen);
-          if (d) {
-            d.deps.forEach((k) => deps.add(k));
-            addNums(d.nums);
-          }
-        }
-        return;
-      }
-      if (x instanceof GeomPoint) {
-        if (x.__fig) {
-          x.__fig.deps.forEach((k) => deps.add(k));
-          addNums(x.__fig.nums);
-        }
-        return;
-      }
-      if (x.__rad) addNums(x.__rad.nums); // el radio de una circunferencia
-      if (depth < 4) for (const y of Array.isArray(x) ? x : Object.values(x)) visit(y, depth + 1);
-    };
-    v.__from.forEach((a) => visit(a, 0));
-    return { deps: [...deps], nums: [...nums.values()] };
-  }
-
   const FREE = 'un point(x, y) con números escritos';
   // un punto calculado en una restricción no para el dibujo: la restricción
   // queda bloqueada (en rojo, con el motivo) y el motor no la usa
@@ -1069,7 +1002,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     if (v instanceof SketchPoint) {
       if (opVar.has(v.__op)) return { type: 'p', key: opVar.get(v.__op) };
       const key = `calc:${v.__op}`;
-      if (!geomConsts.has(key)) geomConsts.set(key, { key, x: dualValue(v.x), y: dualValue(v.y), fixed: true, computed: true, op: v.__op, deps: [], ...(dual ? { grad: { x: dualGrad(v.x), y: dualGrad(v.y) } } : {}) });
+      if (!geomConsts.has(key)) geomConsts.set(key, { key, x: dualValue(v.x), y: dualValue(v.y), fixed: true, computed: true, op: v.__op, ...(dual ? { grad: { x: dualGrad(v.x), y: dualGrad(v.y) } } : {}) });
       // point(0, h + 10) solo con números y constantes: un punto fijo (program.js)
       const made = trace[v.__op];
       if (made && numArgs && numArgs[made.loc]?.k) {
@@ -1078,14 +1011,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       }
       // un punto calculado (por la biblioteca o a mano) entra en el motor como
       // las esquinas de las figuras: de qué depende lo dicen las derivadas con
-      // números duales (dualUnknowns). calcDeps solo sirve si no se puede
-      // derivar (figureUnknowns); sin dependencias, es fijo
-      const d = calcDeps(v);
-      if (d) {
-        const g = geomConsts.get(key);
-        g.deps = d.deps;
-        g.nums = d.nums;
-      }
+      // números duales (dualUnknowns); sin dependencias, es fijo
       return { type: 'p', key };
     }
     if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number') fail(`${fn}(): ${name} es un [x, y] suelto; dale nombre: const p = point(x, y)`);
@@ -1105,7 +1031,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     // mover (un número escrito tal cual, un punto libre), como las medidas de las figuras
     const rad = v.__rad;
     if (rad) {
-      if (!radii.has(rad.key)) radii.set(rad.key, { key: rad.key, x: ref.r, y: 0, fixed: true, loc: rad.loc, nums: rad.nums, calc: rad.calc, deps: [], ...(dual ? { grad: { x: dualGrad(v.r), y: {} } } : {}) });
+      if (!radii.has(rad.key)) radii.set(rad.key, { key: rad.key, x: ref.r, y: 0, fixed: true, loc: rad.loc, nums: rad.nums, calc: rad.calc, ...(dual ? { grad: { x: dualGrad(v.r), y: {} } } : {}) });
       ref.rk = rad.key;
     }
     return ref;
@@ -1385,11 +1311,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         sketchVars.push({ key, id, n, x0: dualValue(x), y0: dualValue(y), x: dualValue(X), y: dualValue(Y), fixed: !!(opts && opts.fixed), op: e.i });
         opVar.set(e.i, key);
       }
-      const sp = new SketchPoint(X, Y, e.i);
-      // un punto que calcula la biblioteca: la llamada del usuario de la que sale
-      // (para saber de qué depende si se restringe: calcDeps)
-      if (!key && userArgs.length && userArgs[userArgs.length - 1].id !== id) Object.defineProperty(sp, '__from', { value: userArgs[userArgs.length - 1].args, enumerable: false });
-      return sp;
+      return new SketchPoint(X, Y, e.i);
     },
 
     // Trazos: la única figura. begin(p) … lineTo / curveTo … end() (abierto)
@@ -1494,8 +1416,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           libArgs.push(args);
           hStack.push(h);
         }
-        const mine = id >= userStart;
-        if (mine) userArgs.push({ id, args });
         callStack.push(id);
         try {
           const r = f.apply(this, args);
@@ -1516,7 +1436,6 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
           throw e;
         } finally {
           callStack.pop();
-          if (mine) userArgs.pop();
           if (h) {
             libArgs.pop();
             hStack.pop();
@@ -1554,7 +1473,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         if (v instanceof SketchPoint || v instanceof GeomPoint) return v;
         const q = pt(v, i ? 'b' : 'a');
         const g = new GeomPoint(q.x, q.y, figurePointKey(e.i, i));
-        Object.defineProperty(g, '__fig', { value: { op: e.i, i, loc, deps: [], nums: [], calc: [] }, enumerable: false });
+        Object.defineProperty(g, '__fig', { value: { op: e.i, i, loc, nums: [], calc: [] }, enumerable: false });
         return g;
       };
       return { a: fixed(a, 0), b: fixed(b, 1) };
@@ -1635,69 +1554,7 @@ function sketchSignature(res) {
   return JSON.stringify(res.constraints.map((c) => [c.kind, c.refs, c.value, c.id, c.n, !!c.driven]));
 }
 
-const FIGURE_INPUT_LIMIT = 40; // números del código y puntos libres que se analizan como mucho en cada pasada
 const MOVE_TOL = 1e-6; // por debajo, el motor ya no mueve un número ni un punto
-
-/**
- * Lo que mueve los puntos calculados de las figuras que usan las restricciones
- * (docs/DISENO.md §4.3): los números del código que llegan a sus medidas (cada
- * uno, una incógnita más del motor) y los puntos libres de los que salen. Cuánto
- * mueve cada uno a cada punto se mide volviendo a ejecutar el dibujo con él un
- * poco cambiado. Devuelve { vars (los puntos para el motor; los de las figuras,
- * con depends), scalars, values: { k: valor }, linear (si algún punto depende
- * de algo: la solución es aproximada y hay que comprobarla) }.
- */
-function figureUnknowns(res, act, rerun) {
-  const { free, consts, values, points, vars } = unknownInputs(res, act);
-  if (!values.size && !points.size) return { vars, scalars: [], values: {}, linear: false };
-  const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
-  const measure = (r, h, key) => {
-    if (r.error) return;
-    const moved = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g]));
-    for (const g of consts) {
-      const g2 = moved.get(g.key);
-      if (!g2) continue;
-      const dx = (g2.x - g.x) / h;
-      const dy = (g2.y - g.y) / h;
-      if (dx) depends.get(g.key).x.push([key, dx]);
-      if (dy) depends.get(g.key).y.push([key, dy]);
-    }
-  };
-  for (const [k, v] of values) {
-    const h = 1e-3 * Math.max(1, Math.abs(v));
-    measure(rerun({ numbers: { [k]: v + h } }), h, numberKey(k));
-  }
-  for (const key of points) {
-    const v = free.get(key);
-    for (const axis of ['x', 'y']) {
-      const h = 1e-3 * Math.max(1, Math.abs(v[axis]));
-      const pos = axis === 'x' ? [v.x + h, v.y] : [v.x, v.y + h];
-      measure(rerun({ overrides: { [key]: pos } }), h, pointScalarKey(key, axis));
-    }
-  }
-  return unknownsResult(vars, depends, values);
-}
-
-/**
- * Las entradas que se analizan (las mismas para figureUnknowns y
- * dualUnknowns): los puntos de figuras y calculados que usan las
- * restricciones y que dependen de algo, los números escritos que llegan a sus
- * medidas y los puntos libres de los que salen.
- */
-function unknownInputs(res, act) {
-  const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
-  const free = new Map(res.vars.filter((v) => !v.fixed).map((v) => [v.key, v]));
-  // los radios que se pueden cambiar entran como puntos auxiliares (x: el radio)
-  const radii = res.radii || [];
-  const consts = [...res.consts, ...radii].filter((g) => used.has(g.key) && ((g.nums && g.nums.length) || g.deps.some((d) => free.has(d))));
-  const values = new Map();
-  const points = new Set();
-  for (const g of consts) {
-    for (const { k, v } of g.nums || []) if (!values.has(k) && values.size + points.size < FIGURE_INPUT_LIMIT) values.set(k, v);
-    for (const d of g.deps) if (free.has(d) && values.size + points.size < FIGURE_INPUT_LIMIT) points.add(d);
-  }
-  return { free, consts, values, points, vars: [...res.vars, ...res.consts, ...radii] };
-}
 
 function unknownsResult(vars, depends, values) {
   const withDeps = vars.map((g) => {
@@ -1721,8 +1578,9 @@ function unknownsResult(vars, depends, values) {
  * reglas que se dejen dependencias (un point(a.x + 10, 0), una variable
  * intermedia, una función del usuario). Un punto sin dependencias es fijo.
  * Un punto sin derivadas (un vértice de booleana: originGrad) se queda
- * quieto en esta pasada (fixed: cuántos). null si no se puede (la ejecución
- * dual falla o sigue otro camino): entonces se usa figureUnknowns.
+ * quieto en esta pasada (fixed: cuántos; noGrad: clave → por qué). Si no se
+ * puede (la ejecución dual falla o sigue otro camino), { failed: por qué }:
+ * entonces no se mueve ningún punto calculado (noDerivatives).
  */
 function dualUnknowns(res, act, dualRun) {
   const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
@@ -1736,7 +1594,7 @@ function dualUnknowns(res, act, dualRun) {
   for (const g of consts) for (const n of g.nums || []) if (!nums.has(n.k)) nums.set(n.k, n.v);
   const points = new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key));
   const r = dualRun({ nums: new Set(nums.keys()), points });
-  if (r.error) return null;
+  if (r.error) return { failed: `la ejecución con derivadas falla (${r.error.message})` };
   const moved = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g]));
   const depends = new Map(consts.map((g) => [g.key, { x: [], y: [] }]));
   const values = new Map();
@@ -1746,12 +1604,12 @@ function dualUnknowns(res, act, dualRun) {
   const near = (a, b) => (typeof a !== 'number' && typeof b !== 'number') || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
   // un punto sin derivadas (un vértice de booleana: originGrad) se queda
   // quieto él solo en esta pasada; los demás siguen con las suyas
-  let fixed = 0;
+  const noGrad = {};
   for (const g of consts) {
     const g2 = moved.get(g.key);
-    if (!g2 || !near(g.x, g2.x) || !near(g.y, g2.y)) return null;
+    if (!g2 || !near(g.x, g2.x) || !near(g.y, g2.y)) return { failed: 'la ejecución con derivadas sigue otro camino que la normal (algo compara un número por identidad)' };
     if (!g2.grad) {
-      fixed++;
+      noGrad[g.key] = 'es un vértice de una booleana sin derivadas (el cruce de dos curvas casi tangentes)';
       continue;
     }
     for (const axis of ['x', 'y']) {
@@ -1763,7 +1621,20 @@ function dualUnknowns(res, act, dualRun) {
       }
     }
   }
-  return { ...unknownsResult(vars, depends, values), fixed };
+  return { ...unknownsResult(vars, depends, values), fixed: Object.keys(noGrad).length, noGrad };
+}
+
+/**
+ * Sin derivadas (why: por qué): solo se mueven los puntos libres; los puntos
+ * calculados que usan las restricciones se quedan quietos (noGrad), y las
+ * restricciones que no se cumplan lo dicen (sketch.js).
+ */
+function noDerivatives(res, act, why) {
+  const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
+  const radii = res.radii || [];
+  const noGrad = {};
+  for (const g of [...res.consts, ...radii]) if (used.has(g.key) && !g.constant) noGrad[g.key] = why;
+  return { ...unknownsResult([...res.vars, ...res.consts, ...radii], new Map(), new Map()), noGrad };
 }
 
 /**
@@ -1786,7 +1657,7 @@ function solvePreferringPoints(unk, act, pin) {
  * y las restricciones; el motor las resuelve; una segunda pasada dibuja con los
  * puntos resueltos. Si las restricciones dependen de las posiciones y cambian,
  * se repite (hasta 4 pasadas). Si usan puntos que calcula una figura, el motor
- * los mueve con una aproximación (ver figureUnknowns) y se repite mientras siga
+ * los mueve con sus derivadas (dualUnknowns) y se repite mientras siga
  * moviendo algo (hasta 8 pasadas): los puntos de una figura no siempre se mueven
  * en línea recta con sus números o sus puntos. Sin restricciones, una sola
  * pasada.
@@ -1828,10 +1699,11 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     : null;
   for (;;) {
     const act = active(res);
-    unk = dualRun ? dualUnknowns(res, act, dualRun) : null;
-    if (dualRun && !unk) dualFallbacks++;
-    if (unk && unk.fixed) dualFixed += unk.fixed;
-    if (!unk) unk = figureUnknowns(res, act, rerun);
+    unk = dualRun ? dualUnknowns(res, act, dualRun) : { failed: 'no se ha podido preparar la ejecución con derivadas' };
+    if (unk.failed) {
+      dualFallbacks++;
+      unk = noDerivatives(res, act, unk.failed);
+    } else if (unk.fixed) dualFixed += unk.fixed;
     for (const [k, v] of Object.entries(unk.values)) if (!written.has(Number(k))) written.set(Number(k), v);
     sol = solvePreferringPoints(unk, act, runOpts.pin || []);
     if (!act.length) break; // solo cotas de referencia: nada que mover
@@ -1882,7 +1754,11 @@ export function runSketch(rtOpts, code, runOpts = {}) {
       total: sol.total,
       passes,
       runs,
-      ...(dualRun ? { dualRuns, dualFallbacks, dualFixed } : {}),
+      dualRuns,
+      dualFallbacks,
+      dualFixed,
+      // los puntos calculados que no se han podido mover en la última pasada, y por qué
+      noGrad: unk.noGrad || {},
       unstable,
     },
   };
@@ -1929,26 +1805,3 @@ export function describe(v) {
   }
 }
 
-/**
- * Prototipo (docs/MOTOR.md §10): las derivadas de la primera pasada medidas
- * de las dos formas, re-ejecutando (figureUnknowns) y con números duales
- * (dualUnknowns), para compararlas. { rerun, dual: Map clave → depends | null,
- * runs: ejecuciones de cada forma }.
- */
-export function compareDerivatives(rtOpts, code, runOpts, dualProgram) {
-  const res = createRuntime(rtOpts).run(code, runOpts);
-  if (res.error || !res.constraints.length) return null;
-  const act = res.constraints.filter((c) => !c.driven && !c.blocked);
-  let runs = 0;
-  const a = figureUnknowns(res, act, (extra = {}) => {
-    runs++;
-    return createRuntime({ ...rtOpts, overrides: { ...extra.overrides }, numbers: { ...extra.numbers } }).run(code, runOpts);
-  });
-  let druns = 0;
-  const b = dualUnknowns(res, act, (seeds) => {
-    druns++;
-    return createRuntime({ ...rtOpts, dual: seeds }).run(dualProgram.code, { ...runOpts, lib: dualProgram.lib });
-  });
-  const map = (u) => u && new Map(u.vars.filter((v) => v.depends).map((v) => [v.key, v.depends]));
-  return { rerun: map(a), dual: map(b), runs, druns };
-}

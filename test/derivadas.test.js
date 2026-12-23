@@ -1,11 +1,11 @@
 // Derivadas exactas con números duales (docs/MOTOR.md §10.1).
-// Compara, en el corpus, los ejemplos y unos casos no lineales, las dos formas
-// de medir cuánto mueve cada entrada a los puntos de las figuras: volviendo a
-// ejecutar el dibujo por cada entrada (lo de ahora) y con una sola ejecución
-// con números duales. `npm run derivadas` escribe la tabla.
+// En el corpus, los ejemplos y unos casos no lineales, las derivadas de una
+// sola ejecución con números duales (las que usa el motor) frente a las que
+// salen de volver a ejecutar el dibujo con cada entrada un poco cambiada.
+// `npm run derivadas` escribe la tabla.
 import { describe, it, expect } from 'vitest';
 import { compile, compileDual } from '../src/core/program.js';
-import { runSketch, compareDerivatives, createRuntime } from '../src/core/runtime.js';
+import { runSketch, createRuntime } from '../src/core/runtime.js';
 import FONTS from '../src/fonts/metrics.json';
 import { EXAMPLES } from '../src/examples.js';
 
@@ -84,19 +84,54 @@ function prepare(code) {
   return { ins, rt: { fonts: FONTS, pointVars: ins.pointVars, numArgs: ins.numArgs }, ro: { lib: ins.lib.code, userStart: ins.lib.nextId }, dual: compileDual(code, { always: true }) };
 }
 
-/** Mayor diferencia relativa entre dos mapas clave → depends. */
-function maxDiff(A, B) {
-  let max = 0;
-  for (const k of new Set([...A.keys(), ...B.keys()])) {
-    const a = A.get(k) || { x: [], y: [] };
-    const b = B.get(k) || { x: [], y: [] };
-    for (const ax of ['x', 'y']) {
-      const m = new Map(a[ax]);
-      const n = new Map(b[ax]);
-      for (const i of new Set([...m.keys(), ...n.keys()])) max = Math.max(max, Math.abs((m.get(i) || 0) - (n.get(i) || 0)) / Math.max(1, Math.abs(n.get(i) || 0)));
+/**
+ * Las derivadas de los puntos calculados que usan las restricciones, de las
+ * dos formas: con una ejecución con números duales (la que usa el motor) y,
+ * como referencia, volviendo a ejecutar el dibujo con cada entrada (punto
+ * libre o número que el motor puede cambiar) un poco cambiada, con
+ * diferencias centradas de paso h. { diff: la mayor diferencia relativa, n:
+ * derivadas comparadas, seeds: entradas }, o null si no hay nada que derivar.
+ */
+function compare(p, h = 1e-4) {
+  const res = createRuntime(p.rt).run(p.ins.code, p.ro);
+  if (res.error || !res.constraints.length) return null;
+  const consts = [...res.consts, ...(res.radii || [])].filter((g) => !g.constant);
+  if (!consts.length) return null;
+  // las mismas entradas que dualUnknowns
+  const nums = new Map();
+  for (const hc of res.hcalls) for (const n of hc.nums || []) nums.set(n.k, n.v);
+  for (const g of consts) for (const n of g.nums || []) nums.set(n.k, n.v);
+  const free = res.vars.filter((v) => !v.fixed);
+  const r = createRuntime({ ...p.rt, dual: { nums: new Set(nums.keys()), points: new Set(free.map((v) => v.key)) } }).run(p.dual.code, { ...p.dual, userStart: p.ro.userStart });
+  expect(r.error).toBeNull();
+  const grads = new Map([...r.consts, ...(r.radii || [])].map((g) => [g.key, g.grad]));
+  const at = (extra) => {
+    const rr = createRuntime({ ...p.rt, ...extra }).run(p.ins.code, p.ro);
+    return new Map([...rr.consts, ...(rr.radii || [])].map((g) => [g.key, g]));
+  };
+  const seeds = [
+    ...free.flatMap((v) => ['x', 'y'].map((ax) => [`${v.key}.${ax}`, (d) => ({ overrides: { [v.key]: ax === 'x' ? [v.x + d, v.y] : [v.x, v.y + d] } })])),
+    ...[...nums].map(([k, v]) => [`n${k}`, (d) => ({ numbers: { [k]: v + d } })]),
+  ];
+  let diff = 0;
+  let n = 0;
+  for (const [seed, move] of seeds) {
+    const P = at(move(h));
+    const M = at(move(-h));
+    for (const g of consts) {
+      const grad = grads.get(g.key);
+      const a = P.get(g.key);
+      const b = M.get(g.key);
+      if (!grad || !a || !b) continue;
+      for (const ax of ['x', 'y']) {
+        if (typeof g[ax] !== 'number') continue;
+        const fd = (a[ax] - b[ax]) / (2 * h);
+        diff = Math.max(diff, Math.abs((grad[ax][seed] || 0) - fd) / Math.max(1, Math.abs(fd)));
+        n++;
+      }
     }
   }
-  return max;
+  return { diff, n, seeds: seeds.length };
 }
 
 function median(f, n = 7) {
@@ -120,48 +155,30 @@ describe('derivadas exactas con números duales', () => {
     } catch {
       continue;
     }
-    const cmp = p.dual && compareDerivatives(p.rt, p.ins.code, p.ro, p.dual);
-    // sin puntos de figura que se muevan no cambia nada; los vértices de las
-    // booleanas no se movían antes (no hay con qué comparar), y ahora sí
-    const boolean = name.startsWith('no-lineal/booleana');
-    if (!cmp || !cmp.rerun || (!cmp.rerun.size && !boolean)) continue;
+    const res = p.dual && createRuntime(p.rt).run(p.ins.code, p.ro);
+    if (!res || res.error || !res.consts.some((g) => !g.constant)) continue; // nada que derivar
     it(name, () => {
-      expect(p.dual, 'se instrumenta en modo dual').toBeTruthy();
-      expect(cmp.dual, 'la ejecución dual da derivadas').toBeTruthy();
-      const diff = maxDiff(cmp.rerun, cmp.dual);
-      const a = runSketch(p.rt, p.ins.code, p.ro);
-      const b = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
-      const ok = (r) => r.sketch.constraints.filter((c) => c.ok).length;
-      // nunca peor que ahora: las mismas restricciones cumplidas (o más)
-      expect(ok(b)).toBeGreaterThanOrEqual(ok(a));
-      expect(b.sketch.dualFallbacks).toBe(0);
-      if (boolean) {
-        expect(ok(a), 'antes, el vértice de la pieza era fijo').toBe(0);
-        expect(ok(b), 'con derivadas se mueve y se cumple').toBe(b.sketch.constraints.length);
-      }
-      // en el corpus (casi lineal) las dos formas dan lo mismo
-      if (!name.startsWith('no-lineal/')) expect(diff).toBeLessThan(1e-6);
-      rows.push({
-        name,
-        diff,
-        a: { passes: a.sketch.passes, runs: a.sketch.runs, ok: ok(a), n: a.sketch.constraints.length },
-        b: { passes: b.sketch.passes, runs: b.sketch.runs, dual: b.sketch.dualRuns, ok: ok(b) },
-        ta: REPORT ? median(() => runSketch(p.rt, p.ins.code, p.ro)) : 0,
-        tb: REPORT ? median(() => runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual })) : 0,
-      });
+      const cmp = compare(p);
+      // sin entradas (un punto calculado de puntos fijos) no hay nada que comparar
+      if (cmp.seeds) expect(cmp.n).toBeGreaterThan(0);
+      // las mismas que volviendo a ejecutar el dibujo (con diferencias centradas)
+      expect(cmp.diff).toBeLessThan(1e-7);
+      const s = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
+      expect(s.sketch.dualFallbacks).toBe(0);
+      const ok = s.sketch.constraints.filter((c) => c.ok).length;
+      // los vértices de las booleanas se mueven y se cumple
+      if (name.startsWith('no-lineal/booleana')) expect(ok, 'con derivadas se mueve y se cumple').toBe(s.sketch.constraints.length);
+      rows.push({ name, diff: cmp.diff, passes: s.sketch.passes, runs: s.sketch.runs, dual: s.sketch.dualRuns, ok, total: s.sketch.constraints.length, ms: REPORT ? median(() => runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual })) : 0 });
     });
   }
   it.runIf(REPORT)('tabla', () => {
     const w = Math.max(...rows.map((r) => r.name.length));
-    const lines = rows.map(
-      (r) =>
-        `${r.name.padEnd(w)}  dif ${r.diff.toExponential(0).padStart(6)}  ahora ${r.a.passes} pas. ${String(r.a.runs).padStart(2)} ejec. ${r.ta.toFixed(2).padStart(5)} ms  dual ${r.b.passes} pas. ${r.b.runs}+${r.b.dual} ejec. ${r.tb.toFixed(2).padStart(5)} ms  cumplidas ${r.a.ok}/${r.a.n} → ${r.b.ok}/${r.a.n}`
-    );
-    console.log(['Derivadas: re-ejecutando (ahora) frente a números duales', ...lines].join('\n'));
+    const lines = rows.map((r) => `${r.name.padEnd(w)}  dif ${r.diff.toExponential(0).padStart(6)}  ${r.passes} pas. ${r.runs}+${r.dual} ejec. ${r.ms.toFixed(2).padStart(5)} ms  cumplidas ${r.ok}/${r.total}`);
+    console.log(['Derivadas con números duales (dif: frente a volver a ejecutar el dibujo)', ...lines].join('\n'));
   });
 });
 
-describe('las derivadas deciden de qué depende cada punto (las reglas de antes no lo veían)', () => {
+describe('las derivadas deciden de qué depende cada punto', () => {
   /** Las derivadas del primer punto calculado, con derivada en todos los puntos libres. */
   function dualGrads(code) {
     const p = prepare(code);
@@ -169,7 +186,7 @@ describe('las derivadas deciden de qué depende cada punto (las reglas de antes 
     const r = createRuntime({ ...p.rt, dual: { nums: new Set(), points: new Set(res.vars.filter((v) => !v.fixed).map((v) => v.key)) } }).run(p.dual.code, { ...p.dual, userStart: p.ro.userStart });
     expect(r.error).toBeNull();
     const solved = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
-    return { rules: res, grad: r.consts.find((g) => g.grad && (Object.keys(g.grad.x).length || Object.keys(g.grad.y).length))?.grad, solved: solved.sketch.constraints[0] };
+    return { grad: r.consts.find((g) => g.grad && (Object.keys(g.grad.x).length || Object.keys(g.grad.y).length))?.grad, solved: solved.sketch.constraints[0] };
   }
   const Q = 'const q = point(100, 100, { fixed: true });\nkeepDistance(p, q, 120);'; // alcanzable en todos los casos
 
@@ -191,9 +208,8 @@ describe('las derivadas deciden de qué depende cada punto (las reglas de antes 
     expect(grad.x).toEqual({ '167:0.x': 0.5, '168:0.x': 0.5 });
   });
 
-  it('midpoint de una cuenta: las reglas solo veían b; también depende de a', () => {
-    const { rules, grad, solved } = dualGrads(`const a = point(0, 0), b = point(100, 0);\nconst p = midpoint([a.x + 10, 0], b);\n${Q}`);
-    expect(rules.consts.find((g) => g.computed).deps).toEqual(['167:0']); // calcDeps (solo si no se puede derivar)
+  it('midpoint de una cuenta: también depende del punto de la cuenta', () => {
+    const { grad, solved } = dualGrads(`const a = point(0, 0), b = point(100, 0);\nconst p = midpoint([a.x + 10, 0], b);\n${Q}`);
     expect(grad.x).toEqual({ '166:0.x': 0.5, '167:0.x': 0.5 });
     expect(solved).toMatchObject({ ok: true });
   });
@@ -211,15 +227,13 @@ describe('las derivadas deciden de qué depende cada punto (las reglas de antes 
   });
 });
 
-describe('sin el límite de 40 entradas', () => {
-  it('30 rectángulos encadenados: se cumplen todas (con las reglas y el límite, ninguna)', () => {
+describe('sin límite de entradas', () => {
+  it('30 rectángulos encadenados: se cumplen todas', () => {
     let code = '';
     for (let i = 0; i < 30; i++) code += `const p${i} = point(${i * 40}, 0);\nconst r${i} = rect(p${i}, 30, 20);\n`;
     for (let i = 1; i < 30; i++) code += `keepDistance(r${i - 1}.points[1], p${i}, 12);\n`;
     const p = prepare(code);
-    const before = runSketch(p.rt, p.ins.code, p.ro);
     const now = runSketch(p.rt, p.ins.code, { ...p.ro, dual: p.dual });
-    expect(before.sketch.constraints.filter((c) => c.ok).length).toBe(0);
     expect(now.sketch.constraints.every((c) => c.ok)).toBe(true);
     expect(now.sketch.passes).toBeLessThanOrEqual(3);
   });
