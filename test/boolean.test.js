@@ -190,4 +190,14 @@ describe('booleanas: orden estable de los vértices', () => {
       });
     }
   });
+
+  it('sin tramos de longitud cero: un vértice justo sobre un lado de la otra figura', () => {
+    // el punto más alto de la circunferencia, (100, 10), cae en el lado derecho del rectángulo
+    const on = (dx) => booleanOp('subtract', [rect(0, 0, 100, 60), circle(100 + dx, 50, 40)]);
+    const base = on(0);
+    for (const c of base.pieces[0].contours) for (let i = 1; i < c.length; i++) {
+      expect(Math.hypot(c[i].p.x - c[i - 1].p.x, c[i].p.y - c[i - 1].p.y), `tramo ${i}`).toBeGreaterThan(1e-3);
+    }
+    for (const dx of [1e-6, -1e-6]) expect(types(on(dx)), `dx = ${dx}`).toBe(types(base));
+  });
 });

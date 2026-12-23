@@ -38,9 +38,10 @@ export function booleanOp(op, shapes) {
   if (!Array.isArray(shapes) || shapes.length < 2) throw new Error('una operación booleana necesita al menos dos figuras');
   const inputs = shapes.map((sh) => ({ path: toSegments(sh), fillRule: FillRule.NonZero }));
   const res = new PathBoolean(inputs).get(OPS[op]);
+  const thin = minWidth(shapes);
   const loops = [];
-  for (const path of res) for (const contour of splitContours(path)) loops.push(...splitPinches(contour));
-  return { pieces: pieces(loops, minWidth(shapes)) };
+  for (const path of res) for (const contour of splitContours(path)) loops.push(...splitPinches(dropTiny(contour, 10 * thin)));
+  return { pieces: pieces(loops, thin) };
 }
 
 // ---- entrada: tramos de path-bool ([tipo, inicio, …, final]) ---------------------
@@ -83,6 +84,30 @@ function splitContours(path) {
     cur.push(s);
   }
   return out;
+}
+
+/**
+ * Sin los tramos que miden menos que `tiny` (su polígono de control): path-bool
+ * deja a veces una curva de longitud cero donde un vértice de una figura cae
+ * justo sobre un lado de la otra, y al mover un poco las figuras aparece o
+ * desaparece. No se ve, pero cambia cuántos vértices tiene la pieza: un
+ * u.pieces[0].points[i] pasaría a ser otro, y las derivadas de los vértices no
+ * se podrían comparar por su índice. Cada tramo que queda empieza donde acaba
+ * el anterior.
+ */
+function dropTiny(segs, tiny) {
+  const size = (s) => {
+    let L = 0;
+    for (let i = 2; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+    return L;
+  };
+  const kept = segs.filter((s) => size(s) >= tiny);
+  if (kept.length === segs.length || !kept.length) return segs;
+  return kept.map((s, i) => {
+    const t = s.slice();
+    t[1] = last(kept[(i + kept.length - 1) % kept.length]);
+    return t;
+  });
 }
 
 /**
