@@ -337,6 +337,13 @@ se calculan con JJᵀ (59×59) y solo en la llamada que los usa: el dibujo
 entero tarda unos 80 ms, con los mismos grados de libertad en todas las
 llamadas del corpus y los ejemplos.
 
+La segunda llamada de `solvePreferringPoints` (con medidas) tampoco partía de
+lo que consiguieron los puntos: movía los puntos libres, pero los que dependen
+de ellos (`depends`) volvían a su posición de antes de resolver. Con 130
+rectángulos empezaba con un error de 5·10⁵ y necesitaba 55 iteraciones
+(1,5 s), y los grados de libertad se contaban donde acababa, no en lo que se
+dibuja. Ahora parte de lo resuelto (`varsAfter`): 130 rectángulos, 0,5 s.
+
 **La jacobiana de las restricciones no usa duales** (decidido en diciembre de
 2026). Las duales sirven para derivar el código del usuario, que es
 arbitrario. Las ecuaciones de `kinds.js` son pocas fórmulas cerradas que
@@ -356,10 +363,6 @@ Lo que falta:
 1. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
    `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
 2. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
-3. La segunda llamada de `solvePreferringPoints` (con medidas) no parte de lo
-   que consiguieron los puntos: los puntos que dependen de ellos (`depends`)
-   conservan su posición de antes de resolver. Con 130 rectángulos empieza con
-   un error de 5·10⁵ y necesita 55 iteraciones (1,5 s).
 
 ## 11. Plan
 

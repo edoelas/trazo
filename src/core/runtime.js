@@ -16,7 +16,7 @@
 //
 // Este módulo no depende del DOM: se usa dentro del Worker y en los tests.
 
-import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey, radiusKey } from './solver.js';
+import { solveSketch, varsAfter, freePointKey, figurePointKey, numberKey, pointScalarKey, radiusKey } from './solver.js';
 import { refKeys, refRadiusKeys } from './kinds.js';
 import { figureShape } from './figure.js';
 import { booleanOp } from './boolean.js';
@@ -1591,8 +1591,7 @@ function solvePreferringPoints(unk, act, pin) {
   // con medidas, los grados de libertad salen siempre de la segunda llamada
   const points = solveSketch(unk.vars, act, { pin, dof: !unk.scalars.length });
   if (!unk.scalars.length) return points;
-  const vars = unk.vars.map((v) => (points.positions[v.key] ? { ...v, x: points.positions[v.key][0], y: points.positions[v.key][1] } : v));
-  const all = solveSketch(vars, act, { pin, scalars: unk.scalars });
+  const all = solveSketch(varsAfter(unk.vars, points.positions), act, { pin, scalars: unk.scalars });
   if (!points.converged) return all;
   return { ...points, values: {}, dof: all.dof, scalarDof: all.scalarDof, total: all.total };
 }

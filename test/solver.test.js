@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { solveSketch, pointScalarKey } from '../src/core/solver.js';
+import { solveSketch, pointScalarKey, varsAfter } from '../src/core/solver.js';
 
 const ref = (key) => ({ type: 'p', key });
 const distance = (a, b, value) => ({ kind: 'distance', refs: [ref(a), ref(b)], value });
@@ -162,5 +162,33 @@ describe('motor: grados de libertad', () => {
     expect(without.ok).toEqual(with_.ok);
     expect(without.dof).toBeNull();
     expect(without.total).toBeNull();
+  });
+});
+
+describe('motor: seguir desde lo resuelto', () => {
+  // la esquina de un rectángulo: c = p + (ancho, 0), con ancho 30
+  const vars = () => [
+    { key: 'o', x: 0, y: 0, fixed: true },
+    { key: 'p', x: 0, y: 0 },
+    { key: 'c', x: 30, y: 0, depends: { x: [['p.x', 1], ['ancho', 1]], y: [['p.y', 1]] } },
+  ];
+
+  it('varsAfter mueve los puntos que dependen de los que se han movido', () => {
+    const next = varsAfter(vars(), { p: [70, 5] });
+    expect(next.find((v) => v.key === 'p')).toMatchObject({ x: 70, y: 5 });
+    expect(next.find((v) => v.key === 'c')).toMatchObject({ x: 100, y: 5 });
+    expect(next.find((v) => v.key === 'o')).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('resolver otra vez con las medidas parte de lo que consiguieron los puntos', () => {
+    const cons = [distance('o', 'c', 100)];
+    const scalars = [{ key: 'ancho', value: 30 }];
+    const points = solveSketch(vars(), cons); // sin el ancho: mueve p
+    expect(points.converged).toBe(true);
+    const all = solveSketch(varsAfter(vars(), points.positions), cons, { scalars });
+    // ya se cumple: no cambia nada (si c volviera a x = 30, movería p y el ancho)
+    expect(all.positions.p[0]).toBeCloseTo(points.positions.p[0], 9);
+    expect(all.positions.p[1]).toBeCloseTo(points.positions.p[1], 9);
+    expect(all.values.ancho).toBeCloseTo(30, 9);
   });
 });

@@ -177,6 +177,29 @@ export function solveSketch(vars, constraints, { pin = [], scalars = [], dof = t
   return free.converged ? free : sol;
 }
 
+/**
+ * Las vars de partida con lo que ha resuelto el motor: los puntos libres de
+ * `positions` donde los dejó y los que dependen de ellos (depends) movidos con
+ * ellos. Sin esto, un punto que depende de otro volvería a donde estaba antes
+ * de resolver: se mueve desde su posición de partida con lo que cambian sus
+ * números desde la suya (ver solveSketch).
+ */
+export function varsAfter(vars, positions) {
+  const delta = new Map();
+  for (const v of vars) {
+    const p = positions[v.key];
+    if (!p || v.depends) continue;
+    delta.set(pointScalarKey(v.key, 'x'), p[0] - v.x);
+    delta.set(pointScalarKey(v.key, 'y'), p[1] - v.y);
+  }
+  const shift = (dep) => (dep || []).reduce((acc, [sk, coef]) => acc + coef * (delta.get(sk) || 0), 0);
+  return vars.map((v) => {
+    if (positions[v.key] && !v.depends) return { ...v, x: positions[v.key][0], y: positions[v.key][1] };
+    if (v.depends) return { ...v, x: v.x + shift(v.depends.x), y: v.y + shift(v.depends.y) };
+    return v;
+  });
+}
+
 /** PIN_SCALE: lo que se mueve un punto arrastrado frente a los demás (1). */
 const PIN_SCALE = 0.001;
 
