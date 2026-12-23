@@ -514,6 +514,10 @@ const u = subtract(placa, taladro, { fill: "#f2cc8f" });
   dentro del nodo «Resta», tras los enlaces a sus entradas: «pieza 1 de 2»); un agujero es parte de su pieza. Las piezas que
   solo se tocan en un punto son piezas separadas. Cuántas hay puede cambiar al
   mover las entradas, así que se recorren: `for (const p of u.pieces)`.
+  Van de izquierda a derecha y de arriba abajo, y los vértices de cada
+  contorno empiezan por el de más a la izquierda (si empatan, el de más
+  arriba): `u.pieces[0].points[0]` sigue siendo el mismo vértice al mover un
+  poco las entradas.
 - **Arrastrar el resultado lo mueve entero**: en el visor se mueven lo mismo
   todas sus figuras de entrada (también las de las booleanas que tenga
   dentro), con un solo Ctrl+Z. Si una entrada solo puede ir en horizontal o en

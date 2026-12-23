@@ -134,6 +134,7 @@ function pieces(loops, thin) {
     .map((segs) => ({ segs, area: loopArea(segs) }))
     .filter((l) => (2 * Math.abs(l.area)) / perimeter(polygon(l.segs)) >= thin);
   if (!ls.length) return [];
+  const tie = 100 * thin; // dos vértices a menos de esto en x empatan (ver startIndex)
   // el bucle mayor es un contorno exterior: los de su sentido son exteriores y los del contrario, agujeros
   const sign = Math.sign(ls.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)).area);
   const outers = ls.filter((l) => Math.sign(l.area) === sign).map((l) => ({ ...l, poly: polygon(l.segs), holes: [] }));
@@ -149,16 +150,43 @@ function pieces(loops, thin) {
     return {
       x: b.x,
       y: b.y,
-      contours: [toContour(o.segs, o.area < 0), ...o.holes.map((h) => toContour(h.segs, h.area > 0))],
+      contours: [toContour(o.segs, o.area < 0, tie), ...o.holes.map((h) => toContour(h.segs, h.area > 0, tie))],
     };
   });
   out.sort((a, b) => Math.round((a.x - b.x) * 1e6) || Math.round((a.y - b.y) * 1e6));
   return out.map((p) => ({ contours: p.contours }));
 }
 
-/** Contorno de Trazo, dado la vuelta si hace falta; sin el último tramo recto que vuelve al inicio. */
-function toContour(segs, reverse) {
-  const ss = reverse ? segs.slice().reverse().map(flip) : segs;
+/**
+ * Por qué vértice empieza un contorno (el índice del tramo que sale de él):
+ * el de más a la izquierda y, si empatan (a menos de `tie` en x), el de más
+ * arriba. path-bool empieza cada vez por uno distinto, aunque las figuras
+ * apenas se muevan; con esto u.pieces[i].points[0] es siempre el mismo
+ * vértice mientras siga siendo el de más a la izquierda, y las derivadas de
+ * los vértices se pueden comparar por su sitio (docs/MOTOR.md §5). Es el único
+ * sitio que decide el orden: para ordenar por el origen de cada vértice (la
+ * esquina de una entrada, el cruce de dos lados) basta cambiar esta función.
+ */
+function startIndex(ss, tie) {
+  const xs = ss.map((s) => first(s));
+  const minX = Math.min(...xs.map((p) => p[0]));
+  let best = -1;
+  xs.forEach((p, i) => {
+    if (p[0] - minX > tie) return;
+    if (best < 0 || p[1] < xs[best][1]) best = i;
+  });
+  return best;
+}
+
+/**
+ * Contorno de Trazo: dado la vuelta si hace falta (todos los exteriores en un
+ * sentido y los agujeros en el otro), empezando por el vértice de startIndex y
+ * sin el último tramo recto que vuelve al inicio.
+ */
+function toContour(segs, reverse, tie = 0) {
+  const turned = reverse ? segs.slice().reverse().map(flip) : segs;
+  const k = startIndex(turned, tie);
+  const ss = [...turned.slice(k), ...turned.slice(0, k)];
   const c = [{ type: 'M', p: P(first(ss[0])) }];
   ss.forEach((s, i) => {
     if (s[0] === 'L') {

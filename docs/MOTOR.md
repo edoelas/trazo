@@ -124,6 +124,14 @@ por restricción).
 - Cada pieza es un objeto de la escena (una figura de varios contornos). Se
   ordenan de izquierda a derecha y de arriba abajo, y se exponen como
   `u.pieces[i]`.
+- Cada contorno empieza en su vértice de más a la izquierda (si empatan a
+  menos de 10⁻⁴ del tamaño, el de más arriba): `startIndex` en `boolean.js`,
+  el único sitio que decide el orden. path-bool empieza por uno distinto al
+  mover las entradas una millonésima, así que los vértices no se podían
+  comparar por su índice (ni para las derivadas ni para
+  `u.pieces[0].points[0]`). Cambia de vértice si otro pasa a ser el de más a
+  la izquierda; para que no cambie, ordenar por el origen de cada vértice
+  (P4).
 - Las entradas pasan a construcción (acción `consumed`) y el resultado hereda
   el estilo de la primera.
 - Las restricciones apuntan a las entradas, que tienen nombre fijo. Los
@@ -376,6 +384,10 @@ Lo que falta:
    las entradas de ahora. Derivadas exactas y la mitad de tiempo en los casos
    no lineales; las pasadas no bajan. Las duales eligen ya las entradas
    (sin reglas ni límite de 40). Siguiente: §10.1, «Lo que falta».
-4. **Piezas de booleana con identidad estable**, por ejemplo por la firma de
-   su región en vez de por su posición.
+4. **Piezas de booleana con identidad estable**. Hecho: los vértices de cada
+   contorno en un orden estable (el de más a la izquierda primero, §5).
+   Falta: las piezas, que siguen por su posición (P4); la firma de su región
+   ayuda poco (en una resta todas tienen la misma), así que mejor por el
+   origen de sus vértices, que serviría también para el orden de los
+   vértices y para sus derivadas exactas.
 5. Las claves por orden de traza (P5), junto con el punto 3.

@@ -443,6 +443,16 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   contornos, §4.2) y un objeto en la escena. «Solo este objeto» escribe el
   estilo en la llamada a la booleana (su último argumento). Las piezas todavía
   no son candidatas para restringir.
+- [Vigente] **Orden de las piezas y de sus vértices**: las piezas, de
+  izquierda a derecha y de arriba abajo; cada contorno empieza en su vértice
+  de más a la izquierda (si empatan, el de más arriba), los exteriores en un
+  sentido y los agujeros en el otro. path-bool empezaba cada vez por uno
+  distinto, aunque las figuras apenas se movieran, y `u.pieces[0].points[0]`
+  cambiaba de vértice al arrastrar. [Futuro, sin decidir] ordenar por el
+  origen de cada vértice (la esquina de una entrada, el cruce de dos lados),
+  que no cambia aunque otro vértice pase a ser el de más a la izquierda; solo
+  cambia `startIndex` en `boolean.js`, pero cambia qué vértice es cada índice
+  (docs/MOTOR.md P4).
 - [Vigente] **El resultado hereda el estilo de la primera entrada** (en una
   resta, la figura que queda), con su origen: cambiar el color donde se
   escribió cambia la entrada y el resultado. Lo que lleve la llamada manda.

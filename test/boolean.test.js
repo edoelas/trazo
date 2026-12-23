@@ -164,3 +164,30 @@ describe('booleanas: coherencia', () => {
     });
   }
 });
+
+describe('booleanas: orden estable de los vértices', () => {
+  const types = (r) => r.pieces.map((pc) => pc.contours.map((c) => c.map((s) => s.type).join('')).join('|')).join(' / ');
+  const cut = (dx) => booleanOp('subtract', [rect(0, 0, 100, 60), circle(100 + dx, 30, 40)]);
+
+  it('cada contorno empieza en su vértice de más a la izquierda y, si empatan, el de más arriba', () => {
+    const r = cut(0);
+    expect(r.pieces[0].contours[0][0].p).toEqual(P(0, 0));
+    // un agujero también: la circunferencia de radio 20 empieza en (−20, 0)
+    const h = booleanOp('subtract', [rect(-50, -50, 100, 100), circle(0, 0, 20)]);
+    const p = h.pieces[0].contours[1][0].p;
+    expect(p.x).toBeCloseTo(-20, 9);
+    expect(p.y).toBeCloseTo(0, 9);
+  });
+
+  it('mover un poco las figuras no cambia por dónde empieza ni el orden (path-bool sí lo cambiaba)', () => {
+    const base = cut(0);
+    for (const dx of [1e-6, -1e-6, 0.5, -3]) {
+      const r = cut(dx);
+      expect(types(r), `dx = ${dx}`).toBe(types(base));
+      r.pieces[0].contours[0].forEach((s, i) => {
+        const q = base.pieces[0].contours[0][i].p;
+        expect(Math.hypot(s.p.x - q.x, s.p.y - q.y), `vértice ${i}, dx = ${dx}`).toBeLessThan(Math.abs(dx) * 2 + 1e-9);
+      });
+    }
+  });
+});
