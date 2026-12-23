@@ -255,6 +255,69 @@ delante, «números duales»).
   `abs` usan el valor sin derivada. Es un cambio grande en `instrument.js` y
   en la biblioteca.
 
+### 10.1 El prototipo (rama `prototipo/derivadas`, diciembre de 2026)
+
+Cómo está hecho:
+
+- `compileDual(código)` (`program.js`) instrumenta el usuario y la biblioteca
+  también con las cuentas: `a + b` → `__add(a, b)`, `-x`, `x += y`, `===`,
+  `typeof`. Los identificadores de llamadas y números no cambian, así que la
+  traza y las claves son las de siempre.
+- `createRuntime({ dual: { nums, points } })`: `__n` y los `point()` libres
+  de esas entradas dan un `Dual` (valor y derivadas por clave del motor).
+  `Math` y `Number` aceptan duales; `valueOf` hace que comparaciones,
+  índices y conversiones usen el valor. `num()` desenvuelve; `pt()`,
+  `figure()`, `cPoint` y los radios guardan las derivadas (`grad`).
+- Los cruces de `geom.js` no están instrumentados: `dualApply` les mide la
+  derivada con diferencias centradas sobre la función (barata), sin volver a
+  ejecutar el dibujo. Las piezas de las booleanas no llevan derivadas
+  (path-bool tampoco está instrumentada): entonces se vuelve a lo de ahora.
+- `dualUnknowns` hace lo mismo que `figureUnknowns`, con **las mismas
+  entradas** (las que eligen las reglas de ahora), pero con una ejecución
+  dual en vez de una por entrada. `runSketch` la usa si recibe
+  `runOpts.dual`; si falla, vuelve a `figureUnknowns`.
+- `npm run derivadas` (`test/derivadas.test.js`) compara las dos formas.
+
+Lo medido:
+
+| | Ahora (re-ejecutando) | Duales |
+|---|---|---|
+| Derivadas en el corpus | — | iguales (diferencia < 1e-11) |
+| Derivadas en casos no lineales | error de 2e-4 a 2e-3 | exactas |
+| Ejecuciones por resolución, corpus | 5 a 11 | 5 (3 normales + 2 duales) |
+| Ejecuciones, casos no lineales | 17 a 41 | 9 a 11 |
+| Tiempo, casos no lineales | 1,5 a 4,4 ms | 1,0 a 2,1 ms (la mitad) |
+| Pasadas | 3 (corpus), 5–6 (no lineales) | **las mismas** |
+| Coste de una ejecución dual | — | de 1 a 2 veces una normal, con todo sembrado |
+
+- **Las pasadas no bajan.** Lo que se esperaba en §10 («Newton converge en
+  una o dos pasadas») era falso: el error de la re-ejecución (2e-4) ya era
+  pequeño. Las pasadas las impone que el resolver trabaja con el modelo
+  linealizado y hay que volver a ejecutar para ver dónde quedan de verdad
+  los puntos; con duales cada pasada cuesta 2 ejecuciones en vez de 1 + N.
+- **Lo que no ven las reglas (P1), las duales sí**: `point(a.x + 10, 0)`, una
+  variable intermedia (`const h = a.y + 5`) y un punto medio calculado en una
+  función del usuario quedan hoy bloqueados, y sus derivadas salen exactas.
+  `midpoint([a.x + 10, 0], b)` es peor: las reglas creen que solo depende de
+  `b` (el motor resuelve con un modelo equivocado) y depende también de `a`.
+- Todos los ejemplos se ejecutan con derivadas en todos sus números y puntos
+  y dibujan lo mismo. Hubo que aceptar duales en tres comprobaciones
+  (`dash`, `maxLines`, `padding`); puede haber más en código que no
+  recorren los ejemplos.
+
+Lo que falta para usarlo de verdad (no está en el prototipo):
+
+1. **Elegir las entradas con las duales**, no con las reglas: sembrar todos
+   los puntos libres y los números que el motor puede mover, y ver de cuáles
+   depende cada punto. Es lo que sustituye `figureDeps`, `calcDeps`, las
+   cadenas de `numArgs` y los bloqueos (P1). Cambia qué restricciones se
+   pueden resolver (las que hoy están bloqueadas): es una decisión de diseño
+   (DISENO §4.3).
+2. Las booleanas: derivadas de los vértices de las piezas (por ejemplo con
+   `dualApply` sobre los cruces de las entradas, que son los vértices nuevos).
+3. El Worker de blob (hoy solo en modo eval) y la ejecución dual en la app.
+4. Quitar `figureUnknowns` y las reglas cuando las duales las cubran.
+
 ## 11. Plan
 
 1. **Medir** (hecho): ejecuciones y pasadas por programa del corpus, con un
@@ -263,10 +326,11 @@ delante, «números duales»).
    imán y la herramienta Restringir, con el mismo índice y las mismas
    tolerancias. Después, el imán puede reutilizar los cruces de todo el
    dibujo (`intersectionPoint` con lados con nombre).
-3. **Prototipo de derivadas exactas** en una rama, con un subconjunto de la
-   biblioteca, comparado con lo actual en el corpus (resultados, pasadas y
-   tiempo). Si sale bien, sustituye `figureDeps`, `calcDeps`, las cadenas de
-   `numArgs` y la re-ejecución por entrada.
+3. **Prototipo de derivadas exactas** (hecho, en la rama
+   `prototipo/derivadas`: §10.1). Derivadas exactas, la mitad de tiempo en
+   los casos no lineales y las dependencias que no ven las reglas; las
+   pasadas no bajan. Falta decidir si se adopta y cómo se eligen las
+   entradas (§10.1, «Lo que falta»).
 4. **Piezas de booleana con identidad estable**, por ejemplo por la firma de
    su región en vez de por su posición.
 5. Las claves por orden de traza (P5), junto con el punto 3.

@@ -33,7 +33,12 @@ const PARSE_OPTIONS = {
   allowAwaitOutsideFunction: false,
 };
 
-const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n', '__shape', '__cross'];
+const RESERVED = ['__w', '__le', '__lx', '__it', '__g', '__tag', '__fe', '__fx', '__n', '__shape', '__cross', '__add', '__sub', '__mul', '__div', '__mod', '__pow', '__neg', '__eq', '__leq', '__typeof'];
+
+// Modo dual (prototipo de derivadas exactas, docs/MOTOR.md §10): las cuentas
+// pasan a ser llamadas para que los números lleven sus derivadas
+const DUAL_BIN = { '+': '__add', '-': '__sub', '*': '__mul', '/': '__div', '%': '__mod', '**': '__pow' };
+const DUAL_EQ = { '===': ['__eq', false], '!==': ['__eq', true], '==': ['__leq', false], '!=': ['__leq', true] };
 
 export class SketchSyntaxError extends Error {
   constructor(message, line, column) {
@@ -74,12 +79,14 @@ function functionName(fn, parent) {
 
 /**
  * @param {string} code
- * @param {{ startId?: number, lib?: boolean }} opts
+ * @param {{ startId?: number, lib?: boolean, dual?: boolean }} opts
  *   startId: primer identificador (la biblioteca estándar usa los primeros)
  *   lib: marca los nodos como de la biblioteca (nunca se editan desde el visor)
+ *   dual: también las cuentas (a + b → __add(a, b), a === b, typeof…), para
+ *     ejecutar con números duales; los identificadores no cambian
  * @returns {{ code: string, ast: any, calls: Map<number, any>, loops: Map<number, any>, fns: Map<number, any>, nums: Map<number, any>, nextId: number }}
  */
-export function instrument(code, { startId = 1, lib = false } = {}) {
+export function instrument(code, { startId = 1, lib = false, dual = false } = {}) {
   const ast = parse(code);
   const s = new MagicString(code);
   const calls = new Map();
@@ -129,6 +136,8 @@ export function instrument(code, { startId = 1, lib = false } = {}) {
       s.appendLeft(node.start, `__n(${k},`);
       s.prependRight(node.end, `)`);
     }
+
+    if (dual) dualRewrite(node, code, s);
 
     if (LOOPS.has(node.type)) {
       const id = nextId++;
@@ -188,6 +197,56 @@ export function instrument(code, { startId = 1, lib = false } = {}) {
   });
 
   return { code: s.toString(), ast, calls, loops, fns, nums, nextId };
+}
+
+/** Posición del operador op entre from y to (fuera de comentarios sencillos). */
+function operatorAt(code, from, to, op) {
+  const slice = code.slice(from, to);
+  let i = -1;
+  // el operador es lo que queda al quitar paréntesis y espacios
+  for (let j = 0; j < slice.length; j++) {
+    if (slice.startsWith(op, j) && !/[=!<>*]/.test(slice[j + op.length] || '') && !/[=!<>*]/.test(slice[j - 1] || '')) {
+      i = j;
+      break;
+    }
+  }
+  if (i < 0) throw new Error(`instrumentación dual: no se encuentra «${op}»`);
+  return from + i;
+}
+
+// Cuentas a llamadas (postorden: los hijos ya están reescritos; las aperturas
+// van delante de las suyas con prependLeft y los cierres detrás con appendRight)
+function dualRewrite(node, code, s) {
+  if (node.type === 'BinaryExpression' && (DUAL_BIN[node.operator] || DUAL_EQ[node.operator])) {
+    const op = node.operator;
+    const at = operatorAt(code, node.left.end, node.right.start, op);
+    if (DUAL_BIN[op]) s.prependLeft(node.start, `${DUAL_BIN[op]}(`);
+    else s.prependLeft(node.start, `${DUAL_EQ[op][1] ? '!' : ''}${DUAL_EQ[op][0]}(`);
+    s.overwrite(at, at + op.length, ',', { contentOnly: true });
+    s.appendRight(node.end, ')');
+    return;
+  }
+  if (node.type === 'UnaryExpression' && node.operator === '-' && !isNumberLiteral(node.argument)) {
+    s.overwrite(node.start, node.start + 1, '__neg(', { contentOnly: true });
+    s.appendRight(node.end, ')');
+    return;
+  }
+  if (node.type === 'UnaryExpression' && node.operator === 'typeof') {
+    s.overwrite(node.start, node.argument.start, '__typeof(', { contentOnly: true });
+    s.appendRight(node.end, ')');
+    return;
+  }
+  // x += e → x = __add(x, e): solo con un nombre o a.b (se repite el texto)
+  if (node.type === 'AssignmentExpression' && node.operator.length > 1 && DUAL_BIN[node.operator.slice(0, -1)]) {
+    const L = node.left;
+    const simple = L.type === 'Identifier' || (L.type === 'MemberExpression' && !L.computed && L.object.type === 'Identifier');
+    if (!simple) return;
+    const text = code.slice(L.start, L.end);
+    const op = node.operator;
+    const at = operatorAt(code, L.end, node.right.start, op);
+    s.overwrite(at, at + op.length, `= ${DUAL_BIN[op.slice(0, -1)]}(${text},`, { contentOnly: true });
+    s.appendRight(node.end, ')');
+  }
 }
 
 const isNumberLiteral = (n) => n && n.type === 'Literal' && typeof n.value === 'number';

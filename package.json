@@ -11,7 +11,8 @@
     "e2e:mobile": "node scripts/e2e-mobile.mjs",
     "corpus:galeria": "node scripts/corpus-gallery.mjs",
     "cobertura": "vitest run --coverage",
-    "coste": "vitest run test/coste.test.js --silent=false"
+    "coste": "vitest run test/coste.test.js --silent=false",
+    "derivadas": "vitest run test/derivadas.test.js --silent=false"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",

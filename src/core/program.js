@@ -25,6 +25,28 @@ function stdLib() {
   return std;
 }
 
+let stdDual = null;
+
+/**
+ * Prototipo de derivadas exactas (docs/MOTOR.md §10): el programa con las
+ * cuentas convertidas en llamadas, para ejecutarlo con números duales. Los
+ * identificadores son los mismos que los de compile(), así que la traza, las
+ * claves y las restricciones coinciden. { code, lib } (lib: el texto de la
+ * biblioteca), o null si no se puede instrumentar.
+ */
+export function compileDual(code) {
+  try {
+    if (!stdDual) {
+      const ins = instrument(STD_SOURCE, { lib: true, dual: true });
+      stdDual = ins.code + '\n' + `__tag({${Object.keys(HANDLE_SPECS).join(',')}});`;
+    }
+    const lib = stdLib();
+    return { code: instrument(code, { startId: lib.nextId, dual: true }).code, lib: stdDual };
+  } catch {
+    return null;
+  }
+}
+
 /** Instrumenta el código del usuario a continuación de la biblioteca. */
 export function compile(code) {
   const lib = stdLib();
