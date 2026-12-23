@@ -123,16 +123,30 @@ por restricción).
 - «Construir formas» (`regions.js`) identifica cada región por su **firma**
   (dentro de qué entradas está) y busca la expresión booleana más corta.
 
-## 6. Cruces: hoy hay cuatro cálculos
+## 6. Cruces: un solo cálculo (y el de path-bool)
 
-1. `std/geometria.js` `_cortes`: el que ejecuta `intersectionPoint` (lo que
-   de verdad sale en el dibujo).
+`curveCrossings(A, B)` de `core/geom.js` es el único cálculo de cruces
+entre rectas (segmento, semirrecta, recta) y circunferencias. Devuelve cada
+cruce en un sitio fijo (`[p]` entre dos rectas, `[p0, p1]` si hay una
+circunferencia; `null` si ese cruce no existe o cae fuera del tramo), así que
+el índice `i` es siempre el mismo corte. `crossingPoints` da la lista sin
+huecos ni repetidos. Lo usan:
+
+1. La biblioteca: `intersectionPoint` e `intersectionPoints` llaman a
+   `_cortes`, que valida las entidades y pide el cálculo al runtime con el
+   gancho `__cross` (la biblioteca se evalúa como texto y no puede importar).
 2. `snap.js`: los cruces del imán, sobre los tramos de **todos** los trazos
    (también los internos de la biblioteca).
 3. `constraints.js` `crossings()`: los cruces que se pueden elegir con la
-   herramienta Restringir, solo entre las entradas de cada booleana, con su
-   índice.
-4. path-bool: sus cruces internos, para las piezas.
+   herramienta Restringir, entre las entradas de cada booleana, con su índice.
+
+Queda aparte **path-bool**, que calcula sus propios cortes para partir las
+piezas; es una biblioteca externa y no se puede cambiar por dentro.
+Restringir reconoce sus vértices por la posición (a 1e-6).
+
+Antes (hasta diciembre de 2026) eran cuatro cálculos copiados: el imán tenía
+otras tolerancias (1e-9 para paralelas, ninguna para circunferencias que se
+tocan) y daba los dos cortes de dos circunferencias en el otro orden.
 
 ## 7. Elegir, pegar y escribir
 
@@ -204,11 +218,11 @@ cruce que aparece o desaparece, un `if`, un número de piezas que cambia)
 dejan la derivada sin sentido. Y el límite de 40 entradas deja de medir sin
 avisar (no se ha visto fallar, pero es un riesgo).
 
-**P3. Cuatro cálculos de cruces** (§6), cada uno con sus tolerancias (1e-9
-frente a 1e-12), su orden de los índices y su idea de «dentro del segmento».
-Que `crossings()` y `_cortes` den el mismo índice depende de que se copió la
-fórmula; nada lo garantiza. Impide además usar los cruces de todo el dibujo
-de forma limpia.
+**P3. Cuatro cálculos de cruces** (resuelto: §6). Cada uno tenía sus
+tolerancias (1e-9 frente a 1e-12), su orden de los índices y su idea de
+«dentro del segmento»; que `crossings()` y `_cortes` dieran el mismo índice
+dependía de haber copiado la fórmula. Ahora los tres usan `curveCrossings`;
+path-bool sigue con el suyo.
 
 **P4. `u.pieces[i]` se reengancha.** Las piezas se numeran por su posición; si
 al arrastrar cambian de orden o de número, `u.pieces[1]` pasa a ser otra
@@ -242,7 +256,7 @@ delante, «números duales»).
 
 1. **Medir** (hecho): ejecuciones y pasadas por programa del corpus, con un
    test que avisa si cambian, y `npm run coste` con los tiempos.
-2. **Un solo cálculo de cruces** en `geom.js`, usado por la biblioteca, el
+2. **Un solo cálculo de cruces** (hecho) en `geom.js`, usado por la biblioteca, el
    imán y la herramienta Restringir, con el mismo índice y las mismas
    tolerancias. Después, el imán puede reutilizar los cruces de todo el
    dibujo (`intersectionPoint` con lados con nombre).

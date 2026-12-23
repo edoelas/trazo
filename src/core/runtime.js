@@ -20,7 +20,7 @@ import { solveSketch, freePointKey, figurePointKey, numberKey, pointScalarKey, r
 import { refKeys, refRadiusKeys } from './kinds.js';
 import { figureShape } from './figure.js';
 import { booleanOp } from './boolean.js';
-import { multiply, invert } from './geom.js';
+import { multiply, invert, curveCrossings, crossingPoints } from './geom.js';
 import { txLayout, txPaint, txMissing, TX_FAMILIES, TX_ALIGN, TX_VALIGN, TX_WRAP, TX_FIT, TX_OVERFLOW } from './text.js';
 
 // Posición del argumento de estilo en cada orden que crea una figura
@@ -1156,6 +1156,12 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         return g;
       };
       return { a: fixed(a, 0), b: fixed(b, 1) };
+    },
+    // cruces de dos rectas o circunferencias (solo la biblioteca): el cálculo
+    // común de geom.js, el mismo que usan el imán y Restringir. all: cada cruce
+    // en su sitio fijo (null si no está); si no, los que hay, sin repetir
+    __cross(A, B, all) {
+      return all ? curveCrossings(A, B) : crossingPoints(A, B);
     },
     // figura de varios contornos cerrados, calculada (solo la biblioteca y las
     // booleanas): contours = [[{ type: 'M' | 'L' | 'C', p, c1?, c2? }, …], …].

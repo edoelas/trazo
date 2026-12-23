@@ -9,6 +9,7 @@
 
 import { apply } from './scene.js';
 import { candidates } from './constraints.js';
+import { lineEntity, circleEntity, crossingPoints } from './geom.js';
 
 export const SNAP_KINDS = {
   point: 'punto',
@@ -93,17 +94,11 @@ export function snapTargets(run, { guides = false } = {}) {
   }
   for (const s of segs) if (s.shape === 'segment') add({ x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }, 'midpoint', s.itemId);
 
-  // 4. cortes: lado con lado y lado con circunferencia
-  const circs = circles.map((c) => ({ c: c.c.doc, r: c.rDoc, itemId: c.item.id }));
+  // 4. cortes: lado con lado, lado con circunferencia y circunferencia con
+  // circunferencia (el cálculo común de geom.js, el de intersectionPoint)
+  const ents = [...segs.map((s) => ({ ent: lineEntity(s.a, s.b, s.shape), itemId: s.itemId })), ...circles.map((c) => ({ ent: circleEntity(c.c.doc, c.rDoc), itemId: c.item.id }))];
   if (segs.length <= MAX_SEGMENTS) {
-    for (let i = 0; i < segs.length; i++) {
-      for (let j = i + 1; j < segs.length; j++) {
-        const q = segSeg(segs[i], segs[j]);
-        if (q) add(q, 'intersection', segs[i].itemId);
-      }
-      for (const c of circs) for (const q of segCircle(segs[i], c)) add(q, 'intersection', segs[i].itemId);
-    }
-    for (let i = 0; i < circs.length; i++) for (let j = i + 1; j < circs.length; j++) for (const q of circleCircle(circs[i], circs[j])) add(q, 'intersection', circs[i].itemId);
+    for (let i = 0; i < ents.length; i++) for (let j = i + 1; j < ents.length; j++) for (const q of crossingPoints(ents[i].ent, ents[j].ent)) add(q, 'intersection', ents[i].itemId);
   }
   return (run[key] = out);
 }
@@ -174,52 +169,6 @@ export function drawSnap(t, curves, doc, radius) {
   if (!c) return null;
   const k = (v) => Math.round(v * 100) / 100;
   return { x: k(c.x), y: k(c.y), snap: { ...c, x: k(c.x), y: k(c.y) } };
-}
-
-// t dentro del tramo según el tipo: segmento [0, 1], semirrecta [0, ∞), recta todo
-const within = (t, shape) => (shape === 'segment' ? t >= -1e-9 && t <= 1 + 1e-9 : shape === 'ray' ? t >= -1e-9 : true);
-
-function segSeg(s, u) {
-  const dx = s.b.x - s.a.x;
-  const dy = s.b.y - s.a.y;
-  const ex = u.b.x - u.a.x;
-  const ey = u.b.y - u.a.y;
-  const den = dx * ey - dy * ex;
-  if (Math.abs(den) < 1e-9) return null;
-  const t = ((u.a.x - s.a.x) * ey - (u.a.y - s.a.y) * ex) / den;
-  const v = ((u.a.x - s.a.x) * dy - (u.a.y - s.a.y) * dx) / den;
-  if (!within(t, s.shape) || !within(v, u.shape)) return null;
-  return { x: s.a.x + t * dx, y: s.a.y + t * dy };
-}
-
-function segCircle(s, c) {
-  const dx = s.b.x - s.a.x;
-  const dy = s.b.y - s.a.y;
-  const fx = s.a.x - c.c.x;
-  const fy = s.a.y - c.c.y;
-  const A = dx * dx + dy * dy;
-  if (A < 1e-12) return [];
-  const B = 2 * (fx * dx + fy * dy);
-  const C = fx * fx + fy * fy - c.r * c.r;
-  const D = B * B - 4 * A * C;
-  if (D < 0) return [];
-  const sq = Math.sqrt(D);
-  return [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter((t) => within(t, s.shape)).map((t) => ({ x: s.a.x + t * dx, y: s.a.y + t * dy }));
-}
-
-function circleCircle(a, b) {
-  const dx = b.c.x - a.c.x;
-  const dy = b.c.y - a.c.y;
-  const d = Math.hypot(dx, dy);
-  if (d < 1e-9 || d > a.r + b.r || d < Math.abs(a.r - b.r)) return [];
-  const l = (a.r * a.r - b.r * b.r + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, a.r * a.r - l * l));
-  const mx = a.c.x + (dx * l) / d;
-  const my = a.c.y + (dy * l) / d;
-  return [
-    { x: mx + (dy * h) / d, y: my - (dx * h) / d },
-    { x: mx - (dy * h) / d, y: my + (dx * h) / d },
-  ];
 }
 
 /**

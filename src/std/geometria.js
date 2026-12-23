@@ -292,55 +292,9 @@ function _entidad(e, fn, nombre) {
   return e && e.kind === 'circle' ? _circ(e, fn, nombre) : _recta(e, fn, nombre);
 }
 
-function _dentro(kind, t) {
-  const eps = 1e-9;
-  if (kind === 'segment') return t >= -eps && t <= 1 + eps;
-  if (kind === 'ray') return t >= -eps;
-  return true;
-}
-
-// todos: con un sitio fijo para cada corte (null si no lo hay o cae fuera del tramo),
-// para que intersectionPoint(e1, e2, i) no salte al otro
+// Los cruces los calcula el núcleo (geom.js, el mismo cálculo que el imán y
+// Restringir). todos: cada cruce en un sitio fijo (null si no lo hay o cae
+// fuera del tramo), para que intersectionPoint(e1, e2, i) no salte al otro
 function _cortes(e1, e2, fn, todos = false) {
-  const A = _entidad(e1, fn, 'e1');
-  const B = _entidad(e2, fn, 'e2');
-  if (A.kind !== 'circle' && B.kind !== 'circle') {
-    const den = A.dx * B.dy - A.dy * B.dx;
-    if (Math.abs(den) < 1e-12) return todos ? [null] : [];
-    const wx = B.a.x - A.a.x;
-    const wy = B.a.y - A.a.y;
-    const t = (wx * B.dy - wy * B.dx) / den;
-    const u = (wx * A.dy - wy * A.dx) / den;
-    if (!_dentro(A.kind, t) || !_dentro(B.kind, u)) return todos ? [null] : [];
-    return [{ x: A.a.x + t * A.dx, y: A.a.y + t * A.dy }];
-  }
-  if (A.kind === 'circle' && B.kind === 'circle') {
-    const dx = B.c.x - A.c.x;
-    const dy = B.c.y - A.c.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 1e-12 || d > A.r + B.r + 1e-9 || d < Math.abs(A.r - B.r) - 1e-9) return todos ? [null, null] : [];
-    const a = (A.r * A.r - B.r * B.r + d * d) / (2 * d);
-    const h = Math.sqrt(Math.max(0, A.r * A.r - a * a));
-    const mx = A.c.x + (a * dx) / d;
-    const my = A.c.y + (a * dy) / d;
-    if (h < 1e-9) return todos ? [{ x: mx, y: my }, { x: mx, y: my }] : [{ x: mx, y: my }];
-    return [
-      { x: mx - (h * dy) / d, y: my + (h * dx) / d },
-      { x: mx + (h * dy) / d, y: my - (h * dx) / d },
-    ];
-  }
-  // recta y circunferencia (en ese orden)
-  const L = A.kind === 'circle' ? B : A;
-  const C = A.kind === 'circle' ? A : B;
-  const fx = L.a.x - C.c.x;
-  const fy = L.a.y - C.c.y;
-  const a = L.dx * L.dx + L.dy * L.dy;
-  const b = 2 * (fx * L.dx + fy * L.dy);
-  const c = fx * fx + fy * fy - C.r * C.r;
-  const disc = b * b - 4 * a * c;
-  if (disc < -1e-9) return todos ? [null, null] : [];
-  const s = Math.sqrt(Math.max(0, disc));
-  if (todos) return [(-b - s) / (2 * a), (-b + s) / (2 * a)].map((t) => (_dentro(L.kind, t) ? { x: L.a.x + t * L.dx, y: L.a.y + t * L.dy } : null));
-  const ts = s < 1e-12 ? [-b / (2 * a)] : [(-b - s) / (2 * a), (-b + s) / (2 * a)];
-  return ts.filter((t) => _dentro(L.kind, t)).map((t) => ({ x: L.a.x + t * L.dx, y: L.a.y + t * L.dy }));
+  return __cross(_entidad(e1, fn, 'e1'), _entidad(e2, fn, 'e2'), todos);
 }

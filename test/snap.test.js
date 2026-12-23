@@ -37,6 +37,16 @@ describe('imán a la geometría', () => {
     expect(find(snapTargets(r), 50, 0)).toBeTruthy();
     expect(find(snapTargets(r), -50, 0)).toBeTruthy();
   });
+  it('encuentra los mismos cortes que intersectionPoints (el mismo cálculo)', () => {
+    // dos circunferencias que se tocan, separadas 1e-10 por el redondeo:
+    // intersectionPoints da el punto de contacto (geom.test.js); antes el
+    // imán, con sus propias tolerancias, no lo ofrecía
+    // (en diagonal: el contacto, (18, 24), no es un cuadrante de ninguna)
+    const r = exec('const c1 = circle([0, 0], 30);\nconst c2 = circle([36, 48.0000000001], 30);\n');
+    expect(r.error).toBeNull();
+    const t = find(snapTargets(r), 18, 24);
+    expect(t?.kind).toBe('intersection');
+  });
   it('el más cercano, con preferencia por los vértices', () => {
     const ts = [
       { x: 0, y: 0, kind: 'midpoint' },

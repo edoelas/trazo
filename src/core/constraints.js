@@ -21,7 +21,7 @@ import { solveSketch, figurePointKey, numberKey } from './solver.js';
 import { CONSTRAINT_KINDS, refKeys, kindMeasure } from './kinds.js';
 import { itemHandles, HANDLE_SPECS } from './handles.js';
 import { figureShape } from './figure.js';
-import { signedDistance } from './geom.js';
+import { signedDistance, lineEntity, circleEntity, curveCrossings } from './geom.js';
 import { writeBackEdits } from './sketch.js';
 import { EditNotPossible, numericLiteral, formatNumber, nextName, isFixedPoint, insertStatement } from './edits.js';
 
@@ -311,15 +311,13 @@ export function candidates(run, { guides = false } = {}) {
   return run[key];
 }
 
-const tIn = (t, shape) => (shape === 'segment' ? t >= -1e-9 && t <= 1 + 1e-9 : shape === 'ray' ? t >= -1e-9 : true);
-
 /**
  * Cruces entre las entradas de cada booleana (fase 4b, docs/DISENO.md §4.5):
  * lado con lado, lado con circunferencia y circunferencia con circunferencia.
  * Se escriben intersectionPoint(e1, e2, i), con i contado como lo cuenta la
- * biblioteca (sobre la recta y la circunferencia enteras: siempre el mismo
- * corte). Los que caen en un punto que ya se puede elegir (una esquina) no se
- * repiten.
+ * biblioteca: es el mismo cálculo (curveCrossings de geom.js), así que el
+ * índice es siempre el mismo corte. Los que caen en un punto que ya se puede
+ * elegir (una esquina) no se repiten.
  */
 function crossings(run, points, edges, circles) {
   const groups = new Map();
@@ -327,8 +325,6 @@ function crossings(run, points, edges, circles) {
   if (!groups.size) return [];
   const out = [];
   const taken = (q) => [...points, ...out].some((p) => Math.abs(p.doc.x - q.x) < 1e-6 && Math.abs(p.doc.y - q.y) < 1e-6);
-  const L = (e) => ({ a: e.a, dx: e.b.x - e.a.x, dy: e.b.y - e.a.y, shape: e.shape });
-  const C = (c) => ({ c: c.c, r: c.r });
   const add = (e1, e2, i, q, item) => {
     const doc = apply(item.matrix, q);
     if (taken(doc)) return;
@@ -346,44 +342,10 @@ function crossings(run, points, edges, circles) {
         if (A.item.id === B.item.id || !sameMatrix(A.item.matrix, B.item.matrix)) continue;
         const e1 = A.e || A.c;
         const e2 = B.e || B.c;
-        if (A.e && B.e) {
-          const a = L(A.e);
-          const b = L(B.e);
-          const den = a.dx * b.dy - a.dy * b.dx;
-          if (Math.abs(den) < 1e-12) continue;
-          const wx = b.a.x - a.a.x;
-          const wy = b.a.y - a.a.y;
-          const t = (wx * b.dy - wy * b.dx) / den;
-          const u = (wx * a.dy - wy * a.dx) / den;
-          if (tIn(t, a.shape) && tIn(u, b.shape)) add(e1, e2, null, { x: a.a.x + t * a.dx, y: a.a.y + t * a.dy }, A.item);
-        } else if (A.c && B.c) {
-          const P = C(A.c);
-          const Q = C(B.c);
-          const dx = Q.c.x - P.c.x;
-          const dy = Q.c.y - P.c.y;
-          const d = Math.hypot(dx, dy);
-          if (d < 1e-12 || d > P.r + Q.r + 1e-9 || d < Math.abs(P.r - Q.r) - 1e-9) continue;
-          const k = (P.r * P.r - Q.r * Q.r + d * d) / (2 * d);
-          const h = Math.sqrt(Math.max(0, P.r * P.r - k * k));
-          const mx = P.c.x + (k * dx) / d;
-          const my = P.c.y + (k * dy) / d;
-          add(e1, e2, 0, { x: mx - (h * dy) / d, y: my + (h * dx) / d }, A.item);
-          if (h >= 1e-9) add(e1, e2, 1, { x: mx + (h * dy) / d, y: my - (h * dx) / d }, A.item);
-        } else {
-          const l = L(A.e || B.e);
-          const c = C(A.c || B.c);
-          const fx = l.a.x - c.c.x;
-          const fy = l.a.y - c.c.y;
-          const qa = l.dx * l.dx + l.dy * l.dy;
-          const qb = 2 * (fx * l.dx + fy * l.dy);
-          const qc = fx * fx + fy * fy - c.r * c.r;
-          const disc = qb * qb - 4 * qa * qc;
-          if (disc < -1e-9 || qa < 1e-12) continue;
-          const s = Math.sqrt(Math.max(0, disc));
-          [(-qb - s) / (2 * qa), (-qb + s) / (2 * qa)].forEach((t, i) => {
-            if (tIn(t, l.shape) && (i === 0 || s >= 1e-12)) add(e1, e2, i, { x: l.a.x + t * l.dx, y: l.a.y + t * l.dy }, A.item);
-          });
-        }
+        const ent = (x) => (x.e ? lineEntity(x.e.a, x.e.b, x.e.shape) : circleEntity(x.c.c, x.c.r));
+        const qs = curveCrossings(ent(A), ent(B));
+        // entre dos lados no hay índice; si se tocan, el segundo cae donde el primero y no se repite
+        qs.forEach((q, i) => q && add(e1, e2, qs.length > 1 ? i : null, q, A.item));
       }
     }
   }
