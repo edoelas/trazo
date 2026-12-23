@@ -508,8 +508,8 @@ pinta, no se exporta y no cuenta para el tamaño del documento.
   **astillas** (bucles más finos que una millonésima del tamaño de las figuras,
   como la tira que dejan dos bordes casi coincidentes al arrastrar) se
   descartan: no deben aparecer como objetos. Un agujero que toca su borde en un
-  punto sigue siendo un agujero de la misma pieza. Las piezas se ordenan de
-  izquierda a derecha y de arriba abajo. Estas reglas son de Trazo, no de la
+  punto sigue siendo un agujero de la misma pieza. Las piezas se ordenan por
+  el origen de sus vértices (más arriba). Estas reglas son de Trazo, no de la
   librería: cada librería decide distinto en estos casos.
 - [Vigente] **Botones en la barra (grupo Combinar)**: uno por operación, con
   las figuras seleccionadas. Escriben `const uN = op(a, b, …);` como las demás
