@@ -840,6 +840,8 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
         return cs.map((c) => c.map((s) => (s.type === 'C' ? { type: 'C', c1: T(s.c1), c2: T(s.c2), p: T(s.p) } : { type: s.type, p: T(s.p) })));
       });
     const run = (contours) => booleanOp(op, shapesOf(contours));
+    // dualApply compara la forma del resultado: sin los orígenes de los vértices
+    const bare = (r) => ({ pieces: r.pieces.map((pc) => ({ contours: pc.contours.map((c) => c.map(({ type, p, c1, c2 }) => (type === 'C' ? { type, c1, c2, p } : { type, p }))) })) });
     let res;
     // en modo dual, los vértices de las piezas llevan sus derivadas (dualApply
     // sobre la booleana con las entradas como duales); si al mover un poco
@@ -849,7 +851,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
       if (dual) {
         const D = (q) => (q.__grad ? { x: new Dual(q.x, q.__grad.x), y: new Dual(q.y, q.__grad.y) } : q);
         const withDuals = figs.map((g) => g.__geo.contours.map((c) => c.map((s) => (s.type === 'C' ? { type: 'C', c1: D(s.c1), c2: D(s.c2), p: D(s.p) } : { type: s.type, p: D(s.p) }))));
-        res = dualApply(run, [withDuals], { depth: 8, strict: true });
+        res = dualApply((contours) => bare(run(contours)), [withDuals], { depth: 8, strict: true });
         grads = res != null;
       }
       if (!res) res = run(figs.map((g) => g.__geo.contours));

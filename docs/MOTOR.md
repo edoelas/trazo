@@ -133,6 +133,21 @@ por restricción).
   `u.pieces[0].points[0]`). Cambia de vértice si otro pasa a ser el de más a
   la izquierda; para que no cambie, ordenar por el origen de cada vértice
   (P4).
+- **De dónde sale cada tramo y cada vértice.** path-bool no lo dice, así que
+  `boolean.js` lo reconstruye: cada tramo del resultado se busca en las
+  entradas (path-bool se aleja de ellas ~10⁻¹⁴; la tolerancia es 10⁻⁷ del
+  tamaño) y lleva `src` (su curva original y de qué t a qué t); cada vértice,
+  `origin`: una esquina de una entrada o el cruce de dos curvas, afinado con
+  Newton. La geometría se recalcula como trozo exacto de su curva. Las piezas
+  los guardan y otra booleana que las combine los hereda, así que el origen
+  apunta siempre a las figuras de verdad. Dos trozos seguidos de un mismo
+  tramo de entrada se unen (path-bool parte un lado donde lo toca la esquina
+  de otra figura, aunque siga recto: el número de vértices cambiaría según
+  toque o no). Los tramos diminutos se quitan después de buscar los demás;
+  donde se quitó uno, el vértice puede quedar hasta a 10⁻⁵ del tamaño de una
+  de sus curvas. Comprobado en el corpus, en 300 casos al azar sobre una
+  rejilla (lados comunes, esquinas sobre lados, tangencias) y en 200 sin
+  casos degenerados, donde mover cada figura 10⁻⁷ no cambia ningún origen.
 - Las entradas pasan a construcción (acción `consumed`) y el resultado hereda
   el estilo de la primera.
 - Las restricciones apuntan a las entradas, que tienen nombre fijo. Los

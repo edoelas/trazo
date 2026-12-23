@@ -14,6 +14,13 @@
 // Figuras de entrada y de salida: listas de contornos cerrados; cada contorno,
 // tramos { type: 'M' | 'L' | 'C', p, c1?, c2? } con puntos { x, y }. El primer
 // tramo es 'M'; el cierre (del último punto al primero) es implícito.
+//
+// Cada tramo del resultado lleva además de dónde sale (`src`: el tramo que
+// llega a su punto; el de la 'M', el del cierre) y cada punto, su `origin`:
+// una esquina de una figura de entrada o el cruce de dos curvas (ver «de
+// dónde sale cada tramo y cada vértice», al final). Una figura de entrada
+// puede traerlos (las piezas de otra booleana): el resultado apunta entonces a
+// las curvas de las figuras de verdad.
 
 import { PathBoolean, PathBooleanOperation, FillRule } from 'path-bool';
 
@@ -32,6 +39,8 @@ const OPS = {
  * @returns {{ pieces: { contours: Array }[] }} cada pieza: su contorno exterior
  *   y después sus agujeros; los exteriores con área positiva y los agujeros
  *   negativa (regla nonzero). Ordenadas de izquierda a derecha y de arriba abajo.
+ *   Cada tramo, con src y origin (si algún tramo no se encuentra en las
+ *   entradas, cosa que no debería pasar, ninguno los lleva).
  */
 export function booleanOp(op, shapes) {
   if (!(op in OPS)) throw new Error(`operación booleana desconocida: ${op}`);
@@ -39,9 +48,26 @@ export function booleanOp(op, shapes) {
   const inputs = shapes.map((sh) => ({ path: toSegments(sh), fillRule: FillRule.NonZero }));
   const res = new PathBoolean(inputs).get(OPS[op]);
   const thin = minWidth(shapes);
+  // de dónde sale cada tramo: se busca con los tramos tal como los da path-bool
+  // (exactos), antes de quitar los diminutos, que mueven a sus vecinos
+  const ins = inputSegments(shapes);
+  const tol = Math.max(1e-9, ORIGIN_TOL * (thin / 1e-6));
+  let located = true;
   const loops = [];
-  for (const path of res) for (const contour of splitContours(path)) loops.push(...splitPinches(dropTiny(contour, 10 * thin)));
-  return { pieces: pieces(loops, thin) };
+  for (const path of res) {
+    for (const contour of splitContours(path)) {
+      for (const s of contour) {
+        // los diminutos no son un trozo claro de nada, y dropTiny los quita
+        if (segSize(s) < 10 * thin) continue;
+        s.on = located ? locate(s, ins, tol) : null;
+        if (!s.on) located = false;
+      }
+      loops.push(...splitPinches(dropTiny(contour, 10 * thin)));
+    }
+  }
+  // y de dónde sale cada vértice (si algún tramo no se encuentra, el resultado va sin orígenes)
+  const withOrigins = located ? originLoops(loops, tol, 10 * thin) : null;
+  return { pieces: pieces(withOrigins || loops, thin) };
 }
 
 // ---- entrada: tramos de path-bool ([tipo, inicio, …, final]) ---------------------
@@ -86,6 +112,13 @@ function splitContours(path) {
   return out;
 }
 
+/** Lo que mide un tramo de path-bool por su polígono de control (≥ su largo). */
+function segSize(s) {
+  let L = 0;
+  for (let i = 2; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
+  return L;
+}
+
 /**
  * Sin los tramos que miden menos que `tiny` (su polígono de control): path-bool
  * deja a veces una curva de longitud cero donde un vértice de una figura cae
@@ -96,16 +129,12 @@ function splitContours(path) {
  * el anterior.
  */
 function dropTiny(segs, tiny) {
-  const size = (s) => {
-    let L = 0;
-    for (let i = 2; i < s.length; i++) L += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
-    return L;
-  };
-  const kept = segs.filter((s) => size(s) >= tiny);
+  const kept = segs.filter((s) => segSize(s) >= tiny);
   if (kept.length === segs.length || !kept.length) return segs;
   return kept.map((s, i) => {
     const t = s.slice();
     t[1] = last(kept[(i + kept.length - 1) % kept.length]);
+    t.on = s.on;
     return t;
   });
 }
@@ -209,14 +238,31 @@ function startIndex(ss, tie) {
  * sin el último tramo recto que vuelve al inicio.
  */
 function toContour(segs, reverse, tie = 0) {
-  const turned = reverse ? segs.slice().reverse().map(flip) : segs;
+  const n = segs.length;
+  // al revés: cada tramo, del final al principio; su vértice de inicio es el del siguiente
+  const turned = reverse
+    ? segs.map((_, i) => {
+        const old = segs[n - 1 - i];
+        const t = flip(old);
+        if (old.src) {
+          t.src = { ...old.src, t0: old.src.t1, t1: old.src.t0 };
+          t.from = segs[(n - i) % n].from;
+        }
+        return t;
+      })
+    : segs;
   const k = startIndex(turned, tie);
   const ss = [...turned.slice(k), ...turned.slice(0, k)];
-  const c = [{ type: 'M', p: P(first(ss[0])) }];
+  // con orígenes: cada entrada lleva el src del tramo que llega a su punto (la
+  // 'M', el del cierre) y el origin de su punto
+  const withOrigin = (e, src, origin) => (ss[0].src ? { ...e, src, origin } : e);
+  const lastSeg = ss[ss.length - 1];
+  const c = [withOrigin({ type: 'M', p: P(first(ss[0])) }, lastSeg[0] === 'L' ? lastSeg.src : null, ss[0].from)];
   ss.forEach((s, i) => {
+    const origin = ss[(i + 1) % ss.length].from;
     if (s[0] === 'L') {
-      if (i < ss.length - 1) c.push({ type: 'L', p: P(s[2]) });
-    } else c.push({ type: 'C', c1: P(s[2]), c2: P(s[3]), p: P(s[4]) });
+      if (i < ss.length - 1) c.push(withOrigin({ type: 'L', p: P(s[2]) }, s.src, origin));
+    } else c.push(withOrigin({ type: 'C', c1: P(s[2]), c2: P(s[3]), p: P(s[4]) }, s.src, origin));
   });
   return c;
 }
@@ -294,3 +340,308 @@ function bbox(poly) {
   }
   return { x, y };
 }
+
+// ---- de dónde sale cada tramo y cada vértice (docs/MOTOR.md §5) ----------------------
+//
+// Cada tramo del resultado es un trozo de una curva de entrada: su `src` dice de
+// cuál (curve: una clave; rank: su orden en la llamada, [figura, contorno,
+// tramo]) y entre qué parámetros (t0 → t1, en la curva original). Cada vértice
+// tiene un `origin`: una esquina de una figura de entrada ({ kind: 'vertex',
+// curve, rank, t }: el inicio de esa curva, en t) o el cruce de dos curvas
+// ({ kind: 'cross', a: { curve, rank, t }, b: … }, a con el rango menor). Las
+// piezas de una booleana guardan los suyos, y otra booleana que las combine
+// los hereda: el origen apunta siempre a las curvas de las figuras de verdad.
+
+const ORIGIN_TOL = 1e-7; // por el tamaño de las figuras: path-bool se aleja ~1e-14
+
+/** Orden de dos rangos ([figura, contorno, tramo…]): como palabras, número a número. */
+function compareRank(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+/** Orden de dos orígenes: primero las esquinas, por su rango; después los cruces, por sus dos curvas. */
+export function compareOrigin(a, b) {
+  const kind = (o) => (o.kind === 'vertex' ? 0 : 1);
+  if (kind(a) !== kind(b)) return kind(a) - kind(b);
+  if (a.kind === 'vertex') return compareRank(a.rank, b.rank) || a.t - b.t;
+  return compareRank(a.a.rank, b.a.rank) || compareRank(a.b.rank, b.b.rank) || a.a.t - b.a.t;
+}
+
+/** El origen visto desde una llamada en la que era la figura i: sus rangos, con i delante. */
+function prefixOrigin(o, i) {
+  if (o.kind === 'vertex') return { ...o, rank: [i, ...o.rank] };
+  return { ...o, a: { ...o.a, rank: [i, ...o.a.rank] }, b: { ...o.b, rank: [i, ...o.b.rank] } };
+}
+
+/**
+ * Los tramos de las figuras de entrada, con su curva original: { pts, curve,
+ * rank, t0, t1, from, to (los orígenes de sus extremos) }. El tramo j de un
+ * contorno va del vértice j al j + 1 (el último, al primero); su `src` lo
+ * trae la entrada j + 1 (el del cierre, la 'M').
+ */
+function inputSegments(shapes) {
+  const out = [];
+  shapes.forEach((sh, i) =>
+    sh.forEach((c, ci) => {
+      const n = c.length;
+      const seg = (j) => {
+        const e = c[(j + 1) % n];
+        const src = e.src;
+        return {
+          curve: src ? src.curve : `${i}:${ci}:${j}`,
+          rank: src && src.rank ? [i, ...src.rank] : [i, ci, j],
+          t0: src ? src.t0 : 0,
+          t1: src ? src.t1 : 1,
+        };
+      };
+      // un punto repetido seguido (el último igual que el primero, en una
+      // circunferencia) es un solo vértice: el de índice menor
+      const canon = (j) => {
+        let k = j;
+        for (let step = 0; step < n; step++) {
+          const prev = (k + n - 1) % n;
+          if (prev === j || !same(c[prev].p, c[j].p)) break;
+          k = prev;
+        }
+        let min = k;
+        for (let m = (k + 1) % n; m !== k && same(c[m].p, c[j].p); m = (m + 1) % n) min = Math.min(min, m);
+        return min;
+      };
+      // el origen del vértice j: el que trae o, si no, el inicio del tramo que sale de él
+      const vertex = (j) => {
+        const k = canon(j);
+        if (c[k].origin) return prefixOrigin(c[k].origin, i);
+        const s = seg(k);
+        return { kind: 'vertex', curve: s.curve, rank: s.rank, t: s.t0 };
+      };
+      for (let j = 0; j < n; j++) {
+        const a = c[j].p;
+        const e = c[(j + 1) % n];
+        const b = e.p;
+        let pts;
+        if (j === n - 1) pts = [xy(a), xy(c[0].p)];
+        else if (e.type === 'C') pts = [xy(a), xy(e.c1), xy(e.c2), xy(b)];
+        else pts = [xy(a), xy(b)];
+        if (pts.length === 2 && same(a, b)) continue;
+        out.push({ pts, ...seg(j), from: vertex(j), to: vertex((j + 1) % n) });
+      }
+    }),
+  );
+  return out;
+}
+
+// ---- curvas: un tramo es su lista de puntos ([a, b] o [a, c1, c2, b]) ----
+
+function evalAt(pts, t) {
+  if (pts.length === 2) return [pts[0][0] + (pts[1][0] - pts[0][0]) * t, pts[0][1] + (pts[1][1] - pts[0][1]) * t];
+  return bez(['C', ...pts], t);
+}
+function derivAt(pts, t) {
+  if (pts.length === 2) return [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]];
+  const [a, b, c, d] = pts;
+  const u = 1 - t;
+  return [0, 1].map((k) => 3 * (u * u * (b[k] - a[k]) + 2 * u * t * (c[k] - b[k]) + t * t * (d[k] - c[k])));
+}
+function deriv2At(pts, t) {
+  if (pts.length === 2) return [0, 0];
+  const [a, b, c, d] = pts;
+  return [0, 1].map((k) => 6 * ((1 - t) * (c[k] - 2 * b[k] + a[k]) + t * (d[k] - 2 * c[k] + b[k])));
+}
+const dist2 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+/** El punto de la curva más cercano a q: { t, d }. */
+function closest(pts, q) {
+  const N = pts.length === 2 ? 1 : 32;
+  let best = { t: 0, d: dist2(evalAt(pts, 0), q) };
+  for (let k = 1; k <= N; k++) {
+    const t = k / N;
+    const d = dist2(evalAt(pts, t), q);
+    if (d < best.d) best = { t, d };
+  }
+  // Newton sobre (B(t) − q)·B'(t) = 0
+  let t = best.t;
+  if (pts.length === 2) {
+    const [dx, dy] = derivAt(pts, 0);
+    const L = dx * dx + dy * dy;
+    t = L ? ((q[0] - pts[0][0]) * dx + (q[1] - pts[0][1]) * dy) / L : 0;
+  } else {
+    for (let it = 0; it < 30; it++) {
+      const p = evalAt(pts, t);
+      const d1 = derivAt(pts, t);
+      const d2 = deriv2At(pts, t);
+      const g = (p[0] - q[0]) * d1[0] + (p[1] - q[1]) * d1[1];
+      const h = d1[0] * d1[0] + d1[1] * d1[1] + (p[0] - q[0]) * d2[0] + (p[1] - q[1]) * d2[1];
+      if (!h) break;
+      const nt = Math.min(1, Math.max(0, t - g / h));
+      if (Math.abs(nt - t) < 1e-15) break;
+      t = nt;
+    }
+  }
+  t = Math.min(1, Math.max(0, t));
+  const d = dist2(evalAt(pts, t), q);
+  return d < best.d ? { t, d } : best;
+}
+
+/** El trozo de la curva entre t0 y t1 (t1 < t0: al revés), con de Casteljau. */
+function subcurve(pts, t0, t1) {
+  if (pts.length === 2) return [evalAt(pts, t0), evalAt(pts, t1)];
+  if (t1 < t0) return subcurve(pts, t1, t0).reverse();
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  // la parte izquierda en t1 ([0, t1]) y, de ella, la derecha en t0 / t1
+  const split = ([a, b, c, d], t) => {
+    const ab = lerp(a, b, t);
+    const bc = lerp(b, c, t);
+    const cd = lerp(c, d, t);
+    const abc = lerp(ab, bc, t);
+    const bcd = lerp(bc, cd, t);
+    const m = lerp(abc, bcd, t);
+    return [[a, ab, abc, m], [m, bcd, cd, d]];
+  };
+  const left = t1 >= 1 ? pts : split(pts, t1)[0];
+  if (t0 <= 0) return left;
+  return split(left, t1 > 0 ? t0 / t1 : 0)[1];
+}
+
+/** El cruce de las curvas A y B cerca de (ta, tb), con Newton: { ta, tb } o null si no converge. */
+function refineCross(A, B, ta, tb, tol) {
+  for (let it = 0; it < 30; it++) {
+    const pa = evalAt(A, ta);
+    const pb = evalAt(B, tb);
+    const fx = pa[0] - pb[0];
+    const fy = pa[1] - pb[1];
+    if (Math.hypot(fx, fy) < tol * 1e-6) return { ta, tb };
+    const da = derivAt(A, ta);
+    const db = derivAt(B, tb);
+    // [da, −db] · (Δa, Δb) = −f
+    const det = -da[0] * db[1] + db[0] * da[1];
+    if (!det) return null;
+    const dA = (-fx * -db[1] - -db[0] * -fy) / det;
+    const dB = (da[0] * -fy - da[1] * -fx) / det;
+    ta = Math.min(1, Math.max(0, ta + dA));
+    tb = Math.min(1, Math.max(0, tb + dB));
+  }
+  return dist2(evalAt(A, ta), evalAt(B, tb)) < tol ? { ta, tb } : null;
+}
+
+/** En qué tramo de entrada está un tramo del resultado: { seg, t0, t1 } (en ese tramo) o null. */
+function locate(s, ins, tol) {
+  const start = first(s);
+  const end = last(s);
+  const mid = sample(s, 0.5);
+  let best = null;
+  for (const g of ins) {
+    if (!near(g, mid, tol)) continue;
+    const m = closest(g.pts, mid);
+    if (m.d > tol) continue;
+    const a = closest(g.pts, start);
+    const b = closest(g.pts, end);
+    if (a.d > tol || b.d > tol) continue;
+    const g0 = g.pts[0];
+    const g1 = g.pts[g.pts.length - 1];
+    const snap = (p, t) => (dist2(p, g0) <= tol ? 0 : dist2(p, g1) <= tol ? 1 : t);
+    const t0 = snap(start, a.t);
+    const t1 = snap(end, b.t);
+    // el punto medio, entre los dos extremos (si no, es otro trozo de la curva)
+    if (t0 === t1 || m.t < Math.min(t0, t1) - 1e-9 || m.t > Math.max(t0, t1) + 1e-9) continue;
+    if (!best || compareRank(g.rank, best.seg.rank) < 0) best = { seg: g, t0, t1 };
+  }
+  return best;
+}
+
+/** ¿Puede estar q sobre el tramo g? (su caja, con los puntos de control, más tol). */
+function near(g, q, tol) {
+  if (!g.box) {
+    const xs = g.pts.map((p) => p[0]);
+    const ys = g.pts.map((p) => p[1]);
+    g.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  const [x0, y0, x1, y1] = g.box;
+  return q[0] >= x0 - tol && q[0] <= x1 + tol && q[1] >= y0 - tol && q[1] <= y1 + tol;
+}
+
+/**
+ * Los bucles, con cada tramo ya localizado (s.on), con el origen de cada
+ * tramo (src) y de cada vértice (from: el de su inicio), y la geometría
+ * recalculada como trozo exacto de su curva de entrada. Donde se quitó un
+ * tramo diminuto, sus vecinos ya no se tocan: el vértice es el extremo de
+ * entrada más cercano o el cruce de sus dos curvas. null si no se encuentra
+ * (no debería pasar: entonces el resultado va sin orígenes).
+ */
+function originLoops(loops, tol, tiny) {
+  const out = [];
+  for (const loop of loops) {
+    if (loop.some((s) => !s.on)) return null; // un bucle entero diminuto
+    const on = loop.map((s) => ({ ...s.on }));
+    mergeSplits(on, tiny);
+    const n = on.length;
+    const pos = [];
+    const from = [];
+    for (let k = 0; k < n; k++) {
+      const inc = on[(k + n - 1) % n];
+      const cur = on[k];
+      // un extremo de un tramo de entrada: el origen de ese vértice (si hay varios, el menor)
+      const cands = [];
+      if (cur.t0 === 0) cands.push([cur.seg.from, cur.seg.pts[0]]);
+      if (cur.t0 === 1) cands.push([cur.seg.to, last(cur.seg.pts)]);
+      if (inc.t1 === 1) cands.push([inc.seg.to, last(inc.seg.pts)]);
+      if (inc.t1 === 0) cands.push([inc.seg.from, inc.seg.pts[0]]);
+      if (cands.length) {
+        cands.sort((x, y) => compareOrigin(x[0], y[0]));
+        const [origin, q] = cands[0];
+        // el lado que no acaba justo ahí (se quitó un tramo diminuto entre los
+        // dos): acaba en su punto más cercano a esa esquina
+        if (dist2(evalAt(inc.seg.pts, inc.t1), q) > 0) inc.t1 = closest(inc.seg.pts, q).t;
+        if (dist2(evalAt(cur.seg.pts, cur.t0), q) > 0) cur.t0 = closest(cur.seg.pts, q).t;
+        from.push(origin);
+        pos.push(q);
+        continue;
+      }
+      // si no, el cruce de las dos curvas
+      if (inc.seg === cur.seg) return null; // el mismo tramo partido sin motivo (no debería pasar)
+      const r = refineCross(inc.seg.pts, cur.seg.pts, inc.t1, cur.t0, tol);
+      if (!r) return null;
+      inc.t1 = r.ta;
+      cur.t0 = r.tb;
+      const ca = carrier(inc.seg, r.ta);
+      const cb = carrier(cur.seg, r.tb);
+      const [a, b] = compareRank(ca.rank, cb.rank) <= 0 ? [ca, cb] : [cb, ca];
+      from.push({ kind: 'cross', a, b });
+      pos.push(evalAt(inc.seg.pts, r.ta));
+    }
+    out.push(
+      on.map((o, k) => {
+        const pts = subcurve(o.seg.pts, o.t0, o.t1);
+        pts[0] = pos[k];
+        pts[pts.length - 1] = pos[(k + 1) % n];
+        const s = [pts.length === 2 ? 'L' : 'C', ...pts];
+        s.src = { curve: o.seg.curve, rank: o.seg.rank, t0: carrier(o.seg, o.t0).t, t1: carrier(o.seg, o.t1).t };
+        s.from = from[k];
+        return s;
+      }),
+    );
+  }
+  return out;
+}
+
+/**
+ * Une los trozos seguidos de un mismo tramo de entrada (a menos de `tiny`, por
+ * los tramos diminutos que se quitaron): path-bool parte un lado donde lo
+ * toca un vértice de otra figura aunque el borde siga recto (la esquina de un
+ * rectángulo sobre el lado de otro). Ahí no hay vértice: con él, el resultado
+ * cambiaría de forma según toque o no.
+ */
+function mergeSplits(on, tiny) {
+  const joins = (a, b) => a.seg === b.seg && Math.sign(a.t1 - a.t0) === Math.sign(b.t1 - b.t0) && dist2(evalAt(a.seg.pts, a.t1), evalAt(b.seg.pts, b.t0)) <= tiny;
+  for (let k = 0; on.length > 2 && k < on.length; ) {
+    const prev = (k + on.length - 1) % on.length;
+    if (prev !== k && joins(on[prev], on[k])) {
+      on[prev] = { ...on[prev], t1: on[k].t1 };
+      on.splice(k, 1);
+      k = Math.max(0, k - 1);
+    } else k++;
+  }
+}
+
+/** El punto t de un tramo de entrada, en su curva original: { curve, rank, t }. */
+const carrier = (g, t) => ({ curve: g.curve, rank: g.rank, t: t === 0 ? g.t0 : t === 1 ? g.t1 : g.t0 + t * (g.t1 - g.t0) });
