@@ -891,7 +891,7 @@ export function createRuntime({ maxOps = 200000, maxIterations = 5000000, seed =
     }
     // en modo dual, cada vértice de las piezas lleva sus derivadas, calculadas
     // con su origen (originGrad); si no se pueden calcular, ese vértice no se
-    // mueve en esa pasada (__nograd: el motor usa figureUnknowns)
+    // mueve en esa pasada (__nograd: dualUnknowns lo deja quieto él solo)
     if (dual) {
       for (const pc of res.pieces)
         for (const c of pc.contours)
@@ -1720,8 +1720,9 @@ function unknownsResult(vars, depends, values) {
  * derivada, y cada punto depende de los que aparecen en las suyas. Así no hay
  * reglas que se dejen dependencias (un point(a.x + 10, 0), una variable
  * intermedia, una función del usuario). Un punto sin dependencias es fijo.
- * null si no se puede (la ejecución dual falla, o un punto sale de una
- * booleana, que no lleva derivadas): entonces se usa figureUnknowns.
+ * Un punto sin derivadas (un vértice de booleana: originGrad) se queda
+ * quieto en esta pasada (fixed: cuántos). null si no se puede (la ejecución
+ * dual falla o sigue otro camino): entonces se usa figureUnknowns.
  */
 function dualUnknowns(res, act, dualRun) {
   const used = new Set(act.flatMap((c) => [...refKeys(c), ...refRadiusKeys(c)]));
@@ -1743,9 +1744,16 @@ function dualUnknowns(res, act, dualRun) {
   // está donde estaba (siguió otro camino: algo que compara por identidad un
   // número, que en ella es un objeto), sus derivadas son las de otro dibujo
   const near = (a, b) => (typeof a !== 'number' && typeof b !== 'number') || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
+  // un punto sin derivadas (un vértice de booleana: originGrad) se queda
+  // quieto él solo en esta pasada; los demás siguen con las suyas
+  let fixed = 0;
   for (const g of consts) {
     const g2 = moved.get(g.key);
-    if (!g2 || !g2.grad || !near(g.x, g2.x) || !near(g.y, g2.y)) return null;
+    if (!g2 || !near(g.x, g2.x) || !near(g.y, g2.y)) return null;
+    if (!g2.grad) {
+      fixed++;
+      continue;
+    }
     for (const axis of ['x', 'y']) {
       for (const [k, d] of Object.entries(g2.grad[axis])) {
         if (!d) continue;
@@ -1755,7 +1763,7 @@ function dualUnknowns(res, act, dualRun) {
       }
     }
   }
-  return unknownsResult(vars, depends, values);
+  return { ...unknownsResult(vars, depends, values), fixed };
 }
 
 /**
@@ -1811,6 +1819,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
   // o { code: función } con el programa dual ya envuelto (Worker de blob)
   let dualRuns = 0;
   let dualFallbacks = 0;
+  let dualFixed = 0; // puntos sin derivadas, quietos en una pasada (sumados en todas)
   const dualRun = runOpts.dual
     ? (seeds) => {
         dualRuns++;
@@ -1821,6 +1830,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
     const act = active(res);
     unk = dualRun ? dualUnknowns(res, act, dualRun) : null;
     if (dualRun && !unk) dualFallbacks++;
+    if (unk && unk.fixed) dualFixed += unk.fixed;
     if (!unk) unk = figureUnknowns(res, act, rerun);
     for (const [k, v] of Object.entries(unk.values)) if (!written.has(Number(k))) written.set(Number(k), v);
     sol = solvePreferringPoints(unk, act, runOpts.pin || []);
@@ -1872,7 +1882,7 @@ export function runSketch(rtOpts, code, runOpts = {}) {
       total: sol.total,
       passes,
       runs,
-      ...(dualRun ? { dualRuns, dualFallbacks } : {}),
+      ...(dualRun ? { dualRuns, dualFallbacks, dualFixed } : {}),
       unstable,
     },
   };

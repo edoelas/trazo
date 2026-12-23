@@ -85,8 +85,10 @@ por restricción).
 2. **Dependencias y derivadas** (`dualUnknowns`, §10.1): una ejecución con
    números duales en la que llevan derivada todos los puntos libres y todos
    los números que el motor puede cambiar; cada punto usado depende de los
-   que aparecen en sus derivadas, sin límite de entradas. Si no puede (un
-   vértice de una booleana sin derivadas, §5, o la ejecución dual falla), `figureUnknowns` lo hace como antes (con él, los
+   que aparecen en sus derivadas, sin límite de entradas. Un punto sin
+   derivadas (un vértice de booleana, §5) se queda quieto él solo en esa
+   pasada (`sketch.dualFixed`). Si no puede (la ejecución dual falla o
+   sigue otro camino), `figureUnknowns` lo hace como antes (con él, los
    vértices de las piezas son fijos): las reglas (`figureDeps`, `calcDeps`, `numArgs`) eligen como
    mucho 40 entradas (`FIGURE_INPUT_LIMIT`) y se ejecuta el dibujo entero con
    cada una un poco cambiada. Resultado: un modelo
@@ -153,8 +155,9 @@ por restricción).
   su punto de control; un cruce A(ta) = B(tb), con las dos curvas: derivando,
   A′·dta − B′·dtb = dB − dA (un sistema de 2×2), y el vértice se mueve
   dA + A′·dta. Si las curvas son casi tangentes (menos de 10⁻⁶ rad), el cruce
-  no se mueve de forma continua y el vértice va sin derivadas (`__nograd`;
-  el motor vuelve a `figureUnknowns`). Cerca de la tangencia la derivada es
+  no se mueve de forma continua y el vértice va sin derivadas (`__nograd`):
+  se queda quieto él solo en esa pasada, y los demás puntos siguen con las
+  suyas. Cerca de la tangencia la derivada es
   grande, y es la de verdad: una recta que entra 0,001 en una circunferencia
   mueve los cruces unas 95 veces más que sus entradas. Donde coinciden una
   esquina y otra curva (una esquina sobre un lado), el origen es la esquina
